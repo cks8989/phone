@@ -693,7 +693,7 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col lg:flex-row">
+    <div className="min-h-screen w-full overflow-x-clip bg-slate-950 text-slate-100 flex flex-col lg:flex-row">
       {/* 숨겨진 파일 업로드 input */}
       <input
         ref={fileInputRef}
@@ -911,15 +911,15 @@ export function App() {
       </aside>
 
       {/* 모바일/태블릿 상단 헤더 & 탭 */}
-      <header className="lg:hidden sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800">
-        <div className="px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+      <header className="lg:hidden sticky top-0 z-30 w-full bg-slate-900/95 backdrop-blur-md border-b border-slate-800">
+        <div className="px-4 py-3 flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
               <Phone className="w-4 h-4" />
             </div>
-            <div>
-              <h1 className="text-sm font-bold text-slate-100">회선 매니저</h1>
-              <p className="text-[11px] text-slate-400">
+            <div className="min-w-0">
+              <h1 className="text-sm font-bold text-slate-100 truncate">회선 매니저</h1>
+              <p className="text-[11px] text-slate-400 truncate">
                 {user ? user.email : '약정 · 쌀먹 통합관리'}
               </p>
             </div>
@@ -997,8 +997,8 @@ export function App() {
       </header>
 
       {/* 메인 콘텐츠 영역 */}
-      <main className="flex-1 lg:pl-68">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 min-w-0 w-full lg:pl-68">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {!isLoaded || authLoading ? (
             <div className="py-20 text-center text-sm text-slate-500">
               데이터를 불러오는 중입니다...
@@ -1096,7 +1096,7 @@ export function App() {
             aria-modal="true"
             aria-label="모바일 메뉴"
           >
-            <div className="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between">
+            <div className="shrink-0 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
               <span className="text-sm font-bold text-slate-100">메뉴 및 데이터 관리</span>
               <button
                 type="button"
@@ -1108,39 +1108,41 @@ export function App() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-2.5">
               {user && (
-                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                <div className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     {user.photoURL ? (
                       <img
                         src={user.photoURL}
                         alt={user.displayName || '프로필'}
-                        className="w-8 h-8 rounded-full border border-slate-700 shrink-0"
+                        className="w-7 h-7 rounded-full border border-slate-700 shrink-0"
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-xs font-bold shrink-0">
+                      <div className="w-7 h-7 rounded-full bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-xs font-bold shrink-0">
                         {(user.email || 'U')[0].toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-slate-100 truncate">
+                      <div className="text-xs font-semibold text-slate-100 truncate leading-tight">
                         {user.displayName || 'Google 사용자'}
                       </div>
-                      <div className="text-[11px] text-slate-400 truncate">{user.email}</div>
+                      <div className="text-[11px] text-slate-400 truncate leading-tight mt-0.5">
+                        {user.email}
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
+                  <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 leading-tight">
                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                     <span>6자리 PIN 종단간 암호화 보호</span>
                   </div>
                 </div>
               )}
 
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1 pb-1">
-                  <Database className="w-3.5 h-3.5" />
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-1 pb-0.5">
+                  <Database className="w-3 h-3" />
                   데이터 백업 및 관리
                 </div>
 
@@ -1150,12 +1152,14 @@ export function App() {
                     setIsMobileMenuOpen(false);
                     handleExportJSON();
                   }}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
                 >
                   <Download className="w-4 h-4 text-slate-400 shrink-0" />
-                  <div>
-                    <div>내보내기</div>
-                    <div className="text-[11px] text-slate-500">JSON 백업 파일 저장</div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold leading-tight">내보내기</div>
+                    <div className="text-[10px] text-slate-500 leading-tight mt-0.5">
+                      JSON 백업 파일 저장
+                    </div>
                   </div>
                 </button>
 
@@ -1165,12 +1169,14 @@ export function App() {
                     handleImportClick();
                     setIsMobileMenuOpen(false);
                   }}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
                 >
                   <Upload className="w-4 h-4 text-slate-400 shrink-0" />
-                  <div>
-                    <div>가져오기</div>
-                    <div className="text-[11px] text-slate-500">JSON 백업 파일 복원</div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold leading-tight">가져오기</div>
+                    <div className="text-[10px] text-slate-500 leading-tight mt-0.5">
+                      JSON 백업 파일 복원
+                    </div>
                   </div>
                 </button>
 
@@ -1180,12 +1186,14 @@ export function App() {
                     setIsMobileMenuOpen(false);
                     handleResetSample();
                   }}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
                 >
                   <RotateCcw className="w-4 h-4 text-slate-400 shrink-0" />
-                  <div>
-                    <div>샘플초기화</div>
-                    <div className="text-[11px] text-slate-500">기본 샘플 데이터 불러오기</div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold leading-tight">샘플초기화</div>
+                    <div className="text-[10px] text-slate-500 leading-tight mt-0.5">
+                      기본 샘플 데이터 불러오기
+                    </div>
                   </div>
                 </button>
 
@@ -1195,20 +1203,22 @@ export function App() {
                     setIsMobileMenuOpen(false);
                     handleClearAll();
                   }}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-rose-500/10 border border-rose-500/25 text-rose-300 hover:bg-rose-500/20 transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 hover:bg-rose-500/20 transition-colors text-left"
                 >
                   <Trash2 className="w-4 h-4 text-rose-400 shrink-0" />
-                  <div>
-                    <div>전체삭제</div>
-                    <div className="text-[11px] text-rose-400/70">모든 회선 데이터 비우기</div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold leading-tight">전체삭제</div>
+                    <div className="text-[10px] text-rose-400/70 leading-tight mt-0.5">
+                      모든 회선 데이터 비우기
+                    </div>
                   </div>
                 </button>
               </div>
 
               {user && storageService instanceof FirestoreStorageService && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1 pb-1">
-                    <KeyRound className="w-3.5 h-3.5" />
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-1 pb-0.5">
+                    <KeyRound className="w-3 h-3" />
                     지원 및 보안 설정
                   </div>
                   <button
@@ -1217,21 +1227,21 @@ export function App() {
                       setIsMobileMenuOpen(false);
                       setIsFeedbackModalOpen(true);
                     }}
-                    className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                    className="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
                   >
-                    <span className="flex items-center gap-3 min-w-0">
+                    <span className="flex items-center gap-2.5 min-w-0">
                       <MessageSquarePlus className="w-4 h-4 text-indigo-400 shrink-0" />
                       <span className="min-w-0">
-                        <span className="block">
+                        <span className="block text-xs font-semibold leading-tight">
                           {isAdmin ? '버그 제보 · 수정 요청 관리' : '버그 제보 및 수정 요청'}
                         </span>
-                        <span className="block text-[11px] text-slate-500">
+                        <span className="block text-[10px] text-slate-500 leading-tight mt-0.5">
                           {isAdmin ? '회원 제보 확인 및 답변하기' : '오류 신고·개선 요청 및 답변 확인'}
                         </span>
                       </span>
                     </span>
                     {isAdmin && pendingFeedbackCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] leading-none bg-amber-500 text-slate-950 font-bold shrink-0">
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] leading-none bg-amber-500 text-slate-950 font-bold shrink-0">
                         {pendingFeedbackCount}
                       </span>
                     )}
@@ -1242,28 +1252,30 @@ export function App() {
                       setIsMobileMenuOpen(false);
                       setIsChangePinModalOpen(true);
                     }}
-                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                    className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
                   >
                     <KeyRound className="w-4 h-4 text-indigo-400 shrink-0" />
-                    <div>
-                      <div>PIN 변경</div>
-                      <div className="text-[11px] text-slate-500">6자리 보안 PIN 재설정</div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold leading-tight">PIN 변경</div>
+                      <div className="text-[10px] text-slate-500 leading-tight mt-0.5">
+                        6자리 보안 PIN 재설정
+                      </div>
                     </div>
                   </button>
                 </div>
               )}
             </div>
 
-            <div className="p-4 border-t border-slate-800 space-y-2.5">
+            <div className="shrink-0 p-3 border-t border-slate-800 space-y-2">
               {user && (
                 <div className="flex items-center gap-2">
                   {storageService instanceof FirestoreStorageService && (
                     <button
                       type="button"
                       onClick={handleLockSession}
-                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
+                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
                     >
-                      <Lock className="w-4 h-4" />
+                      <Lock className="w-3.5 h-3.5" />
                       PIN 잠금
                     </button>
                   )}
@@ -1273,14 +1285,14 @@ export function App() {
                       setIsMobileMenuOpen(false);
                       handleSignOutClick();
                     }}
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition-colors"
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition-colors"
                   >
-                    <LogOut className="w-4 h-4" />
+                    <LogOut className="w-3.5 h-3.5" />
                     로그아웃
                   </button>
                 </div>
               )}
-              <p className="text-[11px] text-slate-500 text-center">
+              <p className="text-[10px] text-slate-500 text-center">
                 {user
                   ? `Cloud Firestore (users/${user.uid.slice(0, 8)}...) 동기화 중`
                   : '브라우저 localStorage 저장 중'}
