@@ -15,6 +15,24 @@ service cloud.firestore {
       );
     }
 
+    // 버그 제보 및 수정 요청: 작성자 본인 및 관리자만 읽기/삭제 가능, 답변/상태변경은 관리자만 허용
+    match /feedbackReports/{reportId} {
+      allow read: if request.auth != null && (
+        resource.data.uid == request.auth.uid ||
+        (request.auth.token.email == 'byongchanjeon@gmail.com' && request.auth.token.email_verified == true)
+      );
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == '접수대기';
+      allow update: if request.auth != null
+        && request.auth.token.email == 'byongchanjeon@gmail.com'
+        && request.auth.token.email_verified == true;
+      allow delete: if request.auth != null && (
+        resource.data.uid == request.auth.uid ||
+        (request.auth.token.email == 'byongchanjeon@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
     // 회선 및 PIN 메타 데이터: 각 사용자는 본인의 Google UID 하위만 읽기/쓰기 가능 (관리자 포함 타인 접근 불가)
     match /users/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;

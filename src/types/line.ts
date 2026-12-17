@@ -182,3 +182,22 @@ export interface MemberProfile {
   lastLoginAt: string;
   updatedAt: string;
 }
+
+export type FeedbackType = '버그 제보' | '수정 요청';
+
+export type FeedbackStatus = '접수대기' | '확인중' | '처리완료';
+
+export interface FeedbackReport {
+  id: string;
+  uid: string;
+  email: string;
+  displayName: string;
+  type: FeedbackType;
+  title: string;
+  content: string;
+  status: FeedbackStatus;
+  adminReply?: string;
+  repliedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}

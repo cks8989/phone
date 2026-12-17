@@ -6,10 +6,20 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   setDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
-import { BackupPayload, CarrierLine, MemberProfile, MvnoLine } from '../types/line';
+import {
+  BackupPayload,
+  CarrierLine,
+  FeedbackReport,
+  FeedbackStatus,
+  FeedbackType,
+  MemberProfile,
+  MvnoLine,
+} from '../types/line';
 import { createSampleCarrierLines, createSampleMvnoLines } from '../data/sampleData';
 import {
   PinCheckData,
@@ -821,6 +831,70 @@ export class FirestoreStorageService implements StorageService {
     return snap.docs
       .map((d) => d.data() as MemberProfile)
       .sort((a, b) => (b.lastLoginAt || '').localeCompare(a.lastLoginAt || ''));
+  }
+
+  private feedbackCol() {
+    return collection(this.db, 'feedbackReports');
+  }
+
+  async getMyFeedbackReports(): Promise<FeedbackReport[]> {
+    const q = query(this.feedbackCol(), where('uid', '==', this.uid));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as FeedbackReport)
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }
+
+  async getAllFeedbackReports(): Promise<FeedbackReport[]> {
+    const snap = await getDocs(this.feedbackCol());
+    return snap.docs
+      .map((d) => d.data() as FeedbackReport)
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }
+
+  async createFeedbackReport(input: {
+    type: FeedbackType;
+    title: string;
+    content: string;
+  }): Promise<FeedbackReport> {
+    const nowISO = new Date().toISOString();
+    const report: FeedbackReport = {
+      id: crypto.randomUUID(),
+      uid: this.uid,
+      email: this.email || '',
+      displayName: this.displayName || '',
+      type: input.type,
+      title: input.title.trim(),
+      content: input.content.trim(),
+      status: '접수대기',
+      createdAt: nowISO,
+      updatedAt: nowISO,
+    };
+    await setDoc(doc(this.feedbackCol(), report.id), stripUndefined(report));
+    return report;
+  }
+
+  async replyFeedbackReport(
+    id: string,
+    status: FeedbackStatus,
+    adminReply: string
+  ): Promise<void> {
+    const nowISO = new Date().toISOString();
+    const trimmedReply = adminReply.trim();
+    await setDoc(
+      doc(this.feedbackCol(), id),
+      stripUndefined({
+        status,
+        adminReply: trimmedReply,
+        repliedAt: trimmedReply ? nowISO : '',
+        updatedAt: nowISO,
+      }),
+      { merge: true }
+    );
+  }
+
+  async deleteFeedbackReport(id: string): Promise<void> {
+    await deleteDoc(doc(this.feedbackCol(), id));
   }
 
   async getCarrierLines(): Promise<CarrierLine[]> {

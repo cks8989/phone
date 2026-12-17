@@ -9,6 +9,7 @@ import {
   Lock,
   LogOut,
   Menu,
+  MessageSquarePlus,
   Phone,
   RotateCcw,
   ShieldCheck,
@@ -45,6 +46,7 @@ import { MvnoLinesView } from './components/MvnoLinesView';
 import { AdminMembersView } from './components/AdminMembersView';
 import { PinLockScreen } from './components/PinLockScreen';
 import { ChangePinModal } from './components/ChangePinModal';
+import { FeedbackModal } from './components/FeedbackModal';
 import { FirebaseConfigModal } from './components/FirebaseConfigModal';
 
 function GoogleLogoIcon({ className = 'w-4 h-4' }: { className?: string }) {
@@ -95,7 +97,9 @@ export function App() {
   });
   const [pinSubmitting, setPinSubmitting] = useState(false);
   const [memberCount, setMemberCount] = useState<number | undefined>(undefined);
+  const [pendingFeedbackCount, setPendingFeedbackCount] = useState<number>(0);
   const [isChangePinModalOpen, setIsChangePinModalOpen] = useState(false);
+  const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -193,6 +197,7 @@ export function App() {
   useEffect(() => {
     if (!isAdmin || !isPinUnlocked || !(storageService instanceof FirestoreStorageService)) {
       setMemberCount(undefined);
+      setPendingFeedbackCount(0);
       return;
     }
     let cancelled = false;
@@ -203,6 +208,16 @@ export function App() {
       })
       .catch(() => {
         // 관리자 조회 실패 시 배지만 생략
+      });
+    storageService
+      .getAllFeedbackReports()
+      .then((reports) => {
+        if (!cancelled) {
+          setPendingFeedbackCount(reports.filter((r) => r.status === '접수대기').length);
+        }
+      })
+      .catch(() => {
+        // 규칙/권한 미적용 시 배지만 생략
       });
     return () => {
       cancelled = true;
@@ -234,6 +249,7 @@ export function App() {
       setMemberCount(undefined);
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
+      setIsFeedbackModalOpen(false);
       setPinGate('unlock');
       showToast('10분 동안 활동이 없어 보안 PIN으로 자동 잠금되었습니다.');
     };
@@ -342,6 +358,8 @@ export function App() {
     setPinGate('none');
     setActiveTab('dashboard');
     setIsMobileMenuOpen(false);
+    setIsChangePinModalOpen(false);
+    setIsFeedbackModalOpen(false);
     await signOutUser();
     showToast('로그아웃되었습니다.');
   };
@@ -353,6 +371,8 @@ export function App() {
     setMvnoLines([]);
     setPinGate('unlock');
     setIsMobileMenuOpen(false);
+    setIsChangePinModalOpen(false);
+    setIsFeedbackModalOpen(false);
     showToast('6자리 보안 PIN으로 잠겼습니다.');
   };
 
@@ -424,6 +444,7 @@ export function App() {
       setPinGate('unlock');
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
+      setIsFeedbackModalOpen(false);
       showToast(err.message);
       return true;
     }
@@ -863,6 +884,23 @@ export function App() {
                 전체삭제
               </button>
             </div>
+            {user && storageService instanceof FirestoreStorageService && (
+              <button
+                type="button"
+                onClick={() => setIsFeedbackModalOpen(true)}
+                className="w-full inline-flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 transition-colors"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <MessageSquarePlus className="w-3.5 h-3.5 text-indigo-400" />
+                  {isAdmin ? '버그 제보 · 요청 관리' : '버그 제보 / 수정 요청'}
+                </span>
+                {isAdmin && pendingFeedbackCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] leading-none bg-amber-500 text-slate-950 font-bold">
+                    {pendingFeedbackCount}
+                  </span>
+                )}
+              </button>
+            )}
             <p className="text-[11px] text-slate-500 px-1 pt-1 leading-relaxed">
               {user
                 ? `Cloud Firestore (users/${user.uid.slice(0, 8)}...) 동기화 중`
@@ -1036,6 +1074,8 @@ export function App() {
                   <AdminMembersView
                     loadMembers={() => storageService.getAllMembers()}
                     onMembersLoaded={(list) => setMemberCount(list.length)}
+                    pendingFeedbackCount={pendingFeedbackCount}
+                    onOpenFeedback={() => setIsFeedbackModalOpen(true)}
                   />
                 )}
             </>
@@ -1169,8 +1209,33 @@ export function App() {
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1 pb-1">
                     <KeyRound className="w-3.5 h-3.5" />
-                    보안 설정
+                    지원 및 보안 설정
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsFeedbackModalOpen(true);
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <MessageSquarePlus className="w-4 h-4 text-indigo-400 shrink-0" />
+                      <span className="min-w-0">
+                        <span className="block">
+                          {isAdmin ? '버그 제보 · 수정 요청 관리' : '버그 제보 및 수정 요청'}
+                        </span>
+                        <span className="block text-[11px] text-slate-500">
+                          {isAdmin ? '회원 제보 확인 및 답변하기' : '오류 신고·개선 요청 및 답변 확인'}
+                        </span>
+                      </span>
+                    </span>
+                    {isAdmin && pendingFeedbackCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] leading-none bg-amber-500 text-slate-950 font-bold shrink-0">
+                        {pendingFeedbackCount}
+                      </span>
+                    )}
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -1223,6 +1288,26 @@ export function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {user && storageService instanceof FirestoreStorageService && (
+        <FeedbackModal
+          isOpen={isFeedbackModalOpen}
+          onClose={() => setIsFeedbackModalOpen(false)}
+          isAdmin={isAdmin}
+          loadReports={() =>
+            isAdmin
+              ? storageService.getAllFeedbackReports()
+              : storageService.getMyFeedbackReports()
+          }
+          createReport={(input) => storageService.createFeedbackReport(input)}
+          replyReport={(id, status, adminReply) =>
+            storageService.replyFeedbackReport(id, status, adminReply)
+          }
+          deleteReport={(id) => storageService.deleteFeedbackReport(id)}
+          onPendingCountChange={setPendingFeedbackCount}
+          onShowToast={showToast}
+        />
       )}
 
       <ChangePinModal

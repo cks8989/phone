@@ -3,6 +3,7 @@ import {
   Clock,
   Crown,
   Lock,
+  MessageSquarePlus,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -16,6 +17,8 @@ import { ADMIN_EMAIL } from '../services/storage';
 interface AdminMembersViewProps {
   loadMembers: () => Promise<MemberProfile[]>;
   onMembersLoaded?: (members: MemberProfile[]) => void;
+  pendingFeedbackCount?: number;
+  onOpenFeedback?: () => void;
 }
 
 function formatDateTime(iso?: string): string {
@@ -30,7 +33,12 @@ function formatDateTime(iso?: string): string {
   return `${y}-${m}-${d} ${hh}:${mm}`;
 }
 
-export function AdminMembersView({ loadMembers, onMembersLoaded }: AdminMembersViewProps) {
+export function AdminMembersView({
+  loadMembers,
+  onMembersLoaded,
+  pendingFeedbackCount = 0,
+  onOpenFeedback,
+}: AdminMembersViewProps) {
   const [members, setMembers] = useState<MemberProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -95,15 +103,32 @@ export function AdminMembersView({ loadMembers, onMembersLoaded }: AdminMembersV
             가입된 Google 계정 현황과 보안 PIN 적용 여부를 확인합니다.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={fetchMembers}
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold hover:bg-slate-700 disabled:opacity-50 transition-colors shrink-0"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          새로고침
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenFeedback && (
+            <button
+              type="button"
+              onClick={onOpenFeedback}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 text-xs sm:text-sm font-semibold hover:bg-indigo-500/25 transition-colors"
+            >
+              <MessageSquarePlus className="w-4 h-4 text-indigo-400" />
+              <span>제보·수정 요청</span>
+              {pendingFeedbackCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[11px] leading-none bg-amber-500 text-slate-950 font-bold">
+                  {pendingFeedbackCount}
+                </span>
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={fetchMembers}
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold hover:bg-slate-700 disabled:opacity-50 transition-colors"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            새로고침
+          </button>
+        </div>
       </div>
 
       {/* 개인정보 보호 안내 */}
