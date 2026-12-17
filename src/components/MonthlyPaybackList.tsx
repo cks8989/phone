@@ -77,10 +77,10 @@ export function MonthlyPaybackRows({
               type="button"
               onClick={() => onTogglePayback(entry.line, entry.item.id, yearMonth)}
               className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors bg-emerald-600 text-white border-emerald-500 hover:bg-emerald-500 shadow-xs"
-              title="페이백 수령 완료 처리"
+              title="페이백 수령 확인 처리"
             >
               <CircleDashed className="w-3.5 h-3.5" />
-              수령완료
+              수령확인
             </button>
           )}
         </li>
