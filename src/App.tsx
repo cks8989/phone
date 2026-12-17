@@ -235,7 +235,7 @@ export function App() {
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
       setPinGate('unlock');
-      showToast('5분 동안 활동이 없어 보안 PIN으로 자동 잠금되었습니다.');
+      showToast('10분 동안 활동이 없어 보안 PIN으로 자동 잠금되었습니다.');
     };
 
     const markActivity = () => {

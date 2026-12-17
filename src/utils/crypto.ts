@@ -2,7 +2,7 @@ const PBKDF2_ITERATIONS = 150_000;
 const PIN_CHECK_MAGIC = 'PHONE_MANAGE_E2EE_V1';
 const SESSION_STORAGE_PREFIX = 'phone_manage_e2ee_jwk_v1_';
 const SESSION_ACTIVITY_PREFIX = 'phone_manage_e2ee_activity_v1_';
-export const PIN_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+export const PIN_IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 
 export interface EncryptedPayload {
   id: string;
