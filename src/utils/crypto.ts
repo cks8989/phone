@@ -1,0 +1,216 @@
+const PBKDF2_ITERATIONS = 150_000;
+const PIN_CHECK_MAGIC = 'PHONE_MANAGE_E2EE_V1';
+const SESSION_STORAGE_PREFIX = 'phone_manage_e2ee_jwk_v1_';
+const SESSION_ACTIVITY_PREFIX = 'phone_manage_e2ee_activity_v1_';
+export const PIN_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+
+export interface EncryptedPayload {
+  id: string;
+  v: 1;
+  iv: string;
+  ct: string;
+  updatedAt?: string;
+}
+
+export interface PinCheckData {
+  iv: string;
+  ct: string;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
+export function isValidSixDigitPin(pin: string): boolean {
+  return /^\d{6}$/.test(pin);
+}
+
+export function generateSaltBase64(): string {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return bytesToBase64(salt);
+}
+
+export async function deriveKeyFromPin(pin: string, saltBase64: string): Promise<CryptoKey> {
+  const encoder = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(pin),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+
+  const saltBytes = base64ToBytes(saltBase64);
+  return crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: toArrayBuffer(saltBytes),
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    true,
+    ['encrypt', 'decrypt']
+  );
+}
+
+export async function encryptJsonWithKey(
+  value: unknown,
+  key: CryptoKey
+): Promise<{ iv: string; ct: string }> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(JSON.stringify(value));
+  const cipherBuffer = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: toArrayBuffer(iv) },
+    key,
+    encoded
+  );
+  return {
+    iv: bytesToBase64(iv),
+    ct: bytesToBase64(new Uint8Array(cipherBuffer)),
+  };
+}
+
+export async function decryptJsonWithKey<T>(
+  ivBase64: string,
+  ctBase64: string,
+  key: CryptoKey
+): Promise<T> {
+  const iv = base64ToBytes(ivBase64);
+  const ct = base64ToBytes(ctBase64);
+  const plainBuffer = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: toArrayBuffer(iv) },
+    key,
+    toArrayBuffer(ct)
+  );
+  const decoded = new TextDecoder().decode(plainBuffer);
+  return JSON.parse(decoded) as T;
+}
+
+export async function createPinCheck(uid: string, key: CryptoKey): Promise<PinCheckData> {
+  return encryptJsonWithKey({ magic: PIN_CHECK_MAGIC, uid }, key);
+}
+
+export async function verifyPinCheck(
+  uid: string,
+  pinCheck: PinCheckData,
+  key: CryptoKey
+): Promise<boolean> {
+  try {
+    const parsed = await decryptJsonWithKey<{ magic?: string; uid?: string }>(
+      pinCheck.iv,
+      pinCheck.ct,
+      key
+    );
+    return parsed?.magic === PIN_CHECK_MAGIC && parsed?.uid === uid;
+  } catch {
+    return false;
+  }
+}
+
+export function isEncryptedPayload(docData: unknown): docData is EncryptedPayload {
+  if (!docData || typeof docData !== 'object') return false;
+  const record = docData as Record<string, unknown>;
+  return typeof record.iv === 'string' && typeof record.ct === 'string' && record.v === 1;
+}
+
+export async function cacheSessionCryptoKey(uid: string, key: CryptoKey): Promise<void> {
+  try {
+    const jwk = await crypto.subtle.exportKey('jwk', key);
+    window.sessionStorage.setItem(`${SESSION_STORAGE_PREFIX}${uid}`, JSON.stringify(jwk));
+  } catch {
+    // sessionStorage 사용 불가 환경에서는 메모리 키만 유지
+  }
+}
+
+export async function loadSessionCryptoKey(uid: string): Promise<CryptoKey | null> {
+  try {
+    const raw = window.sessionStorage.getItem(`${SESSION_STORAGE_PREFIX}${uid}`);
+    if (!raw) return null;
+    const jwk = JSON.parse(raw) as JsonWebKey;
+    return await crypto.subtle.importKey(
+      'jwk',
+      jwk,
+      { name: 'AES-GCM', length: 256 },
+      true,
+      ['encrypt', 'decrypt']
+    );
+  } catch {
+    return null;
+  }
+}
+
+export function touchSessionActivity(uid: string, timestampMs: number = Date.now()): void {
+  try {
+    window.sessionStorage.setItem(`${SESSION_ACTIVITY_PREFIX}${uid}`, String(timestampMs));
+  } catch {
+    // ignore
+  }
+}
+
+export function getSessionActivityTimestamp(uid: string): number | null {
+  try {
+    const raw = window.sessionStorage.getItem(`${SESSION_ACTIVITY_PREFIX}${uid}`);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isSessionActivityExpired(
+  uid: string,
+  maxIdleMs: number = PIN_IDLE_TIMEOUT_MS
+): boolean {
+  const ts = getSessionActivityTimestamp(uid);
+  if (ts === null) return false;
+  return Date.now() - ts >= maxIdleMs;
+}
+
+export function clearSessionCryptoKey(uid?: string): void {
+  try {
+    if (uid) {
+      window.sessionStorage.removeItem(`${SESSION_STORAGE_PREFIX}${uid}`);
+      window.sessionStorage.removeItem(`${SESSION_ACTIVITY_PREFIX}${uid}`);
+      return;
+    }
+    const toRemove: string[] = [];
+    for (let i = 0; i < window.sessionStorage.length; i++) {
+      const k = window.sessionStorage.key(i);
+      if (
+        k &&
+        (k.startsWith(SESSION_STORAGE_PREFIX) || k.startsWith(SESSION_ACTIVITY_PREFIX))
+      ) {
+        toRemove.push(k);
+      }
+    }
+    for (const k of toRemove) {
+      window.sessionStorage.removeItem(k);
+    }
+  } catch {
+    // ignore
+  }
+}

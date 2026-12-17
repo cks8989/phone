@@ -1,0 +1,1249 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Cloud,
+  Coins,
+  Database,
+  Download,
+  KeyRound,
+  LayoutDashboard,
+  Lock,
+  LogOut,
+  Menu,
+  Phone,
+  RotateCcw,
+  ShieldCheck,
+  Smartphone,
+  Trash2,
+  Upload,
+  Users,
+  X,
+} from 'lucide-react';
+import { BackupPayload, CarrierLine, MvnoLine } from './types/line';
+import { useAuth } from './contexts/AuthContext';
+import {
+  FirestoreStorageService,
+  PRIMARY_ACCOUNT_EMAIL,
+  PinSessionStaleError,
+  createStorageService,
+  isAdminUser,
+} from './services/storage';
+import {
+  PIN_IDLE_TIMEOUT_MS,
+  clearSessionCryptoKey,
+  isSessionActivityExpired,
+  touchSessionActivity,
+} from './utils/crypto';
+import {
+  getEffectivePaybacks,
+  getPaybackMonths,
+  summarizeMvnoPaybacks,
+} from './utils/calculations';
+import { getTodayISO } from './utils/date';
+import { ActiveTab, DashboardView } from './components/DashboardView';
+import { CarrierLinesView } from './components/CarrierLinesView';
+import { MvnoLinesView } from './components/MvnoLinesView';
+import { AdminMembersView } from './components/AdminMembersView';
+import { PinLockScreen } from './components/PinLockScreen';
+import { ChangePinModal } from './components/ChangePinModal';
+import { FirebaseConfigModal } from './components/FirebaseConfigModal';
+
+function GoogleLogoIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
+  );
+}
+
+export function App() {
+  const {
+    user,
+    loading: authLoading,
+    authError,
+    firebaseReady,
+    signInWithGoogle,
+    signOutUser,
+    clearAuthError,
+  } = useAuth();
+
+  const storageService = useMemo(() => createStorageService(user), [user]);
+  const isAdmin = isAdminUser(user);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [carrierLines, setCarrierLines] = useState<CarrierLine[]>([]);
+  const [mvnoLines, setMvnoLines] = useState<MvnoLine[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [pinGate, setPinGate] = useState<'none' | 'setup' | 'unlock'>('none');
+  const [pinCounts, setPinCounts] = useState<{ carrier: number; mvno: number }>({
+    carrier: 0,
+    mvno: 0,
+  });
+  const [pinSubmitting, setPinSubmitting] = useState(false);
+  const [memberCount, setMemberCount] = useState<number | undefined>(undefined);
+  const [isChangePinModalOpen, setIsChangePinModalOpen] = useState(false);
+  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const isPinUnlocked =
+    !user || !(storageService instanceof FirestoreStorageService) || pinGate === 'none';
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastActivityRef = useRef<number>(Date.now());
+  const lastActivitySyncRef = useRef<number>(0);
+
+  const showToast = (message: string) => {
+    setToast(message);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === message ? null : prev));
+    }, 3500);
+  };
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (firebaseReady && !user) {
+      // 로그인 연동이 활성화된 상태에서 로그아웃 시에는 회선 데이터를 표시하지 않음
+      setCarrierLines([]);
+      setMvnoLines([]);
+      setPinGate('none');
+      setActiveTab((prev) => (prev === 'admin' ? 'dashboard' : prev));
+      setIsLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoaded(false);
+
+    if (user && storageService instanceof FirestoreStorageService) {
+      (async () => {
+        try {
+          const autoUnlocked = await storageService.tryAutoUnlockFromSession();
+          if (cancelled) return;
+          if (autoUnlocked) {
+            setCarrierLines(autoUnlocked.carrierLines);
+            setMvnoLines(autoUnlocked.mvnoLines);
+            setPinGate('none');
+            setIsLoaded(true);
+            return;
+          }
+
+          const status = await storageService.getPinStatus();
+          if (cancelled) return;
+          setCarrierLines([]);
+          setMvnoLines([]);
+          setPinCounts({
+            carrier: status.existingCarrierCount,
+            mvno: status.existingMvnoCount,
+          });
+          setPinGate(status.pinConfigured ? 'unlock' : 'setup');
+          setIsLoaded(true);
+        } catch (err) {
+          console.error('Failed to check PIN status:', err);
+          if (!cancelled) {
+            setIsLoaded(true);
+            showToast('계정 보안 상태를 확인하는 중 오류가 발생했습니다.');
+          }
+        }
+      })();
+    } else {
+      storageService
+        .initializeIfNeeded()
+        .then(({ carrierLines: c, mvnoLines: m }) => {
+          if (cancelled) return;
+          setCarrierLines(c);
+          setMvnoLines(m);
+          setPinGate('none');
+          setIsLoaded(true);
+        })
+        .catch((err) => {
+          console.error('Failed to load storage:', err);
+          if (!cancelled) {
+            setIsLoaded(true);
+            showToast('데이터를 불러오는 중 오류가 발생했습니다.');
+          }
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, firebaseReady, storageService, user]);
+
+  useEffect(() => {
+    if (authError) {
+      showToast(authError);
+    }
+  }, [authError]);
+
+  useEffect(() => {
+    if (!isAdmin || !isPinUnlocked || !(storageService instanceof FirestoreStorageService)) {
+      setMemberCount(undefined);
+      return;
+    }
+    let cancelled = false;
+    storageService
+      .getAllMembers()
+      .then((list) => {
+        if (!cancelled) setMemberCount(list.length);
+      })
+      .catch(() => {
+        // 관리자 조회 실패 시 배지만 생략
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, isPinUnlocked, storageService]);
+
+  useEffect(() => {
+    if (
+      !isLoaded ||
+      !user ||
+      !isPinUnlocked ||
+      !(storageService instanceof FirestoreStorageService)
+    ) {
+      return;
+    }
+
+    const now = Date.now();
+    lastActivityRef.current = now;
+    lastActivitySyncRef.current = now;
+    touchSessionActivity(user.uid, now);
+
+    let locked = false;
+    const lockForInactivity = () => {
+      if (locked) return;
+      locked = true;
+      storageService.lockSession();
+      setCarrierLines([]);
+      setMvnoLines([]);
+      setMemberCount(undefined);
+      setIsMobileMenuOpen(false);
+      setIsChangePinModalOpen(false);
+      setPinGate('unlock');
+      showToast('5분 동안 활동이 없어 보안 PIN으로 자동 잠금되었습니다.');
+    };
+
+    const markActivity = () => {
+      const ts = Date.now();
+      if (
+        ts - lastActivityRef.current >= PIN_IDLE_TIMEOUT_MS ||
+        isSessionActivityExpired(user.uid)
+      ) {
+        lockForInactivity();
+        return;
+      }
+      lastActivityRef.current = ts;
+      if (ts - lastActivitySyncRef.current >= 3000) {
+        lastActivitySyncRef.current = ts;
+        touchSessionActivity(user.uid, ts);
+      }
+    };
+
+    const checkIdle = () => {
+      if (
+        Date.now() - lastActivityRef.current >= PIN_IDLE_TIMEOUT_MS ||
+        isSessionActivityExpired(user.uid)
+      ) {
+        lockForInactivity();
+      }
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'hidden') return;
+      checkIdle();
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      'pointerdown',
+      'keydown',
+      'touchstart',
+      'wheel',
+    ];
+    for (const evt of events) {
+      window.addEventListener(evt, markActivity, { passive: true });
+    }
+    window.addEventListener('scroll', markActivity, { passive: true, capture: true });
+    window.addEventListener('focus', checkIdle);
+    window.addEventListener('pageshow', checkIdle);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    const intervalId = window.setInterval(checkIdle, 5000);
+
+    return () => {
+      for (const evt of events) {
+        window.removeEventListener(evt, markActivity);
+      }
+      window.removeEventListener('scroll', markActivity, { capture: true });
+      window.removeEventListener('focus', checkIdle);
+      window.removeEventListener('pageshow', checkIdle);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.clearInterval(intervalId);
+    };
+  }, [isLoaded, user, isPinUnlocked, storageService]);
+
+  useEffect(() => {
+    if (user && isPinUnlocked && storageService instanceof FirestoreStorageService) {
+      const now = Date.now();
+      lastActivityRef.current = now;
+      lastActivitySyncRef.current = now;
+      touchSessionActivity(user.uid, now);
+    }
+  }, [activeTab, user, isPinUnlocked, storageService]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMobileMenuOpen]);
+
+  const handleGoogleSignInClick = async () => {
+    clearAuthError();
+    if (!firebaseReady) {
+      setIsConfigModalOpen(true);
+      return;
+    }
+    const ok = await signInWithGoogle();
+    if (ok) {
+      showToast('Google 계정에 로그인되었습니다.');
+    }
+  };
+
+  const handleSignOutClick = async () => {
+    if (storageService instanceof FirestoreStorageService) {
+      storageService.lockSession();
+    } else {
+      clearSessionCryptoKey(user?.uid);
+    }
+    setCarrierLines([]);
+    setMvnoLines([]);
+    setPinGate('none');
+    setActiveTab('dashboard');
+    setIsMobileMenuOpen(false);
+    await signOutUser();
+    showToast('로그아웃되었습니다.');
+  };
+
+  const handleLockSession = () => {
+    if (!(storageService instanceof FirestoreStorageService)) return;
+    storageService.lockSession();
+    setCarrierLines([]);
+    setMvnoLines([]);
+    setPinGate('unlock');
+    setIsMobileMenuOpen(false);
+    showToast('6자리 보안 PIN으로 잠겼습니다.');
+  };
+
+  const handleSetupPin = async (pin: string) => {
+    if (!(storageService instanceof FirestoreStorageService)) return;
+    setPinSubmitting(true);
+    try {
+      const result = await storageService.setupPin(pin);
+      setCarrierLines(result.carrierLines);
+      setMvnoLines(result.mvnoLines);
+      setPinGate('none');
+      if (result.migratedFromLocal) {
+        showToast(
+          `6자리 PIN 설정 및 로컬 회선(일반 ${result.migratedFromLocal.carrierCount}건, 쌀먹 ${result.migratedFromLocal.mvnoCount}건) 암호화 저장이 완료되었습니다.`
+        );
+      } else {
+        showToast('6자리 보안 PIN이 설정되었으며 데이터가 암호화되었습니다.');
+      }
+    } finally {
+      setPinSubmitting(false);
+    }
+  };
+
+  const handleUnlockPin = async (pin: string) => {
+    if (!(storageService instanceof FirestoreStorageService)) return;
+    setPinSubmitting(true);
+    try {
+      const result = await storageService.unlockWithPin(pin);
+      setCarrierLines(result.carrierLines);
+      setMvnoLines(result.mvnoLines);
+      setPinGate('none');
+      if (result.migratedFromLocal) {
+        showToast(
+          `기존 로컬 회선(일반 ${result.migratedFromLocal.carrierCount}건, 쌀먹 ${result.migratedFromLocal.mvnoCount}건)이 암호화되어 ${
+            user?.email || PRIMARY_ACCOUNT_EMAIL
+          } 계정에 연동되었습니다.`
+        );
+      }
+    } finally {
+      setPinSubmitting(false);
+    }
+  };
+
+  const handleResetPinData = async () => {
+    if (!(storageService instanceof FirestoreStorageService)) return;
+    setPinSubmitting(true);
+    try {
+      await storageService.resetPinAndClearAllData();
+      setCarrierLines([]);
+      setMvnoLines([]);
+      setPinCounts({ carrier: 0, mvno: 0 });
+      setPinGate('setup');
+      showToast('기존 데이터가 초기화되었습니다. 새 6자리 PIN을 설정하세요.');
+    } finally {
+      setPinSubmitting(false);
+    }
+  };
+
+  const handleChangePin = async (currentPin: string, newPin: string) => {
+    if (!(storageService instanceof FirestoreStorageService)) return;
+    await storageService.changePin(currentPin, newPin);
+    showToast('보안 PIN이 변경되었으며 모든 회선 데이터가 재암호화되었습니다.');
+  };
+
+  const handleStorageError = (err: unknown): boolean => {
+    if (err instanceof PinSessionStaleError) {
+      setCarrierLines([]);
+      setMvnoLines([]);
+      setPinGate('unlock');
+      setIsMobileMenuOpen(false);
+      setIsChangePinModalOpen(false);
+      showToast(err.message);
+      return true;
+    }
+    return false;
+  };
+
+  const handleSaveCarrierLine = async (line: CarrierLine) => {
+    try {
+      const updated = await storageService.saveCarrierLine(line);
+      setCarrierLines(updated);
+      showToast('일반 약정 회선이 저장되었습니다.');
+    } catch (err) {
+      if (!handleStorageError(err)) {
+        showToast(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
+      }
+    }
+  };
+
+  const handleDeleteCarrierLine = async (id: string) => {
+    try {
+      const updated = await storageService.deleteCarrierLine(id);
+      setCarrierLines(updated);
+      showToast('일반 약정 회선이 삭제되었습니다.');
+    } catch (err) {
+      if (!handleStorageError(err)) {
+        showToast(err instanceof Error ? err.message : '삭제 중 오류가 발생했습니다.');
+      }
+    }
+  };
+
+  const handleSaveMvnoLine = async (line: MvnoLine) => {
+    try {
+      const updated = await storageService.saveMvnoLine(line);
+      setMvnoLines(updated);
+      showToast('쌀먹 회선이 저장되었습니다.');
+    } catch (err) {
+      if (!handleStorageError(err)) {
+        showToast(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
+      }
+    }
+  };
+
+  const handleDeleteMvnoLine = async (id: string) => {
+    try {
+      const updated = await storageService.deleteMvnoLine(id);
+      setMvnoLines(updated);
+      showToast('쌀먹 회선이 삭제되었습니다.');
+    } catch (err) {
+      if (!handleStorageError(err)) {
+        showToast(err instanceof Error ? err.message : '삭제 중 오류가 발생했습니다.');
+      }
+    }
+  };
+
+  const handleToggleMvnoPayback = async (
+    line: MvnoLine,
+    itemId?: string,
+    yearMonth?: string
+  ) => {
+    const items = getEffectivePaybacks(line);
+    let nextItems = items;
+    let actionMessage = '';
+
+    if (itemId && yearMonth) {
+      let toggledToReceived = false;
+      nextItems = items.map((item) => {
+        if (item.id !== itemId) return item;
+        const set = new Set(item.receivedMonths || []);
+        if (set.has(yearMonth)) {
+          set.delete(yearMonth);
+          toggledToReceived = false;
+        } else {
+          set.add(yearMonth);
+          toggledToReceived = true;
+        }
+        return { ...item, receivedMonths: Array.from(set).sort() };
+      });
+      actionMessage = toggledToReceived
+        ? `[${line.mvnoName}] ${yearMonth} 페이백 수령 완료 처리되었습니다.`
+        : `[${line.mvnoName}] ${yearMonth} 페이백 미수령으로 변경되었습니다.`;
+    } else {
+      const currentSummary = summarizeMvnoPaybacks(line);
+      const markAll = !currentSummary.allReceived;
+      nextItems = items.map((item) => ({
+        ...item,
+        receivedMonths: markAll ? getPaybackMonths(item, line) : [],
+      }));
+      actionMessage = markAll
+        ? `[${line.mvnoName}] 페이백 전체 수령 완료 처리되었습니다.`
+        : `[${line.mvnoName}] 페이백 미수령 상태로 변경되었습니다.`;
+    }
+
+    const candidate: MvnoLine = {
+      ...line,
+      paybacks: nextItems,
+      updatedAt: new Date().toISOString(),
+    };
+    const nextSummary = summarizeMvnoPaybacks(candidate);
+    const nextReceived = nextSummary.allReceived;
+    const nextStatus =
+      nextReceived && (line.status === '유지중' || line.status === '지급대기')
+        ? '지급완료'
+        : !nextReceived && line.status === '지급완료'
+          ? '지급대기'
+          : line.status;
+
+    try {
+      const updated = await storageService.saveMvnoLine({
+        ...candidate,
+        paybackAmount: nextSummary.totalPaybackAmount,
+        paybackExpectedMonth: nextSummary.earliestMonth || line.paybackExpectedMonth,
+        isPaybackReceived: nextReceived,
+        status: nextStatus,
+      });
+      setMvnoLines(updated);
+      showToast(actionMessage);
+    } catch (err) {
+      if (!handleStorageError(err)) {
+        showToast(err instanceof Error ? err.message : '처리 중 오류가 발생했습니다.');
+      }
+    }
+  };
+
+  const handleResetSample = async () => {
+    if (
+      !window.confirm(
+        '현재 저장된 데이터를 기본 샘플 데이터(일반 회선 2건, 쌀먹 회선 3건)로 초기화할까요?'
+      )
+    ) {
+      return;
+    }
+    try {
+      const { carrierLines: c, mvnoLines: m } = await storageService.resetToSampleData();
+      setCarrierLines(c);
+      setMvnoLines(m);
+      showToast('샘플 데이터로 초기화되었습니다.');
+    } catch (err) {
+      if (!handleStorageError(err)) {
+        showToast(err instanceof Error ? err.message : '초기화 중 오류가 발생했습니다.');
+      }
+    }
+  };
+
+  const handleClearAll = async () => {
+    if (!window.confirm('모든 회선 데이터를 삭제하고 빈 상태로 만들까요? 이 작업은 되돌릴 수 없습니다.')) {
+      return;
+    }
+    try {
+      const { carrierLines: c, mvnoLines: m } = await storageService.clearAllData();
+      setCarrierLines(c);
+      setMvnoLines(m);
+      showToast('모든 회선 데이터가 삭제되었습니다.');
+    } catch (err) {
+      if (!handleStorageError(err)) {
+        showToast(err instanceof Error ? err.message : '삭제 중 오류가 발생했습니다.');
+      }
+    }
+  };
+
+  const handleExportJSON = async () => {
+    try {
+      const payload = await storageService.exportBackup();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `phone-manage-backup-${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON 백업 파일을 다운로드했습니다.');
+    } catch (err) {
+      if (!handleStorageError(err)) {
+        showToast(err instanceof Error ? err.message : '내보내기 중 오류가 발생했습니다.');
+      }
+    }
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as BackupPayload;
+      if (!Array.isArray(parsed.carrierLines) || !Array.isArray(parsed.mvnoLines)) {
+        throw new Error('올바른 백업 JSON 형식이 아닙니다.');
+      }
+      const { carrierLines: c, mvnoLines: m } = await storageService.importBackup(parsed);
+      setCarrierLines(c);
+      setMvnoLines(m);
+      showToast(
+        `백업 복원 완료 (일반 ${c.length}건, 쌀먹 ${m.length}건)`
+      );
+    } catch (err) {
+      if (!handleStorageError(err)) {
+        alert(err instanceof Error ? err.message : 'JSON 파일을 불러오는 데 실패했습니다.');
+      }
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const navItems: {
+    id: ActiveTab;
+    label: string;
+    shortLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }[] = [
+    {
+      id: 'dashboard',
+      label: '대시보드',
+      shortLabel: '대시보드',
+      icon: LayoutDashboard,
+    },
+    {
+      id: 'carrier',
+      label: '회선관리 (약정)',
+      shortLabel: '회선관리',
+      icon: Smartphone,
+      badge: carrierLines.filter((l) => l.status === '유지중').length,
+    },
+    {
+      id: 'mvno',
+      label: '쌀먹회선관리',
+      shortLabel: '쌀먹회선',
+      icon: Coins,
+      badge: mvnoLines.filter((l) => l.status !== '해지완료').length,
+    },
+    ...(isAdmin && isPinUnlocked
+      ? [
+          {
+            id: 'admin' as ActiveTab,
+            label: '회원관리 (관리자)',
+            shortLabel: '회원관리',
+            icon: Users,
+            badge: memberCount,
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col lg:flex-row">
+      {/* 숨겨진 파일 업로드 input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/json,.json"
+        onChange={handleImportFile}
+        className="hidden"
+      />
+
+      {/* 데스크톱 좌측 사이드바 */}
+      <aside className="hidden lg:flex lg:w-68 lg:flex-col lg:fixed lg:inset-y-0 bg-slate-900 border-r border-slate-800 z-30">
+        <div className="px-5 py-5 border-b border-slate-800 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <Phone className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-base font-bold text-slate-100 leading-tight">회선 매니저</h1>
+            <p className="text-[11px] text-slate-400">약정 · 알뜰폰 쌀먹 통합관리</p>
+          </div>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors border ${
+                  active
+                    ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30 font-semibold'
+                    : 'text-slate-400 border-transparent hover:bg-slate-800/70 hover:text-slate-200'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className={`w-4 h-4 ${active ? 'text-indigo-400' : 'text-slate-500'}`} />
+                  {item.label}
+                </span>
+                {typeof item.badge === 'number' && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-xs ${
+                      active
+                        ? 'bg-indigo-500/25 text-indigo-200'
+                        : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Google 계정 연동 섹션 */}
+        <div className="px-4 py-3 border-t border-slate-800 space-y-2">
+          {user ? (
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt={user.displayName || '프로필'}
+                    className="w-8 h-8 rounded-full border border-slate-700 shrink-0"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-xs font-bold shrink-0">
+                    {(user.email || 'U')[0].toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-slate-100 truncate">
+                    {user.displayName || 'Google 사용자'}
+                  </div>
+                  <div className="text-[11px] text-slate-400 truncate">{user.email}</div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
+                {isPinUnlocked ? (
+                  <>
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>6자리 PIN 종단간 암호화</span>
+                  </>
+                ) : (
+                  <>
+                    <Cloud className="w-3.5 h-3.5 shrink-0" />
+                    <span>PIN 잠금 대기 중</span>
+                  </>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                {isPinUnlocked && storageService instanceof FirestoreStorageService && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsChangePinModalOpen(true)}
+                      className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition-colors"
+                      title="보안 PIN 6자리 변경"
+                    >
+                      <KeyRound className="w-3 h-3" />
+                      PIN 변경
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLockSession}
+                      className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
+                      title="PIN 잠금 화면으로 전환"
+                    >
+                      <Lock className="w-3 h-3" />
+                      잠금
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSignOutClick}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors"
+                >
+                  <LogOut className="w-3 h-3" />
+                  로그아웃
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={handleGoogleSignInClick}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-white text-slate-900 hover:bg-slate-100 transition-colors shadow-xs"
+              >
+                <GoogleLogoIcon className="w-4 h-4 shrink-0" />
+                Google 로그인
+              </button>
+              <p className="text-[10px] text-slate-500 px-0.5 leading-relaxed">
+                {firebaseReady
+                  ? 'Google 로그인 시 내 계정에 데이터가 안전하게 저장됩니다'
+                  : 'Google 로그인을 위해 Firebase 설정이 필요합니다'}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* 데이터 관리 섹션 (잠금 해제 완료 또는 로컬 단독 모드에서만 표시) */}
+        {(!firebaseReady || (user && isPinUnlocked)) && (
+          <div className="p-4 border-t border-slate-800 space-y-2 bg-slate-950/40">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1 mb-1">
+              <Database className="w-3.5 h-3.5" />
+              데이터 백업 및 관리
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={handleExportJSON}
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                내보내기
+              </button>
+              <button
+                type="button"
+                onClick={handleImportClick}
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                가져오기
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={handleResetSample}
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-800 transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                샘플초기화
+              </button>
+              <button
+                type="button"
+                onClick={handleClearAll}
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-medium bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                전체삭제
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500 px-1 pt-1 leading-relaxed">
+              {user
+                ? `Cloud Firestore (users/${user.uid.slice(0, 8)}...) 동기화 중`
+                : '브라우저 localStorage 저장 중'}
+            </p>
+          </div>
+        )}
+      </aside>
+
+      {/* 모바일/태블릿 상단 헤더 & 탭 */}
+      <header className="lg:hidden sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800">
+        <div className="px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+              <Phone className="w-4 h-4" />
+            </div>
+            <div>
+              <h1 className="text-sm font-bold text-slate-100">회선 매니저</h1>
+              <p className="text-[11px] text-slate-400">
+                {user ? user.email : '약정 · 쌀먹 통합관리'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {!user && (
+              <button
+                type="button"
+                onClick={handleGoogleSignInClick}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 hover:bg-slate-100"
+              >
+                <GoogleLogoIcon className="w-3.5 h-3.5" />
+                로그인
+              </button>
+            )}
+            {user && !isPinUnlocked && (
+              <button
+                type="button"
+                onClick={handleSignOutClick}
+                className="p-2 rounded-lg text-slate-300 hover:bg-slate-800"
+                title="로그아웃"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            )}
+            {(!firebaseReady || (user && isPinUnlocked)) && (
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+                className="inline-flex items-center justify-center p-2 rounded-xl bg-slate-800/80 border border-slate-700/80 text-slate-200 hover:bg-slate-800 transition-colors"
+                aria-label={isMobileMenuOpen ? '메뉴 닫기' : '메뉴 열기'}
+                aria-expanded={isMobileMenuOpen}
+              >
+                {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <nav
+          className={`px-3 pb-2.5 grid gap-1.5 ${
+            navItems.length > 3 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+          }`}
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
+                  active
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{item.shortLabel}</span>
+                {typeof item.badge === 'number' && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] leading-none shrink-0 ${
+                      active ? 'bg-indigo-500 text-white' : 'bg-slate-900 text-slate-300'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+
+      {/* 메인 콘텐츠 영역 */}
+      <main className="flex-1 lg:pl-68">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          {!isLoaded || authLoading ? (
+            <div className="py-20 text-center text-sm text-slate-500">
+              데이터를 불러오는 중입니다...
+            </div>
+          ) : firebaseReady && !user ? (
+            <div className="min-h-[70vh] flex items-center justify-center">
+              <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-7 text-center space-y-5 shadow-xl">
+                <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto">
+                  <Phone className="w-7 h-7" />
+                </div>
+                <div className="space-y-2">
+                  <h2 className="text-xl font-bold text-slate-100">로그인이 필요합니다</h2>
+                  <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                    회선 정보와 페이백 내역 보호를 위해 로그인 상태에서만 데이터가 표시됩니다.
+                    Google 계정으로 로그인하여 안전하게 관리하세요.
+                  </p>
+                </div>
+                <div className="space-y-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignInClick}
+                    className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold bg-white text-slate-900 hover:bg-slate-100 transition-colors shadow-sm"
+                  >
+                    <GoogleLogoIcon className="w-4 h-4" />
+                    Google 계정으로 로그인
+                  </button>
+                  <p className="text-[11px] text-slate-500">
+                    Google 계정별로 회선 데이터가 분리되어 안전하게 저장됩니다.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : user && pinGate !== 'none' ? (
+            <PinLockScreen
+              mode={pinGate}
+              userEmail={user.email || ''}
+              existingCarrierCount={pinCounts.carrier}
+              existingMvnoCount={pinCounts.mvno}
+              isSubmitting={pinSubmitting}
+              onSetupPin={handleSetupPin}
+              onUnlockPin={handleUnlockPin}
+              onResetPinData={handleResetPinData}
+              onSignOut={handleSignOutClick}
+            />
+          ) : (
+            <>
+              {activeTab === 'dashboard' && (
+                <DashboardView
+                  carrierLines={carrierLines}
+                  mvnoLines={mvnoLines}
+                  onNavigate={setActiveTab}
+                  onToggleMvnoPayback={handleToggleMvnoPayback}
+                />
+              )}
+              {activeTab === 'carrier' && (
+                <CarrierLinesView
+                  lines={carrierLines}
+                  onSave={handleSaveCarrierLine}
+                  onDelete={handleDeleteCarrierLine}
+                />
+              )}
+              {activeTab === 'mvno' && (
+                <MvnoLinesView
+                  lines={mvnoLines}
+                  onSave={handleSaveMvnoLine}
+                  onDelete={handleDeleteMvnoLine}
+                  onTogglePayback={handleToggleMvnoPayback}
+                />
+              )}
+              {activeTab === 'admin' &&
+                isAdmin &&
+                storageService instanceof FirestoreStorageService && (
+                  <AdminMembersView
+                    loadMembers={() => storageService.getAllMembers()}
+                    onMembersLoaded={(list) => setMemberCount(list.length)}
+                  />
+                )}
+            </>
+          )}
+        </div>
+      </main>
+
+      {/* 모바일 햄버거 메뉴 드로어 */}
+      {isMobileMenuOpen && (!firebaseReady || (user && isPinUnlocked)) && (
+        <div className="fixed inset-0 z-50 lg:hidden flex justify-end">
+          <div
+            className="fixed inset-0 bg-black/65 backdrop-blur-xs"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+          <div
+            className="relative z-10 w-72 max-w-[85vw] h-dvh bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="모바일 메뉴"
+          >
+            <div className="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between">
+              <span className="text-sm font-bold text-slate-100">메뉴 및 데이터 관리</span>
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                aria-label="메뉴 닫기"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {user && (
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {user.photoURL ? (
+                      <img
+                        src={user.photoURL}
+                        alt={user.displayName || '프로필'}
+                        className="w-8 h-8 rounded-full border border-slate-700 shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-xs font-bold shrink-0">
+                        {(user.email || 'U')[0].toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-slate-100 truncate">
+                        {user.displayName || 'Google 사용자'}
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">{user.email}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>6자리 PIN 종단간 암호화 보호</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1 pb-1">
+                  <Database className="w-3.5 h-3.5" />
+                  데이터 백업 및 관리
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    handleExportJSON();
+                  }}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                >
+                  <Download className="w-4 h-4 text-slate-400 shrink-0" />
+                  <div>
+                    <div>내보내기</div>
+                    <div className="text-[11px] text-slate-500">JSON 백업 파일 저장</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleImportClick();
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                >
+                  <Upload className="w-4 h-4 text-slate-400 shrink-0" />
+                  <div>
+                    <div>가져오기</div>
+                    <div className="text-[11px] text-slate-500">JSON 백업 파일 복원</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    handleResetSample();
+                  }}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                >
+                  <RotateCcw className="w-4 h-4 text-slate-400 shrink-0" />
+                  <div>
+                    <div>샘플초기화</div>
+                    <div className="text-[11px] text-slate-500">기본 샘플 데이터 불러오기</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    handleClearAll();
+                  }}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-rose-500/10 border border-rose-500/25 text-rose-300 hover:bg-rose-500/20 transition-colors text-left"
+                >
+                  <Trash2 className="w-4 h-4 text-rose-400 shrink-0" />
+                  <div>
+                    <div>전체삭제</div>
+                    <div className="text-[11px] text-rose-400/70">모든 회선 데이터 비우기</div>
+                  </div>
+                </button>
+              </div>
+
+              {user && storageService instanceof FirestoreStorageService && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1 pb-1">
+                    <KeyRound className="w-3.5 h-3.5" />
+                    보안 설정
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsChangePinModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                  >
+                    <KeyRound className="w-4 h-4 text-indigo-400 shrink-0" />
+                    <div>
+                      <div>PIN 변경</div>
+                      <div className="text-[11px] text-slate-500">6자리 보안 PIN 재설정</div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 border-t border-slate-800 space-y-2.5">
+              {user && (
+                <div className="flex items-center gap-2">
+                  {storageService instanceof FirestoreStorageService && (
+                    <button
+                      type="button"
+                      onClick={handleLockSession}
+                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
+                    >
+                      <Lock className="w-4 h-4" />
+                      PIN 잠금
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      handleSignOutClick();
+                    }}
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    로그아웃
+                  </button>
+                </div>
+              )}
+              <p className="text-[11px] text-slate-500 text-center">
+                {user
+                  ? `Cloud Firestore (users/${user.uid.slice(0, 8)}...) 동기화 중`
+                  : '브라우저 localStorage 저장 중'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ChangePinModal
+        isOpen={isChangePinModalOpen}
+        onClose={() => setIsChangePinModalOpen(false)}
+        onChangePin={handleChangePin}
+      />
+
+      <FirebaseConfigModal
+        isOpen={isConfigModalOpen}
+        onClose={() => setIsConfigModalOpen(false)}
+      />
+
+      {/* 토스트 알림 */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm font-medium shadow-xl">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;

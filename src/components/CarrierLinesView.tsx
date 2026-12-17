@@ -1,0 +1,709 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowRightLeft,
+  Edit3,
+  Eye,
+  Info,
+  Layers,
+  Plus,
+  Search,
+  ShieldAlert,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
+import { CarrierLine, CarrierLineStatus, CarrierType } from '../types/line';
+import {
+  calculateCarrierMaintenanceCost,
+  estimateCarrierPenalty,
+  formatCurrency,
+  getCurrentPlanInfo,
+} from '../utils/calculations';
+import { CarrierBadge, DDayBadge, StatusBadge } from './common/Badges';
+import { Modal } from './common/Modal';
+import { CarrierLineModal } from './CarrierLineModal';
+
+interface CarrierLinesViewProps {
+  lines: CarrierLine[];
+  onSave: (line: CarrierLine) => void;
+  onDelete: (id: string) => void;
+}
+
+type LifecycleFilter = 'active' | 'terminated' | 'all';
+
+export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewProps) {
+  const [search, setSearch] = useState('');
+  const [lifecycleFilter, setLifecycleFilter] = useState<LifecycleFilter>('active');
+  const [statusFilter, setStatusFilter] = useState<'전체' | CarrierLineStatus>('전체');
+  const [carrierFilter, setCarrierFilter] = useState<'전체' | CarrierType>('전체');
+
+  const [detailLineId, setDetailLineId] = useState<string | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingLine, setEditingLine] = useState<CarrierLine | null>(null);
+
+  const activeLineCount = useMemo(
+    () => lines.filter((l) => l.status !== '해지완료').length,
+    [lines]
+  );
+  const terminatedLineCount = useMemo(
+    () => lines.filter((l) => l.status === '해지완료').length,
+    [lines]
+  );
+
+  const filteredLines = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return lines
+      .filter((line) => {
+        if (lifecycleFilter === 'active' && line.status === '해지완료') return false;
+        if (lifecycleFilter === 'terminated' && line.status !== '해지완료') return false;
+        if (statusFilter !== '전체' && line.status !== statusFilter) return false;
+        if (carrierFilter !== '전체' && line.carrier !== carrierFilter) return false;
+        if (!q) return true;
+        const currentPlan = getCurrentPlanInfo(line);
+        const matchesAddon = (line.addonServices || []).some((addon) =>
+          addon.name.toLowerCase().includes(q)
+        );
+        return (
+          line.carrier.toLowerCase().includes(q) ||
+          (line.mvnoCarrierName || '').toLowerCase().includes(q) ||
+          (line.mvnoNetwork ? `${line.mvnoNetwork}망` : '').toLowerCase().includes(q) ||
+          line.phoneNumber.toLowerCase().includes(q) ||
+          (line.deviceModel || '').toLowerCase().includes(q) ||
+          line.holderMemo.toLowerCase().includes(q) ||
+          line.planName.toLowerCase().includes(q) ||
+          currentPlan.planName.toLowerCase().includes(q) ||
+          line.extraSupportMemo.toLowerCase().includes(q) ||
+          (line.cautionMemo || '').toLowerCase().includes(q) ||
+          matchesAddon
+        );
+      })
+      .sort(
+        (a, b) =>
+          b.openDate.localeCompare(a.openDate) || b.createdAt.localeCompare(a.createdAt)
+      );
+  }, [lines, search, lifecycleFilter, statusFilter, carrierFilter]);
+
+  const totalMonthlyFee = useMemo(
+    () =>
+      filteredLines
+        .filter((l) => l.status === '유지중')
+        .reduce((sum, l) => sum + getCurrentPlanInfo(l).monthlyFee, 0),
+    [filteredLines]
+  );
+
+  const totalPenalty = useMemo(
+    () =>
+      filteredLines
+        .filter((l) => l.status !== '해지완료')
+        .reduce((sum, l) => sum + estimateCarrierPenalty(l).effectivePenalty, 0),
+    [filteredLines]
+  );
+
+  const totalNetMaintenance = useMemo(
+    () =>
+      filteredLines.reduce(
+        (sum, l) => sum + calculateCarrierMaintenanceCost(l).netMaintenanceCost,
+        0
+      ),
+    [filteredLines]
+  );
+
+  const detailLine = useMemo(
+    () => (detailLineId ? lines.find((l) => l.id === detailLineId) ?? null : null),
+    [lines, detailLineId]
+  );
+
+  const handleOpenAdd = () => {
+    setEditingLine(null);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (line: CarrierLine) => {
+    setDetailLineId(null);
+    setEditingLine(line);
+    setIsModalOpen(true);
+  };
+
+  const handleDeleteClick = (line: CarrierLine) => {
+    const carrierLabel =
+      line.carrier === '알뜰폰' && line.mvnoCarrierName?.trim()
+        ? line.mvnoCarrierName.trim()
+        : line.carrier;
+    if (window.confirm(`[${carrierLabel}] ${line.phoneNumber} 회선을 삭제하시겠습니까?`)) {
+      if (detailLineId === line.id) setDetailLineId(null);
+      onDelete(line.id);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* 상단 헤더 & 액션 */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-slate-100">일반 약정 회선 관리</h2>
+          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+            SKT · KT · LGU+ · 알뜰폰 회선의 의무유지 · 요금제 하향일 · 변경 이력 및 예상 위약금을 관리합니다.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleOpenAdd}
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-500 transition-colors shadow-sm shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          일반 회선 등록
+        </button>
+      </div>
+
+      {/* 필터 & 요약 바 */}
+      <div className="bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-3">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+          <div className="relative w-full xl:w-80 shrink-0">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="전화번호, 단말기 기종, 명의자/메모, 요금제, 정책 메모 검색..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center xl:justify-end gap-2">
+            <div className="inline-flex rounded-xl bg-slate-950 border border-slate-800 p-1">
+              {(
+                [
+                  { id: 'active', label: `유지중인 회선 (${activeLineCount})` },
+                  { id: 'terminated', label: `해지한 회선 (${terminatedLineCount})` },
+                  { id: 'all', label: `전체 (${lines.length})` },
+                ] as { id: LifecycleFilter; label: string }[]
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setLifecycleFilter(tab.id);
+                    setStatusFilter('전체');
+                  }}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                    lifecycleFilter === tab.id
+                      ? 'bg-indigo-500/20 text-indigo-300 shadow-xs'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <select
+              value={lifecycleFilter === 'terminated' ? '해지완료' : statusFilter}
+              disabled={lifecycleFilter === 'terminated'}
+              onChange={(e) => setStatusFilter(e.target.value as '전체' | CarrierLineStatus)}
+              className="rounded-xl border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <option value="전체">세부상태: 전체</option>
+              <option value="유지중">유지중</option>
+              <option value="정지">정지</option>
+              {lifecycleFilter !== 'active' && <option value="해지완료">해지완료</option>}
+            </select>
+
+            <select
+              value={carrierFilter}
+              onChange={(e) => setCarrierFilter(e.target.value as '전체' | CarrierType)}
+              className="rounded-xl border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="전체">통신사: 전체</option>
+              <option value="SKT">SKT</option>
+              <option value="KT">KT</option>
+              <option value="LGU+">LGU+</option>
+              <option value="알뜰폰">알뜰폰</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-xs text-slate-400">
+          <span>
+            조회 결과 <strong className="text-slate-100">{filteredLines.length}건</strong>
+          </span>
+          <div className="flex flex-wrap items-center gap-4">
+            <span>
+              유지중 현재 월 기본요금 합계:{' '}
+              <strong className="text-slate-100">{formatCurrency(totalMonthlyFee)}</strong>
+            </span>
+            <span>
+              누적 순 유지비 합계:{' '}
+              <strong
+                className={totalNetMaintenance <= 0 ? 'text-emerald-400' : 'text-sky-300'}
+              >
+                {formatCurrency(totalNetMaintenance)}
+              </strong>
+            </span>
+            <span>
+              오늘 해지 시 예상 위약금 합계:{' '}
+              <strong className="text-rose-400">{formatCurrency(totalPenalty)}</strong>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 회선 요약 리스트 */}
+      {filteredLines.length === 0 ? (
+        <div className="bg-slate-900 rounded-2xl border border-dashed border-slate-700 p-10 text-center">
+          <p className="text-sm text-slate-400">조건에 맞는 일반 약정 회선이 없습니다.</p>
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-semibold hover:bg-indigo-500/25"
+          >
+            <Plus className="w-3.5 h-3.5" />새 회선 추가하기
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredLines.map((line) => {
+            const penalty = estimateCarrierPenalty(line);
+            const maintenance = calculateCarrierMaintenanceCost(line);
+            const currentPlan = getCurrentPlanInfo(line);
+            const isTerminated = line.status === '해지완료';
+
+            return (
+              <article
+                key={line.id}
+                className={`bg-slate-900 rounded-2xl border shadow-sm p-4 sm:p-5 transition-all ${
+                  isTerminated
+                    ? 'border-slate-800/70 opacity-70'
+                    : 'border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="space-y-2 flex-1 min-w-0">
+                    <div className="flex items-center flex-wrap gap-2">
+                      <CarrierBadge
+                        carrier={line.carrier}
+                        mvnoCarrierName={line.mvnoCarrierName}
+                        mvnoNetwork={line.mvnoNetwork}
+                      />
+                      <span className="text-base font-bold text-slate-100 font-mono">
+                        {line.phoneNumber}
+                      </span>
+                      {line.deviceModel && (
+                        <span className="px-2 py-0.5 rounded-md bg-violet-500/15 text-violet-300 border border-violet-500/25 text-xs font-medium">
+                          {line.deviceModel}
+                        </span>
+                      )}
+                      <StatusBadge status={line.status} />
+                      <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-xs font-medium">
+                        {line.joinType}
+                      </span>
+                      <span className="text-xs text-slate-400">개통일 {line.openDate}</span>
+                    </div>
+
+                    <div className="flex items-center flex-wrap gap-x-4 gap-y-1.5 text-xs sm:text-sm">
+                      <span className="font-semibold text-slate-200">{currentPlan.planName}</span>
+                      <span className="text-slate-400">
+                        현재 월{' '}
+                        <strong className="text-slate-100">
+                          {formatCurrency(currentPlan.monthlyFee)}
+                        </strong>
+                      </span>
+                      {line.holderMemo && (
+                        <span className="text-xs text-slate-400">· {line.holderMemo}</span>
+                      )}
+                      {(line.addonServices?.length ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/25 text-xs font-medium">
+                          <Layers className="w-3 h-3" />
+                          부가서비스 {line.addonServices?.length}종 (일할{' '}
+                          {formatCurrency(maintenance.accruedAddonFee)})
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center flex-wrap gap-x-4 gap-y-1.5">
+                      <DDayBadge label="의무유지" date={line.mandatoryEndDate} muted={isTerminated} />
+                      <DDayBadge label="하향가능" date={line.planChangeDate} muted={isTerminated} />
+                      <DDayBadge label="약정만료" date={line.contractEndDate} muted={isTerminated} />
+                    </div>
+                  </div>
+
+                  {/* 우측 요약 지표 + 상세보기/수정/삭제 버튼 */}
+                  <div className="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-3 shrink-0 lg:pl-4 lg:border-l lg:border-slate-800">
+                    <div className="flex items-center gap-4">
+                      <div className="text-left lg:text-right">
+                        <div className="text-[11px] text-slate-400 flex items-center lg:justify-end gap-1">
+                          <Wallet className="w-3 h-3 text-sky-400" />
+                          <span>순 유지비</span>
+                        </div>
+                        <div
+                          className={`text-sm font-bold ${
+                            maintenance.netMaintenanceCost <= 0
+                              ? 'text-emerald-400'
+                              : 'text-sky-300'
+                          }`}
+                        >
+                          {maintenance.netMaintenanceCost < 0 ? '흑자 ' : ''}
+                          {formatCurrency(Math.abs(maintenance.netMaintenanceCost))}
+                        </div>
+                      </div>
+
+                      <div className="text-left lg:text-right">
+                        <div className="text-[11px] text-slate-400 flex items-center lg:justify-end gap-1">
+                          <ShieldAlert className="w-3 h-3 text-rose-400" />
+                          <span>예상 위약금</span>
+                        </div>
+                        <div className="text-base font-bold text-rose-400">
+                          {formatCurrency(penalty.effectivePenalty)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setDetailLineId(line.id)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-indigo-500/15 hover:text-indigo-300 hover:border-indigo-500/40 transition-colors"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        상세보기
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(line)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 transition-colors"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        수정
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteClick(line)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-300 bg-rose-500/15 hover:bg-rose-500/25 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        삭제
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 상세보기 전체 모달 */}
+      {detailLine && (() => {
+        const penalty = estimateCarrierPenalty(detailLine);
+        const maintenance = calculateCarrierMaintenanceCost(detailLine);
+        const currentPlan = getCurrentPlanInfo(detailLine);
+        const isTerminated = detailLine.status === '해지완료';
+        const detailCarrierLabel =
+          detailLine.carrier === '알뜰폰' && detailLine.mvnoCarrierName?.trim()
+            ? `${detailLine.mvnoCarrierName.trim()}${
+                detailLine.mvnoNetwork ? ` (${detailLine.mvnoNetwork}망)` : ''
+              }`
+            : detailLine.carrier;
+
+        return (
+          <Modal
+            isOpen={Boolean(detailLine)}
+            onClose={() => setDetailLineId(null)}
+            title={`${detailCarrierLabel} · ${detailLine.phoneNumber}`}
+            subtitle={`${detailLine.deviceModel ? `${detailLine.deviceModel} · ` : ''}${currentPlan.planName} · 개통일 ${detailLine.openDate} · ${detailLine.joinType}${
+              detailLine.holderMemo ? ` · ${detailLine.holderMemo}` : ''
+            }`}
+            fullScreen
+          >
+            <div className="space-y-5">
+              {/* 상단 상태 & 배지 */}
+              <div className="flex items-center flex-wrap gap-2">
+                <CarrierBadge
+                  carrier={detailLine.carrier}
+                  mvnoCarrierName={detailLine.mvnoCarrierName}
+                  mvnoNetwork={detailLine.mvnoNetwork}
+                />
+                <StatusBadge status={detailLine.status} />
+                <span className="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 text-xs font-medium">
+                  {detailLine.supportType === '공시지원금'
+                    ? `공시지원금 ${formatCurrency(detailLine.publicSubsidyAmount)}`
+                    : `선택약정 ${detailLine.contractDiscountRate}% 할인`}
+                </span>
+                {(detailLine.extraSupportAmount ?? 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/25 text-xs font-medium">
+                    추가지원금 {formatCurrency(detailLine.extraSupportAmount ?? 0)}
+                  </span>
+                )}
+                {(detailLine.devicePurchaseCost ?? 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700 text-xs font-medium">
+                    구입비 {formatCurrency(detailLine.devicePurchaseCost ?? 0)}
+                  </span>
+                )}
+                {(detailLine.paybackAmount ?? 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 text-xs font-medium">
+                    페이백 {formatCurrency(detailLine.paybackAmount ?? 0)}
+                  </span>
+                )}
+                {(detailLine.deviceSaleAmount ?? 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-md bg-teal-500/15 text-teal-300 border border-teal-500/25 text-xs font-medium">
+                    단말판매 {formatCurrency(detailLine.deviceSaleAmount ?? 0)}
+                  </span>
+                )}
+                {detailLine.extraSupportMemo && (
+                  <span className="text-xs text-slate-400">{detailLine.extraSupportMemo}</span>
+                )}
+              </div>
+
+              {/* 요금제 변경(하향) 이력 */}
+              {currentPlan.sortedChanges.length > 0 && (
+                <div className="flex items-center flex-wrap gap-1.5 text-xs text-sky-300 bg-sky-500/10 border border-sky-500/20 rounded-xl px-3 py-2">
+                  <ArrowRightLeft className="w-3.5 h-3.5 shrink-0 text-sky-400" />
+                  <span className="text-slate-400">
+                    개통: {detailLine.planName} ({formatCurrency(detailLine.monthlyFee)})
+                  </span>
+                  {currentPlan.sortedChanges.map((change) => (
+                    <span key={change.id} className="inline-flex items-center gap-1">
+                      <span className="text-slate-500">→</span>
+                      <span>
+                        {change.changeDate} 변경:{' '}
+                        {change.planName ? `${change.planName} ` : ''}
+                        <strong>{formatCurrency(change.monthlyFee)}</strong>
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* 핵심 3대 기간 상세 카드 */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <div className="text-xs font-medium text-slate-400 mb-1.5">
+                    의무유지 ({detailLine.mandatoryPreset})
+                  </div>
+                  <DDayBadge date={detailLine.mandatoryEndDate} muted={isTerminated} />
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <div className="text-xs font-medium text-slate-400 mb-1.5">
+                    요금제 하향 가능 ({detailLine.planChangePreset})
+                  </div>
+                  <DDayBadge date={detailLine.planChangeDate} muted={isTerminated} />
+                  {(detailLine.planChangeMinFee ?? 0) > 0 && (
+                    <div className="mt-1.5 text-xs font-medium text-sky-300">
+                      {formatCurrency(detailLine.planChangeMinFee ?? 0)} 이상 요금제로 가능
+                    </div>
+                  )}
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <div className="text-xs font-medium text-slate-400 mb-1.5">
+                    전체약정 만료 ({detailLine.contractPreset})
+                  </div>
+                  <DDayBadge date={detailLine.contractEndDate} muted={isTerminated} />
+                </div>
+              </div>
+
+              {/* 유지비 상세 & 예상 위약금 상세 */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-medium text-slate-300">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Wallet className="w-4 h-4 text-sky-400" />
+                      현재까지 순 유지비
+                    </span>
+                    <span
+                      className={`text-lg font-bold ${
+                        maintenance.netMaintenanceCost <= 0
+                          ? 'text-emerald-400'
+                          : 'text-sky-300'
+                      }`}
+                    >
+                      {maintenance.netMaintenanceCost < 0 ? '흑자 ' : ''}
+                      {formatCurrency(Math.abs(maintenance.netMaintenanceCost))}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-400 space-y-1">
+                    <div className="flex justify-between">
+                      <span>구입비 + 기본요금</span>
+                      <span className="text-slate-200">
+                        {formatCurrency(maintenance.devicePurchaseCost)} +{' '}
+                        {formatCurrency(maintenance.accruedBilledFee)}
+                      </span>
+                    </div>
+                    {maintenance.accruedAddonFee > 0 && (
+                      <div className="flex justify-between">
+                        <span>부가서비스 합산 (일할)</span>
+                        <span className="text-amber-300">
+                          +{formatCurrency(maintenance.accruedAddonFee)}
+                        </span>
+                      </div>
+                    )}
+                    {maintenance.accruedDiscount > 0 && (
+                      <div className="flex justify-between text-[11px] text-slate-500">
+                        <span>(선약 할인 차감액)</span>
+                        <span>-{formatCurrency(maintenance.accruedDiscount)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span>페이백 차감</span>
+                      <span className="text-emerald-400">
+                        -{formatCurrency(maintenance.paybackAmount)}
+                      </span>
+                    </div>
+                    {maintenance.deviceSaleAmount > 0 && (
+                      <div className="flex justify-between">
+                        <span>단말 판매 차감</span>
+                        <span className="text-teal-400">
+                          -{formatCurrency(maintenance.deviceSaleAmount)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between pt-2 border-t border-slate-800 text-slate-200">
+                      <span>해지 시 위약금 포함 총 비용</span>
+                      <span className="font-bold">
+                        {formatCurrency(maintenance.totalCostWithPenalty)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-medium text-rose-300">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShieldAlert className="w-4 h-4" />
+                      오늘 해지 시 예상 위약금
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-slate-950/70 text-[11px] font-semibold text-rose-300 border border-rose-500/30">
+                      {penalty.isManual ? '수동입력' : '자동추정'}
+                    </span>
+                  </div>
+                  <div className="text-xl font-bold text-rose-400">
+                    {formatCurrency(penalty.effectivePenalty)}
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed flex items-start gap-1.5">
+                    <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400" />
+                    <span>{penalty.formulaDescription}</span>
+                  </p>
+                  {!penalty.isManual && penalty.segments && penalty.segments.length > 1 && (
+                    <div className="pt-2 border-t border-rose-500/20 space-y-1">
+                      <div className="text-[11px] font-semibold text-slate-400">
+                        구간별 일할 누적 할인 내역
+                      </div>
+                      {penalty.segments.map((seg, i) => (
+                        <div
+                          key={`${seg.startDate}-${i}`}
+                          className="flex items-center justify-between text-xs text-slate-300"
+                        >
+                          <span>
+                            {seg.startDate} ~ {seg.endDate} ({formatCurrency(seg.monthlyFee)})
+                          </span>
+                          <span className="font-semibold text-indigo-300">
+                            할인 {formatCurrency(seg.discountAmount)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 부가서비스 내역 (일할계산) */}
+              {maintenance.addonBreakdowns.length > 0 && (
+                <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-amber-300 inline-flex items-center gap-1.5">
+                      <Layers className="w-4 h-4" />
+                      부가서비스 내역 ({maintenance.addonBreakdowns.length}종)
+                    </span>
+                    <span className="text-xs font-bold text-amber-300">
+                      일할 합계 {formatCurrency(maintenance.accruedAddonFee)}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-slate-800/80">
+                    {maintenance.addonBreakdowns.map((addon) => (
+                      <div
+                        key={addon.id}
+                        className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 flex-wrap text-xs"
+                      >
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-slate-100">
+                              {addon.name || '부가서비스'}
+                            </span>
+                            <span className="text-slate-400">
+                              월 {formatCurrency(addon.monthlyFee)}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-mono">
+                            {addon.startDate} ~ {addon.endDate || '유지중'} (
+                            {addon.appliedDays}일 적용)
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {addon.endDate && (
+                            <DDayBadge date={addon.endDate} muted={isTerminated} />
+                          )}
+                          <span className="font-bold text-amber-300">
+                            {formatCurrency(addon.accruedFee)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 주의사항 및 메모 */}
+              {detailLine.cautionMemo && (
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-2.5 text-xs">
+                  <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-amber-300 mb-1">
+                      주의사항 및 메모
+                    </div>
+                    <p className="whitespace-pre-wrap leading-relaxed text-slate-200">
+                      {detailLine.cautionMemo}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* 모달 하단 액션 */}
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => handleDeleteClick(detailLine)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-rose-300 bg-rose-500/15 hover:bg-rose-500/25 transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  삭제
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEdit(detailLine)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    수정하기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDetailLineId(null)}
+                    className="px-4 py-2 rounded-xl text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors"
+                  >
+                    닫기
+                  </button>
+                </div>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
+
+      <CarrierLineModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={onSave}
+        initialLine={editingLine}
+      />
+    </div>
+  );
+}
