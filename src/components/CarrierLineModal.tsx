@@ -93,6 +93,7 @@ function createDefaultForm(): CarrierLine {
     contractDiscountRate: 25,
     extraSupportAmount: 0,
     devicePurchaseCost: 0,
+    usimFee: 0,
     deviceSaleAmount: 0,
     paybackAmount: 0,
     extraSupportMemo: '',
@@ -136,6 +137,7 @@ export function CarrierLineModal({
         deviceModel: initialLine.deviceModel ?? '',
         extraSupportAmount: initialLine.extraSupportAmount ?? 0,
         devicePurchaseCost: initialLine.devicePurchaseCost ?? 0,
+        usimFee: initialLine.usimFee ?? 0,
         deviceSaleAmount: initialLine.deviceSaleAmount ?? 0,
         paybackAmount: initialLine.paybackAmount ?? 0,
         planChangeMinFee: initialLine.planChangeMinFee ?? null,
@@ -363,6 +365,7 @@ export function CarrierLineModal({
       planName: form.planName.trim(),
       extraSupportAmount: Math.max(0, Number(form.extraSupportAmount) || 0),
       devicePurchaseCost: Math.max(0, Number(form.devicePurchaseCost) || 0),
+      usimFee: Math.max(0, Number(form.usimFee) || 0),
       deviceSaleAmount: Math.max(0, Number(form.deviceSaleAmount) || 0),
       paybackAmount: Math.max(0, Number(form.paybackAmount) || 0),
       planChangeMinFee: parsedMinFee,
@@ -380,6 +383,7 @@ export function CarrierLineModal({
     ...form,
     extraSupportAmount: Math.max(0, Number(form.extraSupportAmount) || 0),
     devicePurchaseCost: Math.max(0, Number(form.devicePurchaseCost) || 0),
+    usimFee: Math.max(0, Number(form.usimFee) || 0),
     deviceSaleAmount: Math.max(0, Number(form.deviceSaleAmount) || 0),
     paybackAmount: Math.max(0, Number(form.paybackAmount) || 0),
     planChangeMinFee:
@@ -662,7 +666,7 @@ export function CarrierLineModal({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
                 추가지원금 (원, 위약금 반영)
@@ -690,6 +694,21 @@ export function CarrierLineModal({
               />
               <p className="text-[11px] text-slate-500 mt-1">
                 단말기 실구매가(현금완납·할부원금)
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                유심비용 (원)
+              </label>
+              <CurrencyInput
+                value={form.usimFee ?? 0}
+                onChange={(val) => setForm({ ...form, usimFee: val ?? 0 })}
+                placeholder="0"
+                className={inputClass}
+              />
+              <p className="text-[11px] text-slate-500 mt-1">
+                유심 구매·발급 비용 (유지비 합산)
               </p>
             </div>
 
@@ -1181,7 +1200,7 @@ export function CarrierLineModal({
           <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-3 space-y-1.5">
             <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
               <span className="font-semibold text-slate-300">
-                현재까지 순 유지비 (구입비 + 발생요금 + 부가서비스 - 페이백 - 판매금액)
+                현재까지 순 유지비 (구입비 + 유심비 + 발생요금 + 부가서비스 - 페이백 - 판매금액)
               </span>
               <span
                 className={`font-bold ${
@@ -1195,7 +1214,8 @@ export function CarrierLineModal({
             </div>
             <div className="flex items-center justify-between text-[11px] text-slate-400 flex-wrap gap-2">
               <span>
-                구입비 {formatCurrency(previewMaintenance.devicePurchaseCost)} + 기본요금{' '}
+                구입비 {formatCurrency(previewMaintenance.devicePurchaseCost)} + 유심비{' '}
+                {formatCurrency(previewMaintenance.usimFee)} + 기본요금{' '}
                 {formatCurrency(previewMaintenance.accruedBilledFee)} + 부가서비스{' '}
                 {formatCurrency(previewMaintenance.accruedAddonFee)} - 페이백{' '}
                 {formatCurrency(previewMaintenance.paybackAmount)} - 판매{' '}

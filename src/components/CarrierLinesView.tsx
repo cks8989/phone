@@ -438,6 +438,11 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
                     구입비 {formatCurrency(detailLine.devicePurchaseCost ?? 0)}
                   </span>
                 )}
+                {(detailLine.usimFee ?? 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700 text-xs font-medium">
+                    유심비 {formatCurrency(detailLine.usimFee ?? 0)}
+                  </span>
+                )}
                 {(detailLine.paybackAmount ?? 0) > 0 && (
                   <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 text-xs font-medium">
                     페이백 {formatCurrency(detailLine.paybackAmount ?? 0)}
@@ -527,6 +532,14 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
                         {formatCurrency(maintenance.accruedBilledFee)}
                       </span>
                     </div>
+                    {maintenance.usimFee > 0 && (
+                      <div className="flex justify-between">
+                        <span>유심비</span>
+                        <span className="text-slate-200">
+                          +{formatCurrency(maintenance.usimFee)}
+                        </span>
+                      </div>
+                    )}
                     {maintenance.accruedAddonFee > 0 && (
                       <div className="flex justify-between">
                         <span>부가서비스 합산 (일할)</span>

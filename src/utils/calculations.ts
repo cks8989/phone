@@ -520,6 +520,7 @@ export function estimateCarrierPenalty(
 
 export interface CarrierMaintenanceSummary {
   devicePurchaseCost: number; // 핸드폰 구입비용
+  usimFee: number; // 유심비용
   deviceSaleAmount: number; // 해지 후 핸드폰 판매금액
   accruedGrossFee: number; // 가입일~현재 정상 요금 합계
   accruedDiscount: number; // 가입일~현재 선택약정 할인 합계
@@ -527,12 +528,12 @@ export interface CarrierMaintenanceSummary {
   accruedAddonFee: number; // 가입일~현재 부가서비스 일할 발생액
   addonBreakdowns: AddonAccruedBreakdown[]; // 부가서비스별 일할 내역
   paybackAmount: number; // 페이백 금액
-  netMaintenanceCost: number; // 현재까지 순 유지비 = 구입비 + 발생요금 + 부가서비스 - 페이백 - 판매금액
+  netMaintenanceCost: number; // 현재까지 순 유지비 = 구입비 + 유심비 + 발생요금 + 부가서비스 - 페이백 - 판매금액
   totalCostWithPenalty: number; // 오늘 해지 시 위약금 포함 총 비용
 }
 
 /**
- * 가입일로부터 현재까지 발생한 요금, 부가서비스, 핸드폰 구입/판매비용, 페이백을 반영한 유지비 계산
+ * 가입일로부터 현재까지 발생한 요금, 부가서비스, 유심비, 핸드폰 구입/판매비용, 페이백을 반영한 유지비 계산
  */
 export function calculateCarrierMaintenanceCost(
   line: CarrierLine,
@@ -541,10 +542,12 @@ export function calculateCarrierMaintenanceCost(
   const accrued = calculateCarrierAccruedAmounts(line, baseDateISO);
   const addonSummary = calculateAddonServicesAccrued(line, baseDateISO);
   const devicePurchaseCost = Math.max(0, line.devicePurchaseCost ?? 0);
+  const usimFee = Math.max(0, line.usimFee ?? 0);
   const deviceSaleAmount = Math.max(0, line.deviceSaleAmount ?? 0);
   const paybackAmount = Math.max(0, line.paybackAmount ?? 0);
   const netMaintenanceCost =
     devicePurchaseCost +
+    usimFee +
     accrued.totalBilledFee +
     addonSummary.totalFee -
     paybackAmount -
@@ -553,6 +556,7 @@ export function calculateCarrierMaintenanceCost(
 
   return {
     devicePurchaseCost,
+    usimFee,
     deviceSaleAmount,
     accruedGrossFee: accrued.totalGrossFee,
     accruedDiscount: accrued.totalDiscount,

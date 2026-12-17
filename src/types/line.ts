@@ -68,6 +68,7 @@ export interface CarrierLine {
   contractDiscountRate: number; // 선택약정 할인율 (기본 25%)
   extraSupportAmount?: number; // 추가지원금 금액 (원, 선약/공시 무관 위약금 반영)
   devicePurchaseCost?: number; // 핸드폰 구입비용 (원)
+  usimFee?: number; // 유심비용 (원)
   deviceSaleAmount?: number; // 해지 후 핸드폰 판매금액 (원)
   paybackAmount?: number; // 페이백 수령 금액 (원)
   extraSupportMemo: string; // 추가지원금/판매자 정책 메모
