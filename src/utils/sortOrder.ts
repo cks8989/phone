@@ -44,25 +44,25 @@ export const DEFAULT_DISPLAY_SORT_PREFERENCES: DisplaySortPreferences = {
 const DISPLAY_PREFS_STORAGE_KEY = 'phone_manage_display_sort_prefs_v1';
 
 export const CARRIER_SORT_OPTIONS: { value: CarrierSortMode; label: string }[] = [
-  { value: 'openDateDesc', label: '정렬: 개통일 최신순' },
-  { value: 'openDateAsc', label: '정렬: 개통일 오래된순' },
-  { value: 'soonestDateAsc', label: '정렬: 의무·하향 임박순' },
-  { value: 'penaltyDesc', label: '정렬: 예상 위약금 높은순' },
-  { value: 'penaltyAsc', label: '정렬: 예상 위약금 낮은순' },
-  { value: 'netCostAsc', label: '정렬: 누적 순유지비 낮은순' },
-  { value: 'carrierPhoneAsc', label: '정렬: 통신사 · 번호순' },
-  { value: 'custom', label: '정렬: 직접 순서 지정' },
+  { value: 'openDateDesc', label: '개통일 최신순' },
+  { value: 'openDateAsc', label: '개통일 오래된순' },
+  { value: 'soonestDateAsc', label: '의무·하향 임박순' },
+  { value: 'penaltyDesc', label: '예상 위약금 높은순' },
+  { value: 'penaltyAsc', label: '예상 위약금 낮은순' },
+  { value: 'netCostAsc', label: '누적 순유지비 낮은순' },
+  { value: 'carrierPhoneAsc', label: '통신사 · 번호순' },
+  { value: 'custom', label: '직접 순서 지정' },
 ];
 
 export const MVNO_SORT_OPTIONS: { value: MvnoSortMode; label: string }[] = [
-  { value: 'joinDateDesc', label: '정렬: 가입일 최신순' },
-  { value: 'joinDateAsc', label: '정렬: 가입일 오래된순' },
-  { value: 'cancellableAsc', label: '정렬: 해지 가능일 임박순' },
-  { value: 'netProfitDesc', label: '정렬: 예상 순수익 높은순' },
-  { value: 'netProfitAsc', label: '정렬: 예상 순수익 낮은순' },
-  { value: 'pendingPaybackDesc', label: '정렬: 미수령 페이백 많은순' },
-  { value: 'mvnoPhoneAsc', label: '정렬: 통신사 · 번호순' },
-  { value: 'custom', label: '정렬: 직접 순서 지정' },
+  { value: 'joinDateDesc', label: '가입일 최신순' },
+  { value: 'joinDateAsc', label: '가입일 오래된순' },
+  { value: 'cancellableAsc', label: '해지 가능일 임박순' },
+  { value: 'netProfitDesc', label: '예상 순수익 높은순' },
+  { value: 'netProfitAsc', label: '예상 순수익 낮은순' },
+  { value: 'pendingPaybackDesc', label: '미수령 페이백 많은순' },
+  { value: 'mvnoPhoneAsc', label: '통신사 · 번호순' },
+  { value: 'custom', label: '직접 순서 지정' },
 ];
 
 export function loadLocalDisplaySortPreferences(): DisplaySortPreferences {
