@@ -139,15 +139,18 @@ export function isEncryptedPayload(docData: unknown): docData is EncryptedPayloa
 export async function cacheSessionCryptoKey(uid: string, key: CryptoKey): Promise<void> {
   try {
     const jwk = await crypto.subtle.exportKey('jwk', key);
-    window.sessionStorage.setItem(`${SESSION_STORAGE_PREFIX}${uid}`, JSON.stringify(jwk));
+    window.localStorage.setItem(`${SESSION_STORAGE_PREFIX}${uid}`, JSON.stringify(jwk));
+    touchSessionActivity(uid);
   } catch {
-    // sessionStorage 사용 불가 환경에서는 메모리 키만 유지
+    // localStorage 사용 불가 환경에서는 메모리 키만 유지
   }
 }
 
 export async function loadSessionCryptoKey(uid: string): Promise<CryptoKey | null> {
   try {
-    const raw = window.sessionStorage.getItem(`${SESSION_STORAGE_PREFIX}${uid}`);
+    const raw =
+      window.localStorage.getItem(`${SESSION_STORAGE_PREFIX}${uid}`) ||
+      window.sessionStorage.getItem(`${SESSION_STORAGE_PREFIX}${uid}`);
     if (!raw) return null;
     const jwk = JSON.parse(raw) as JsonWebKey;
     return await crypto.subtle.importKey(
@@ -164,7 +167,7 @@ export async function loadSessionCryptoKey(uid: string): Promise<CryptoKey | nul
 
 export function touchSessionActivity(uid: string, timestampMs: number = Date.now()): void {
   try {
-    window.sessionStorage.setItem(`${SESSION_ACTIVITY_PREFIX}${uid}`, String(timestampMs));
+    window.localStorage.setItem(`${SESSION_ACTIVITY_PREFIX}${uid}`, String(timestampMs));
   } catch {
     // ignore
   }
@@ -172,7 +175,9 @@ export function touchSessionActivity(uid: string, timestampMs: number = Date.now
 
 export function getSessionActivityTimestamp(uid: string): number | null {
   try {
-    const raw = window.sessionStorage.getItem(`${SESSION_ACTIVITY_PREFIX}${uid}`);
+    const raw =
+      window.localStorage.getItem(`${SESSION_ACTIVITY_PREFIX}${uid}`) ||
+      window.sessionStorage.getItem(`${SESSION_ACTIVITY_PREFIX}${uid}`);
     if (!raw) return null;
     const parsed = Number(raw);
     return Number.isFinite(parsed) ? parsed : null;
@@ -186,20 +191,20 @@ export function isSessionActivityExpired(
   maxIdleMs: number = PIN_IDLE_TIMEOUT_MS
 ): boolean {
   const ts = getSessionActivityTimestamp(uid);
-  if (ts === null) return false;
+  if (ts === null) return true;
   return Date.now() - ts >= maxIdleMs;
 }
 
 export function clearSessionCryptoKey(uid?: string): void {
-  try {
+  const clearFromStorage = (storage: Storage) => {
     if (uid) {
-      window.sessionStorage.removeItem(`${SESSION_STORAGE_PREFIX}${uid}`);
-      window.sessionStorage.removeItem(`${SESSION_ACTIVITY_PREFIX}${uid}`);
+      storage.removeItem(`${SESSION_STORAGE_PREFIX}${uid}`);
+      storage.removeItem(`${SESSION_ACTIVITY_PREFIX}${uid}`);
       return;
     }
     const toRemove: string[] = [];
-    for (let i = 0; i < window.sessionStorage.length; i++) {
-      const k = window.sessionStorage.key(i);
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
       if (
         k &&
         (k.startsWith(SESSION_STORAGE_PREFIX) || k.startsWith(SESSION_ACTIVITY_PREFIX))
@@ -208,8 +213,17 @@ export function clearSessionCryptoKey(uid?: string): void {
       }
     }
     for (const k of toRemove) {
-      window.sessionStorage.removeItem(k);
+      storage.removeItem(k);
     }
+  };
+
+  try {
+    clearFromStorage(window.localStorage);
+  } catch {
+    // ignore
+  }
+  try {
+    clearFromStorage(window.sessionStorage);
   } catch {
     // ignore
   }

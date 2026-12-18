@@ -649,8 +649,19 @@ export function App() {
     };
 
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'hidden') return;
+      if (document.visibilityState === 'hidden') {
+        if (Date.now() - lastActivityRef.current < PIN_IDLE_TIMEOUT_MS) {
+          touchSessionActivity(user.uid, lastActivityRef.current);
+        }
+        return;
+      }
       checkIdle();
+    };
+
+    const handlePageHide = () => {
+      if (Date.now() - lastActivityRef.current < PIN_IDLE_TIMEOUT_MS) {
+        touchSessionActivity(user.uid, lastActivityRef.current);
+      }
     };
 
     const events: Array<keyof WindowEventMap> = [
@@ -665,6 +676,7 @@ export function App() {
     window.addEventListener('scroll', markActivity, { passive: true, capture: true });
     window.addEventListener('focus', checkIdle);
     window.addEventListener('pageshow', checkIdle);
+    window.addEventListener('pagehide', handlePageHide);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
     const intervalId = window.setInterval(checkIdle, 5000);
@@ -676,6 +688,7 @@ export function App() {
       window.removeEventListener('scroll', markActivity, { capture: true });
       window.removeEventListener('focus', checkIdle);
       window.removeEventListener('pageshow', checkIdle);
+      window.removeEventListener('pagehide', handlePageHide);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       window.clearInterval(intervalId);
     };
