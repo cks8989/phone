@@ -66,7 +66,7 @@ export function Modal({
               : 'px-5 py-4'
           }`}
         >
-          <div className={fullScreen ? 'max-w-6xl w-full mx-auto flex items-start justify-between gap-4' : 'w-full flex items-start justify-between gap-4'}>
+          <div className={fullScreen ? 'max-w-7xl w-full mx-auto flex items-start justify-between gap-4' : 'w-full flex items-start justify-between gap-4'}>
             <div>
               <h2 className="text-lg font-bold text-slate-100">{title}</h2>
               {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
@@ -89,7 +89,7 @@ export function Modal({
               : 'px-5 py-4'
           }`}
         >
-          <div className={fullScreen ? 'max-w-6xl mx-auto' : ''}>{children}</div>
+          <div className={fullScreen ? 'max-w-7xl mx-auto' : ''}>{children}</div>
         </div>
         {footer && (
           <div
@@ -99,7 +99,7 @@ export function Modal({
                 : 'px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:py-3.5'
             }`}
           >
-            <div className={fullScreen ? 'max-w-6xl mx-auto' : ''}>{footer}</div>
+            <div className={fullScreen ? 'max-w-7xl mx-auto' : ''}>{footer}</div>
           </div>
         )}
       </div>

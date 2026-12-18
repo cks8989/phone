@@ -1432,7 +1432,7 @@ export function App() {
             </button>
           </div>
         )}
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="w-full max-w-[1680px] px-4 sm:px-6 lg:px-6 xl:px-8 py-6">
           {!isLoaded || authLoading ? (
             <div className="py-20 text-center text-sm text-slate-500">
               데이터를 불러오는 중입니다...
