@@ -1,0 +1,30 @@
+{
+  "name": "회선 매니저 — 핸드폰 & 알뜰폰 회선관리",
+  "short_name": "회선 매니저",
+  "description": "약정 회선 및 알뜰폰(쌀먹) 페이백 통합 관리",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
