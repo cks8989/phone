@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRightLeft,
+  Copy,
   Edit3,
   Eye,
   Info,
@@ -43,6 +44,7 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
   const [detailLineId, setDetailLineId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingLine, setEditingLine] = useState<CarrierLine | null>(null);
+  const [isCopyMode, setIsCopyMode] = useState(false);
   const [shareState, setShareState] = useState<{
     title: string;
     fileName: string;
@@ -129,12 +131,21 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
   );
 
   const handleOpenAdd = () => {
+    setIsCopyMode(false);
     setEditingLine(null);
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (line: CarrierLine) => {
     setDetailLineId(null);
+    setIsCopyMode(false);
+    setEditingLine(line);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenCopy = (line: CarrierLine) => {
+    setDetailLineId(null);
+    setIsCopyMode(true);
     setEditingLine(line);
     setIsModalOpen(true);
   };
@@ -482,7 +493,7 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
                       </div>
                     </div>
 
-                    <div data-share-hide="true" className="flex items-center gap-1.5">
+                    <div data-share-hide="true" className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setDetailLineId(line.id)}
@@ -499,6 +510,15 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
                         aria-label="이미지 공유"
                       >
                         <Share2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCopy(line)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-indigo-300 bg-indigo-500/15 hover:bg-indigo-500/25 transition-colors"
+                        title="이 회선 내용으로 새 회선 복사 등록"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        복사
                       </button>
                       <button
                         type="button"
@@ -848,7 +868,7 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
                   <Trash2 className="w-3.5 h-3.5" />
                   삭제
                 </button>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => handleShareDetailModal(detailLine)}
@@ -856,6 +876,14 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
                   >
                     <Share2 className="w-3.5 h-3.5 text-indigo-400" />
                     공유하기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCopy(detailLine)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    복사등록
                   </button>
                   <button
                     type="button"
@@ -884,6 +912,7 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
         onClose={() => setIsModalOpen(false)}
         onSave={onSave}
         initialLine={editingLine}
+        isCopyMode={isCopyMode}
       />
 
       <ShareModal

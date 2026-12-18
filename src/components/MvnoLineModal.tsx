@@ -41,6 +41,7 @@ interface MvnoLineModalProps {
   onClose: () => void;
   onSave: (line: MvnoLine) => void;
   initialLine: MvnoLine | null;
+  isCopyMode?: boolean;
 }
 
 const MVNO_PRESETS = ['유모바일', '헬로모바일', 'KTM모바일'] as const;
@@ -124,6 +125,7 @@ export function MvnoLineModal({
   onClose,
   onSave,
   initialLine,
+  isCopyMode = false,
 }: MvnoLineModalProps) {
   const formId = useId();
   const [form, setForm] = useState<MvnoLine>(createDefaultForm);
@@ -140,10 +142,20 @@ export function MvnoLineModal({
     setMonthDrafts({});
     setDurationDrafts({});
     if (initialLine) {
+      const nowISO = new Date().toISOString();
+      const copiedPaybacks = getEffectivePaybacks(initialLine).map((item) => ({
+        ...item,
+        id: isCopyMode ? crypto.randomUUID() : item.id,
+        specificMonths: item.specificMonths ? [...item.specificMonths] : undefined,
+        receivedMonths: item.receivedMonths ? [...item.receivedMonths] : [],
+      }));
       setForm({
         ...initialLine,
+        id: isCopyMode ? crypto.randomUUID() : initialLine.id,
+        createdAt: isCopyMode ? nowISO : initialLine.createdAt,
+        updatedAt: nowISO,
         eventCode: initialLine.eventCode ?? '',
-        paybacks: getEffectivePaybacks(initialLine),
+        paybacks: copiedPaybacks,
       });
       setEmptyAmountIds({});
       setMonthlyFeeInput(initialLine.monthlyFee);
@@ -157,7 +169,7 @@ export function MvnoLineModal({
       setMonthlyFeeInput(null);
       setMvnoSelect('유모바일');
     }
-  }, [isOpen, initialLine]);
+  }, [isOpen, initialLine, isCopyMode]);
 
   const paybacks = form.paybacks || [];
   const joinMonth = toYearMonth(form.joinDate) || toYearMonth(getTodayISO());
@@ -370,7 +382,13 @@ export function MvnoLineModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={initialLine ? '쌀먹(알뜰폰) 회선 수정' : '새 쌀먹(알뜰폰) 회선 등록'}
+      title={
+        initialLine
+          ? isCopyMode
+            ? '쌀먹(알뜰폰) 회선 복사 등록'
+            : '쌀먹(알뜰폰) 회선 수정'
+          : '새 쌀먹(알뜰폰) 회선 등록'
+      }
       subtitle="요금제 페이백(익월~) 및 복수 상품권/네이버페이 지급 기간·지급일을 설정합니다."
       maxWidthClass="max-w-4xl"
       footer={
@@ -387,7 +405,7 @@ export function MvnoLineModal({
             form={formId}
             className="px-5 py-2.5 sm:py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shadow-sm"
           >
-            {initialLine ? '수정 저장' : '쌀먹 회선 등록'}
+            {initialLine && !isCopyMode ? '수정 저장' : '쌀먹 회선 등록'}
           </button>
         </div>
       }

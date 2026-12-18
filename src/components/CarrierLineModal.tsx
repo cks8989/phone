@@ -34,6 +34,7 @@ interface CarrierLineModalProps {
   onClose: () => void;
   onSave: (line: CarrierLine) => void;
   initialLine: CarrierLine | null;
+  isCopyMode?: boolean;
 }
 
 const CARRIERS: CarrierType[] = ['SKT', 'KT', 'LGU+', '알뜰폰'];
@@ -119,6 +120,7 @@ export function CarrierLineModal({
   onClose,
   onSave,
   initialLine,
+  isCopyMode = false,
 }: CarrierLineModalProps) {
   const formId = useId();
   const [form, setForm] = useState<CarrierLine>(createDefaultForm);
@@ -130,8 +132,12 @@ export function CarrierLineModal({
     if (!isOpen) return;
     setError('');
     if (initialLine) {
+      const nowISO = new Date().toISOString();
       setForm({
         ...initialLine,
+        id: isCopyMode ? crypto.randomUUID() : initialLine.id,
+        createdAt: isCopyMode ? nowISO : initialLine.createdAt,
+        updatedAt: nowISO,
         mvnoCarrierName: initialLine.mvnoCarrierName ?? '',
         mvnoNetwork: initialLine.mvnoNetwork ?? 'SKT',
         deviceModel: initialLine.deviceModel ?? '',
@@ -142,8 +148,18 @@ export function CarrierLineModal({
         paybackAmount: initialLine.paybackAmount ?? 0,
         planChangeMinFee: initialLine.planChangeMinFee ?? null,
         cautionMemo: initialLine.cautionMemo ?? '',
-        planChanges: initialLine.planChanges ? [...initialLine.planChanges] : [],
-        addonServices: initialLine.addonServices ? [...initialLine.addonServices] : [],
+        planChanges: initialLine.planChanges
+          ? initialLine.planChanges.map((item) => ({
+              ...item,
+              id: isCopyMode ? crypto.randomUUID() : item.id,
+            }))
+          : [],
+        addonServices: initialLine.addonServices
+          ? initialLine.addonServices.map((item) => ({
+              ...item,
+              id: isCopyMode ? crypto.randomUUID() : item.id,
+            }))
+          : [],
       });
       setManualPenaltyText(
         initialLine.manualPenalty !== null ? String(initialLine.manualPenalty) : ''
@@ -159,7 +175,7 @@ export function CarrierLineModal({
       setManualPenaltyText('');
       setPlanChangeMinFeeText('');
     }
-  }, [isOpen, initialLine]);
+  }, [isOpen, initialLine, isCopyMode]);
 
   const handleOpenDateChange = (newOpenDate: string) => {
     setForm((prev) => ({
@@ -401,7 +417,13 @@ export function CarrierLineModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={initialLine ? '일반 약정 회선 수정' : '새 일반 약정 회선 등록'}
+      title={
+        initialLine
+          ? isCopyMode
+            ? '일반 약정 회선 복사 등록'
+            : '일반 약정 회선 수정'
+          : '새 일반 약정 회선 등록'
+      }
       subtitle="SKT / KT / LGU+ / 알뜰폰 약정 회선 정보, 요금제 변경(하향) 이력 및 예상 위약금을 관리합니다."
       maxWidthClass="max-w-3xl"
       footer={
@@ -418,7 +440,7 @@ export function CarrierLineModal({
             form={formId}
             className="px-5 py-2.5 sm:py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors shadow-sm"
           >
-            {initialLine ? '수정 저장' : '회선 등록'}
+            {initialLine && !isCopyMode ? '수정 저장' : '회선 등록'}
           </button>
         </div>
       }

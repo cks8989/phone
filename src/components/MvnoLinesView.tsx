@@ -7,6 +7,7 @@ import {
   ChevronRight,
   CircleDashed,
   Coins,
+  Copy,
   Edit3,
   Eye,
   Gift,
@@ -64,6 +65,7 @@ export function MvnoLinesView({
   const [detailLineId, setDetailLineId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingLine, setEditingLine] = useState<MvnoLine | null>(null);
+  const [isCopyMode, setIsCopyMode] = useState(false);
   const [shareState, setShareState] = useState<{
     title: string;
     fileName: string;
@@ -142,12 +144,21 @@ export function MvnoLinesView({
   );
 
   const handleOpenAdd = () => {
+    setIsCopyMode(false);
     setEditingLine(null);
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (line: MvnoLine) => {
     setDetailLineId(null);
+    setIsCopyMode(false);
+    setEditingLine(line);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenCopy = (line: MvnoLine) => {
+    setDetailLineId(null);
+    setIsCopyMode(true);
     setEditingLine(line);
     setIsModalOpen(true);
   };
@@ -680,7 +691,7 @@ export function MvnoLinesView({
                       </div>
                     </div>
 
-                    <div data-share-hide="true" className="flex items-center gap-1.5">
+                    <div data-share-hide="true" className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setDetailLineId(line.id)}
@@ -697,6 +708,15 @@ export function MvnoLinesView({
                         aria-label="이미지 공유"
                       >
                         <Share2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCopy(line)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 transition-colors"
+                        title="이 회선 내용으로 새 쌀먹 회선 복사 등록"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        복사
                       </button>
                       <button
                         type="button"
@@ -951,7 +971,7 @@ export function MvnoLinesView({
                   <Trash2 className="w-3.5 h-3.5" />
                   삭제
                 </button>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => handleShareDetailModal(detailLine)}
@@ -959,6 +979,14 @@ export function MvnoLinesView({
                   >
                     <Share2 className="w-3.5 h-3.5 text-emerald-400" />
                     공유하기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCopy(detailLine)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    복사등록
                   </button>
                   <button
                     type="button"
@@ -987,6 +1015,7 @@ export function MvnoLinesView({
         onClose={() => setIsModalOpen(false)}
         onSave={onSave}
         initialLine={editingLine}
+        isCopyMode={isCopyMode}
       />
 
       <ShareModal
