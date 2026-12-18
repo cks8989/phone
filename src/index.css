@@ -5,15 +5,40 @@
     color-scheme: dark;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+
   html,
   body,
   #root {
     width: 100%;
     max-width: 100%;
     overflow-x: clip;
+    overscroll-behavior-x: none;
   }
 
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+    touch-action: manipulation;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+}
+
+/* 모바일(터치 기기 및 좁은 화면)에서 입력/선택창 포커스 시 iOS 자동 확대 방지 */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px;
   }
 }
