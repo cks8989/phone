@@ -1121,6 +1121,40 @@ export function App() {
       : []),
   ];
 
+  const toastOverlay = toast ? (
+    <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm font-medium shadow-xl">
+      {toast}
+    </div>
+  ) : null;
+
+  if (!isLoaded || authLoading) {
+    return (
+      <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <div className="text-sm text-slate-500">데이터를 불러오는 중입니다...</div>
+        {toastOverlay}
+      </div>
+    );
+  }
+
+  if (user && pinGate !== 'none') {
+    return (
+      <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <PinLockScreen
+          mode={pinGate}
+          userEmail={user.email || ''}
+          existingCarrierCount={pinCounts.carrier}
+          existingMvnoCount={pinCounts.mvno}
+          isSubmitting={pinSubmitting}
+          onSetupPin={handleSetupPin}
+          onUnlockPin={handleUnlockPin}
+          onResetPinData={handleResetPinData}
+          onSignOut={handleSignOutClick}
+        />
+        {toastOverlay}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-slate-950 text-slate-100 flex flex-col lg:flex-row">
       {/* 숨겨진 파일 업로드 input */}
@@ -1901,11 +1935,7 @@ export function App() {
       />
 
       {/* 토스트 알림 */}
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm font-medium shadow-xl">
-          {toast}
-        </div>
-      )}
+      {toastOverlay}
     </div>
   );
 }
