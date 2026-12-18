@@ -40,6 +40,12 @@ import {
   summarizeMvnoPaybacks,
 } from './utils/calculations';
 import { getTodayISO } from './utils/date';
+import {
+  isNotificationSoundEnabled,
+  playNotificationSound,
+  setNotificationSoundEnabled,
+  unlockNotificationAudio,
+} from './utils/sound';
 import { ActiveTab, DashboardView } from './components/DashboardView';
 import { CarrierLinesView } from './components/CarrierLinesView';
 import { MvnoLinesView } from './components/MvnoLinesView';
@@ -105,7 +111,14 @@ export function App() {
   const [pendingFeedbackCount, setPendingFeedbackCount] = useState<number>(0);
   const [feedbackReports, setFeedbackReports] = useState<FeedbackReport[]>([]);
   const [seenNotificationKeys, setSeenNotificationKeys] = useState<string[]>([]);
+  const [seenKeysLoaded, setSeenKeysLoaded] = useState(false);
+  const [reportsLoaded, setReportsLoaded] = useState(false);
+  const [notificationSoundEnabled, setNotificationSoundEnabledState] = useState<boolean>(() =>
+    isNotificationSoundEnabled()
+  );
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const knownUnreadKeysRef = useRef<Set<string> | null>(null);
+  const pendingChimeRef = useRef(false);
   const [focusFeedbackId, setFocusFeedbackId] = useState<string | null>(null);
   const [isChangePinModalOpen, setIsChangePinModalOpen] = useState(false);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
@@ -207,22 +220,34 @@ export function App() {
     if (!user || !isPinUnlocked || !(storageService instanceof FirestoreStorageService)) {
       setFeedbackReports([]);
       setSeenNotificationKeys([]);
+      setSeenKeysLoaded(false);
+      setReportsLoaded(false);
+      knownUnreadKeysRef.current = null;
+      pendingChimeRef.current = false;
       setPendingFeedbackCount(0);
       setIsNotificationOpen(false);
       return;
     }
 
     let cancelled = false;
+    setSeenKeysLoaded(false);
+    setReportsLoaded(false);
+    knownUnreadKeysRef.current = null;
+
     storageService
       .getSeenNotificationKeys()
       .then((keys) => {
         if (!cancelled) setSeenNotificationKeys(keys);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setSeenKeysLoaded(true);
+      });
 
     const unsubscribe = storageService.subscribeFeedbackReports(isAdmin, (reports) => {
       if (cancelled) return;
       setFeedbackReports(reports);
+      setReportsLoaded(true);
       if (isAdmin) {
         setPendingFeedbackCount(reports.filter((r) => r.status === '접수대기').length);
       }
@@ -301,6 +326,114 @@ export function App() {
     () => notifications.filter((n) => !n.isRead).length,
     [notifications]
   );
+
+  useEffect(() => {
+    if (!user || !isPinUnlocked || !seenKeysLoaded || !reportsLoaded) {
+      return;
+    }
+
+    const unreadKeys = notifications.filter((n) => !n.isRead).map((n) => n.key);
+    const prevSet = knownUnreadKeysRef.current;
+    const sessionChimeKey = `phone_manage_chimed_keys_${user.uid}`;
+
+    const readSessionChimed = (): Set<string> => {
+      try {
+        const raw = window.sessionStorage.getItem(sessionChimeKey);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? new Set(parsed.filter((v): v is string => typeof v === 'string')) : new Set();
+      } catch {
+        return new Set();
+      }
+    };
+
+    const writeSessionChimed = (keys: string[]) => {
+      try {
+        const merged = Array.from(new Set([...readSessionChimed(), ...keys])).slice(-100);
+        window.sessionStorage.setItem(sessionChimeKey, JSON.stringify(merged));
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    if (prevSet === null) {
+      knownUnreadKeysRef.current = new Set(unreadKeys);
+      const chimedSet = readSessionChimed();
+      const unchimedKeys = unreadKeys.filter((k) => !chimedSet.has(k));
+      if (unchimedKeys.length > 0 && notificationSoundEnabled) {
+        void playNotificationSound().then((played) => {
+          if (played) {
+            writeSessionChimed(unreadKeys);
+          } else {
+            pendingChimeRef.current = true;
+          }
+        });
+      }
+      return;
+    }
+
+    const hasNewUnread = unreadKeys.some((k) => !prevSet.has(k));
+    knownUnreadKeysRef.current = new Set(unreadKeys);
+
+    if (hasNewUnread && notificationSoundEnabled) {
+      void playNotificationSound().then((played) => {
+        if (played) {
+          writeSessionChimed(unreadKeys);
+        } else {
+          pendingChimeRef.current = true;
+        }
+      });
+    }
+  }, [user, isPinUnlocked, seenKeysLoaded, reportsLoaded, notifications, notificationSoundEnabled]);
+
+  useEffect(() => {
+    if (!user || !isPinUnlocked) return;
+
+    const handleUserGesture = () => {
+      void unlockNotificationAudio().then((unlocked) => {
+        if (unlocked && pendingChimeRef.current && notificationSoundEnabled) {
+          pendingChimeRef.current = false;
+          void playNotificationSound().then((played) => {
+            if (played && user) {
+              try {
+                const unreadKeys = notifications.filter((n) => !n.isRead).map((n) => n.key);
+                window.sessionStorage.setItem(
+                  `phone_manage_chimed_keys_${user.uid}`,
+                  JSON.stringify(unreadKeys.slice(-100))
+                );
+              } catch {
+                // ignore
+              }
+            }
+          });
+        }
+      });
+    };
+
+    window.addEventListener('pointerdown', handleUserGesture, { passive: true });
+    window.addEventListener('keydown', handleUserGesture, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleUserGesture);
+      window.removeEventListener('keydown', handleUserGesture);
+    };
+  }, [user, isPinUnlocked, notificationSoundEnabled]);
+
+  const handleToggleNotificationSound = () => {
+    const next = !notificationSoundEnabled;
+    setNotificationSoundEnabled(next);
+    setNotificationSoundEnabledState(next);
+    if (next) {
+      pendingChimeRef.current = false;
+      void playNotificationSound();
+    }
+  };
+
+  const handleTestNotificationSound = () => {
+    void playNotificationSound().then((played) => {
+      if (!played) {
+        showToast('브라우저에서 소리 재생이 차단되어 있습니다.');
+      }
+    });
+  };
 
   const handleSelectNotification = (item: AppNotificationItem) => {
     setIsNotificationOpen(false);
@@ -1435,6 +1568,9 @@ export function App() {
           isOpen={isNotificationOpen}
           notifications={notifications}
           unreadCount={unreadNotificationCount}
+          soundEnabled={notificationSoundEnabled}
+          onToggleSound={handleToggleNotificationSound}
+          onTestSound={handleTestNotificationSound}
           onClose={() => setIsNotificationOpen(false)}
           onSelectNotification={handleSelectNotification}
           onMarkAllRead={handleMarkAllNotificationsRead}

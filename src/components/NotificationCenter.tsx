@@ -1,5 +1,14 @@
 import { useEffect } from 'react';
-import { Bell, Bug, CheckCheck, MessageSquare, Sparkles, X } from 'lucide-react';
+import {
+  Bell,
+  Bug,
+  CheckCheck,
+  MessageSquare,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 
 export interface AppNotificationItem {
   key: string;
@@ -72,6 +81,9 @@ interface NotificationPanelProps {
   isOpen: boolean;
   notifications: AppNotificationItem[];
   unreadCount: number;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  onTestSound: () => void;
   onClose: () => void;
   onSelectNotification: (item: AppNotificationItem) => void;
   onMarkAllRead: () => void;
@@ -81,6 +93,9 @@ export function NotificationPanel({
   isOpen,
   notifications,
   unreadCount,
+  soundEnabled,
+  onToggleSound,
+  onTestSound,
   onClose,
   onSelectNotification,
   onMarkAllRead,
@@ -137,6 +152,35 @@ export function NotificationPanel({
               <X className="w-4 h-4" />
             </button>
           </div>
+        </div>
+
+        <div className="px-4 py-2 border-b border-slate-800/80 bg-slate-950/40 flex items-center justify-between gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleSound}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+              soundEnabled
+                ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                : 'bg-slate-800/80 text-slate-400 border-slate-700 hover:text-slate-200'
+            }`}
+          >
+            {soundEnabled ? (
+              <Volume2 className="w-3.5 h-3.5" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5" />
+            )}
+            {soundEnabled ? '알림 소리 켜짐' : '알림 소리 꺼짐'}
+          </button>
+
+          {soundEnabled && (
+            <button
+              type="button"
+              onClick={onTestSound}
+              className="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
+            >
+              소리 테스트
+            </button>
+          )}
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
