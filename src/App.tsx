@@ -130,6 +130,7 @@ export function App() {
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMobileHeaderVisible, setIsMobileHeaderVisible] = useState(true);
   const [updateAvailableVersion, setUpdateAvailableVersion] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -141,6 +142,8 @@ export function App() {
   const lastActivityRef = useRef<number>(Date.now());
   const lastActivitySyncRef = useRef<number>(0);
   const lastVersionCheckRef = useRef<number>(0);
+  const lastScrollYRef = useRef<number>(0);
+  const scrollTickingRef = useRef<boolean>(false);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -232,6 +235,46 @@ export function App() {
       window.clearInterval(intervalId);
     };
   }, []);
+
+  useEffect(() => {
+    lastScrollYRef.current = Math.max(0, window.scrollY || 0);
+
+    const handleScroll = () => {
+      if (scrollTickingRef.current) return;
+      scrollTickingRef.current = true;
+
+      window.requestAnimationFrame(() => {
+        scrollTickingRef.current = false;
+        const currentY = Math.max(0, window.scrollY || 0);
+        const maxScrollY = Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+
+        if (currentY <= 24) {
+          setIsMobileHeaderVisible(true);
+        } else if (maxScrollY > 0 && currentY >= maxScrollY - 4) {
+          // 페이지 최하단 바운스 영역에서는 헤더 표시 상태를 유지
+        } else {
+          const delta = currentY - lastScrollYRef.current;
+          if (delta > 8 && currentY > 64) {
+            setIsMobileHeaderVisible(false);
+          } else if (delta < -6) {
+            setIsMobileHeaderVisible(true);
+          }
+        }
+
+        lastScrollYRef.current = currentY;
+      });
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    setIsMobileHeaderVisible(true);
+  }, [activeTab]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -1265,7 +1308,13 @@ export function App() {
       </aside>
 
       {/* 모바일/태블릿 상단 헤더 & 탭 */}
-      <header className="lg:hidden sticky top-0 z-30 w-full bg-slate-900/95 backdrop-blur-md border-b border-slate-800">
+      <header
+        className={`lg:hidden sticky top-0 z-30 w-full bg-slate-900/95 backdrop-blur-md border-b border-slate-800 transition-transform duration-200 ease-out will-change-transform ${
+          isMobileHeaderVisible || isMobileMenuOpen || isNotificationOpen
+            ? 'translate-y-0'
+            : '-translate-y-full pointer-events-none'
+        }`}
+      >
         <div className="px-4 py-3 flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
