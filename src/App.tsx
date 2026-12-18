@@ -46,6 +46,12 @@ import {
   setNotificationSoundEnabled,
   unlockNotificationAudio,
 } from './utils/sound';
+import {
+  APP_VERSION,
+  fetchServerAppVersion,
+  reloadWithCacheBust,
+  syncRecordedAppVersion,
+} from './utils/versionCheck';
 import { ActiveTab, DashboardView } from './components/DashboardView';
 import { CarrierLinesView } from './components/CarrierLinesView';
 import { MvnoLinesView } from './components/MvnoLinesView';
@@ -124,6 +130,8 @@ export function App() {
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [updateAvailableVersion, setUpdateAvailableVersion] = useState<string | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const isPinUnlocked =
@@ -132,6 +140,7 @@ export function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastActivityRef = useRef<number>(Date.now());
   const lastActivitySyncRef = useRef<number>(0);
+  const lastVersionCheckRef = useRef<number>(0);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -139,6 +148,90 @@ export function App() {
       setToast((prev) => (prev === message ? null : prev));
     }, 3500);
   };
+
+  const checkForAppUpdate = async (options?: { force?: boolean; manual?: boolean }) => {
+    if (import.meta.env.DEV) {
+      if (options?.manual) {
+        showToast(`개발 모드 실행 중 (v${APP_VERSION})`);
+      }
+      return;
+    }
+
+    const now = Date.now();
+    if (!options?.force && !options?.manual && now - lastVersionCheckRef.current < 15_000) {
+      return;
+    }
+    lastVersionCheckRef.current = now;
+
+    if (options?.manual) {
+      setCheckingUpdate(true);
+    }
+
+    try {
+      const serverVersion = await fetchServerAppVersion();
+      if (!serverVersion) {
+        if (options?.manual) {
+          showToast('서버 버전 정보를 확인하지 못했습니다.');
+        }
+        return;
+      }
+
+      if (serverVersion !== APP_VERSION) {
+        const hasBlockingModal = Boolean(document.querySelector('[aria-modal="true"]'));
+        if (!hasBlockingModal || options?.manual) {
+          const reloaded = reloadWithCacheBust(serverVersion);
+          if (reloaded) return;
+        }
+        setUpdateAvailableVersion(serverVersion);
+        if (options?.manual) {
+          showToast(`새 버전(v${serverVersion})이 준비되었습니다.`);
+        }
+      } else if (options?.manual) {
+        showToast(`현재 최신 버전(v${APP_VERSION})입니다.`);
+      }
+    } finally {
+      if (options?.manual) {
+        setCheckingUpdate(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const { updatedFrom, currentVersion } = syncRecordedAppVersion();
+    if (updatedFrom) {
+      showToast(`앱이 최신 버전(v${currentVersion})으로 업데이트되었습니다.`);
+    }
+
+    void checkForAppUpdate({ force: true });
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void checkForAppUpdate();
+      }
+    };
+    const handlePageShow = (event: PageTransitionEvent) => {
+      void checkForAppUpdate({ force: event.persisted });
+    };
+    const handleFocus = () => {
+      void checkForAppUpdate();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('focus', handleFocus);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void checkForAppUpdate();
+      }
+    }, 5 * 60 * 1000);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('focus', handleFocus);
+      window.clearInterval(intervalId);
+    };
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -1148,11 +1241,25 @@ export function App() {
                 )}
               </button>
             )}
-            <p className="text-[11px] text-slate-500 px-1 pt-1 leading-relaxed">
-              {user
-                ? `Cloud Firestore (users/${user.uid.slice(0, 8)}...) 동기화 중`
-                : '브라우저 localStorage 저장 중'}
-            </p>
+            <div className="px-1 pt-1 space-y-1">
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                {user
+                  ? `Cloud Firestore (users/${user.uid.slice(0, 8)}...) 동기화 중`
+                  : '브라우저 localStorage 저장 중'}
+              </p>
+              <div className="flex items-center justify-between text-[10px] text-slate-500">
+                <span className="font-mono">v{APP_VERSION}</span>
+                <button
+                  type="button"
+                  disabled={checkingUpdate}
+                  onClick={() => void checkForAppUpdate({ force: true, manual: true })}
+                  className="inline-flex items-center gap-1 text-slate-400 hover:text-indigo-300 transition-colors disabled:opacity-50"
+                >
+                  <RotateCcw className={`w-3 h-3 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                  업데이트 확인
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </aside>
@@ -1258,6 +1365,24 @@ export function App() {
 
       {/* 메인 콘텐츠 영역 */}
       <main className="flex-1 min-w-0 w-full lg:pl-68">
+        {updateAvailableVersion && (
+          <div className="bg-indigo-600/20 border-b border-indigo-500/40 px-4 py-2.5 flex items-center justify-between gap-3">
+            <span className="text-xs font-medium text-indigo-100">
+              새 버전(v{updateAvailableVersion})이 배포되었습니다.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (!reloadWithCacheBust(updateAvailableVersion)) {
+                  window.location.reload();
+                }
+              }}
+              className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0 transition-colors"
+            >
+              지금 새로고침
+            </button>
+          </div>
+        )}
         <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {!isLoaded || authLoading ? (
             <div className="py-20 text-center text-sm text-slate-500">
@@ -1553,11 +1678,23 @@ export function App() {
                   </button>
                 </div>
               )}
-              <p className="text-[10px] text-slate-500 text-center">
-                {user
-                  ? `Cloud Firestore (users/${user.uid.slice(0, 8)}...) 동기화 중`
-                  : '브라우저 localStorage 저장 중'}
-              </p>
+              <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 pt-0.5">
+                <span className="truncate">
+                  {user
+                    ? `Cloud Firestore (users/${user.uid.slice(0, 8)}...) 동기화 중`
+                    : '브라우저 localStorage 저장 중'}
+                </span>
+                <button
+                  type="button"
+                  disabled={checkingUpdate}
+                  onClick={() => void checkForAppUpdate({ force: true, manual: true })}
+                  className="inline-flex items-center gap-1 font-mono text-slate-400 hover:text-indigo-300 shrink-0 disabled:opacity-50"
+                  title="업데이트 확인"
+                >
+                  <RotateCcw className={`w-2.5 h-2.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                  v{APP_VERSION}
+                </button>
+              </div>
             </div>
           </div>
         </div>
