@@ -6,6 +6,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   query,
   setDoc,
   where,
@@ -895,6 +896,56 @@ export class FirestoreStorageService implements StorageService {
 
   async deleteFeedbackReport(id: string): Promise<void> {
     await deleteDoc(doc(this.feedbackCol(), id));
+  }
+
+  subscribeFeedbackReports(
+    isAdmin: boolean,
+    onUpdate: (reports: FeedbackReport[]) => void
+  ): () => void {
+    const q = isAdmin
+      ? this.feedbackCol()
+      : query(this.feedbackCol(), where('uid', '==', this.uid));
+
+    return onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => d.data() as FeedbackReport)
+          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        onUpdate(list);
+      },
+      (err) => {
+        console.warn('Feedback subscription error:', err);
+      }
+    );
+  }
+
+  async getSeenNotificationKeys(): Promise<string[]> {
+    try {
+      const snap = await getDoc(this.metaDoc());
+      if (!snap.exists()) return [];
+      const data = snap.data() as { seenNotificationKeys?: unknown };
+      return Array.isArray(data.seenNotificationKeys)
+        ? (data.seenNotificationKeys as string[])
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async markNotificationsSeen(keys: string[]): Promise<string[]> {
+    const existing = await this.getSeenNotificationKeys();
+    const mergedSet = new Set([...existing, ...keys]);
+    const merged = Array.from(mergedSet).slice(-200);
+    await setDoc(
+      this.metaDoc(),
+      stripUndefined({
+        seenNotificationKeys: merged,
+        updatedAt: new Date().toISOString(),
+      }),
+      { merge: true }
+    );
+    return merged;
   }
 
   async getCarrierLines(): Promise<CarrierLine[]> {

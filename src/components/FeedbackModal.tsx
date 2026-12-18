@@ -17,6 +17,7 @@ interface FeedbackModalProps {
   isOpen: boolean;
   onClose: () => void;
   isAdmin: boolean;
+  focusReportId?: string | null;
   loadReports: () => Promise<FeedbackReport[]>;
   createReport: (input: {
     type: FeedbackType;
@@ -87,6 +88,7 @@ export function FeedbackModal({
   isOpen,
   onClose,
   isAdmin,
+  focusReportId,
   loadReports,
   createReport,
   replyReport,
@@ -146,8 +148,22 @@ export function FeedbackModal({
     if (!isOpen) return;
     setFormError('');
     setAdminTab(isAdmin ? 'manage' : 'compose');
+    if (focusReportId) {
+      setStatusFilter('전체');
+    }
     fetchList();
-  }, [isOpen, isAdmin]);
+  }, [isOpen, isAdmin, focusReportId]);
+
+  useEffect(() => {
+    if (!isOpen || loading || !focusReportId) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`feedback-report-${focusReportId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, loading, focusReportId, reports.length]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -443,8 +459,13 @@ export function FeedbackModal({
                   };
                   return (
                     <article
+                      id={`feedback-report-${report.id}`}
                       key={report.id}
-                      className="p-4 rounded-xl bg-slate-950/75 border border-slate-800 space-y-3"
+                      className={`p-4 rounded-xl bg-slate-950/75 border space-y-3 transition-all ${
+                        focusReportId === report.id
+                          ? 'border-indigo-400 ring-2 ring-indigo-500/40'
+                          : 'border-slate-800'
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="space-y-1 min-w-0">

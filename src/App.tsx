@@ -19,7 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { BackupPayload, CarrierLine, MvnoLine } from './types/line';
+import { BackupPayload, CarrierLine, FeedbackReport, MvnoLine } from './types/line';
 import { useAuth } from './contexts/AuthContext';
 import {
   FirestoreStorageService,
@@ -47,6 +47,11 @@ import { AdminMembersView } from './components/AdminMembersView';
 import { PinLockScreen } from './components/PinLockScreen';
 import { ChangePinModal } from './components/ChangePinModal';
 import { FeedbackModal } from './components/FeedbackModal';
+import {
+  AppNotificationItem,
+  NotificationBellButton,
+  NotificationPanel,
+} from './components/NotificationCenter';
 import { FirebaseConfigModal } from './components/FirebaseConfigModal';
 
 function GoogleLogoIcon({ className = 'w-4 h-4' }: { className?: string }) {
@@ -98,6 +103,10 @@ export function App() {
   const [pinSubmitting, setPinSubmitting] = useState(false);
   const [memberCount, setMemberCount] = useState<number | undefined>(undefined);
   const [pendingFeedbackCount, setPendingFeedbackCount] = useState<number>(0);
+  const [feedbackReports, setFeedbackReports] = useState<FeedbackReport[]>([]);
+  const [seenNotificationKeys, setSeenNotificationKeys] = useState<string[]>([]);
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [focusFeedbackId, setFocusFeedbackId] = useState<string | null>(null);
   const [isChangePinModalOpen, setIsChangePinModalOpen] = useState(false);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
@@ -195,9 +204,39 @@ export function App() {
   }, [authError]);
 
   useEffect(() => {
+    if (!user || !isPinUnlocked || !(storageService instanceof FirestoreStorageService)) {
+      setFeedbackReports([]);
+      setSeenNotificationKeys([]);
+      setPendingFeedbackCount(0);
+      setIsNotificationOpen(false);
+      return;
+    }
+
+    let cancelled = false;
+    storageService
+      .getSeenNotificationKeys()
+      .then((keys) => {
+        if (!cancelled) setSeenNotificationKeys(keys);
+      })
+      .catch(() => {});
+
+    const unsubscribe = storageService.subscribeFeedbackReports(isAdmin, (reports) => {
+      if (cancelled) return;
+      setFeedbackReports(reports);
+      if (isAdmin) {
+        setPendingFeedbackCount(reports.filter((r) => r.status === '접수대기').length);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [user, isAdmin, isPinUnlocked, storageService]);
+
+  useEffect(() => {
     if (!isAdmin || !isPinUnlocked || !(storageService instanceof FirestoreStorageService)) {
       setMemberCount(undefined);
-      setPendingFeedbackCount(0);
       return;
     }
     let cancelled = false;
@@ -209,20 +248,80 @@ export function App() {
       .catch(() => {
         // 관리자 조회 실패 시 배지만 생략
       });
-    storageService
-      .getAllFeedbackReports()
-      .then((reports) => {
-        if (!cancelled) {
-          setPendingFeedbackCount(reports.filter((r) => r.status === '접수대기').length);
-        }
-      })
-      .catch(() => {
-        // 규칙/권한 미적용 시 배지만 생략
-      });
     return () => {
       cancelled = true;
     };
   }, [isAdmin, isPinUnlocked, storageService]);
+
+  const notifications: AppNotificationItem[] = useMemo(() => {
+    if (!user || !isPinUnlocked) return [];
+    const seenSet = new Set(seenNotificationKeys);
+
+    if (isAdmin) {
+      return feedbackReports.slice(0, 30).map((r) => {
+        const key = `report_${r.id}_${r.createdAt}`;
+        return {
+          key,
+          reportId: r.id,
+          category: 'new_report' as const,
+          badgeLabel: r.type,
+          title: r.title,
+          content: r.content,
+          authorLabel: `${r.displayName || '사용자'} (${r.email})`,
+          timestamp: r.createdAt,
+          isRead: seenSet.has(key) || r.status !== '접수대기',
+        };
+      });
+    }
+
+    return feedbackReports
+      .filter((r) => Boolean(r.adminReply?.trim()) || r.status !== '접수대기')
+      .map((r) => {
+        const ts = r.repliedAt || r.updatedAt || r.createdAt;
+        const hasReply = Boolean(r.adminReply?.trim());
+        const key = `reply_${r.id}_${ts}`;
+        return {
+          key,
+          reportId: r.id,
+          category: 'admin_reply' as const,
+          badgeLabel: hasReply ? '답변 등록' : `상태: ${r.status}`,
+          title: r.title,
+          content: hasReply
+            ? (r.adminReply as string)
+            : `처리 상태가 "${r.status}"(으)로 변경되었습니다.`,
+          timestamp: ts,
+          isRead: seenSet.has(key),
+        };
+      })
+      .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
+      .slice(0, 30);
+  }, [user, isPinUnlocked, isAdmin, feedbackReports, seenNotificationKeys]);
+
+  const unreadNotificationCount = useMemo(
+    () => notifications.filter((n) => !n.isRead).length,
+    [notifications]
+  );
+
+  const handleSelectNotification = (item: AppNotificationItem) => {
+    setIsNotificationOpen(false);
+    setIsMobileMenuOpen(false);
+    setFocusFeedbackId(item.reportId);
+    setIsFeedbackModalOpen(true);
+
+    if (!item.isRead && storageService instanceof FirestoreStorageService) {
+      setSeenNotificationKeys((prev) => Array.from(new Set([...prev, item.key])));
+      storageService.markNotificationsSeen([item.key]).catch(() => {});
+    }
+  };
+
+  const handleMarkAllNotificationsRead = () => {
+    const unreadKeys = notifications.filter((n) => !n.isRead).map((n) => n.key);
+    if (unreadKeys.length === 0) return;
+    setSeenNotificationKeys((prev) => Array.from(new Set([...prev, ...unreadKeys])));
+    if (storageService instanceof FirestoreStorageService) {
+      storageService.markNotificationsSeen(unreadKeys).catch(() => {});
+    }
+  };
 
   useEffect(() => {
     if (
@@ -250,6 +349,7 @@ export function App() {
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
       setIsFeedbackModalOpen(false);
+      setIsNotificationOpen(false);
       setPinGate('unlock');
       showToast('10분 동안 활동이 없어 보안 PIN으로 자동 잠금되었습니다.');
     };
@@ -360,6 +460,7 @@ export function App() {
     setIsMobileMenuOpen(false);
     setIsChangePinModalOpen(false);
     setIsFeedbackModalOpen(false);
+    setIsNotificationOpen(false);
     await signOutUser();
     showToast('로그아웃되었습니다.');
   };
@@ -373,6 +474,7 @@ export function App() {
     setIsMobileMenuOpen(false);
     setIsChangePinModalOpen(false);
     setIsFeedbackModalOpen(false);
+    setIsNotificationOpen(false);
     showToast('6자리 보안 PIN으로 잠겼습니다.');
   };
 
@@ -705,14 +807,23 @@ export function App() {
 
       {/* 데스크톱 좌측 사이드바 */}
       <aside className="hidden lg:flex lg:w-68 lg:flex-col lg:fixed lg:inset-y-0 bg-slate-900 border-r border-slate-800 z-30">
-        <div className="px-5 py-5 border-b border-slate-800 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
-            <Phone className="w-5 h-5" />
+        <div className="px-5 py-5 border-b border-slate-800 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <Phone className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-base font-bold text-slate-100 leading-tight">회선 매니저</h1>
+              <p className="text-[11px] text-slate-400">약정 · 알뜰폰 쌀먹 통합관리</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-base font-bold text-slate-100 leading-tight">회선 매니저</h1>
-            <p className="text-[11px] text-slate-400">약정 · 알뜰폰 쌀먹 통합관리</p>
-          </div>
+          {user && isPinUnlocked && storageService instanceof FirestoreStorageService && (
+            <NotificationBellButton
+              unreadCount={unreadNotificationCount}
+              isOpen={isNotificationOpen}
+              onClick={() => setIsNotificationOpen((prev) => !prev)}
+            />
+          )}
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
@@ -887,7 +998,10 @@ export function App() {
             {user && storageService instanceof FirestoreStorageService && (
               <button
                 type="button"
-                onClick={() => setIsFeedbackModalOpen(true)}
+                onClick={() => {
+                  setFocusFeedbackId(null);
+                  setIsFeedbackModalOpen(true);
+                }}
                 className="w-full inline-flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 transition-colors"
               >
                 <span className="inline-flex items-center gap-1.5">
@@ -946,10 +1060,23 @@ export function App() {
                 <LogOut className="w-4 h-4" />
               </button>
             )}
+            {user && isPinUnlocked && storageService instanceof FirestoreStorageService && (
+              <NotificationBellButton
+                unreadCount={unreadNotificationCount}
+                isOpen={isNotificationOpen}
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsNotificationOpen((prev) => !prev);
+                }}
+              />
+            )}
             {(!firebaseReady || (user && isPinUnlocked)) && (
               <button
                 type="button"
-                onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+                onClick={() => {
+                  setIsNotificationOpen(false);
+                  setIsMobileMenuOpen((prev) => !prev);
+                }}
                 className="inline-flex items-center justify-center p-2 rounded-xl bg-slate-800/80 border border-slate-700/80 text-slate-200 hover:bg-slate-800 transition-colors"
                 aria-label={isMobileMenuOpen ? '메뉴 닫기' : '메뉴 열기'}
                 aria-expanded={isMobileMenuOpen}
@@ -1225,6 +1352,7 @@ export function App() {
                     type="button"
                     onClick={() => {
                       setIsMobileMenuOpen(false);
+                      setFocusFeedbackId(null);
                       setIsFeedbackModalOpen(true);
                     }}
                     className="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
@@ -1302,11 +1430,26 @@ export function App() {
         </div>
       )}
 
+      {user && isPinUnlocked && storageService instanceof FirestoreStorageService && (
+        <NotificationPanel
+          isOpen={isNotificationOpen}
+          notifications={notifications}
+          unreadCount={unreadNotificationCount}
+          onClose={() => setIsNotificationOpen(false)}
+          onSelectNotification={handleSelectNotification}
+          onMarkAllRead={handleMarkAllNotificationsRead}
+        />
+      )}
+
       {user && storageService instanceof FirestoreStorageService && (
         <FeedbackModal
           isOpen={isFeedbackModalOpen}
-          onClose={() => setIsFeedbackModalOpen(false)}
+          onClose={() => {
+            setIsFeedbackModalOpen(false);
+            setFocusFeedbackId(null);
+          }}
           isAdmin={isAdmin}
+          focusReportId={focusFeedbackId}
           loadReports={() =>
             isAdmin
               ? storageService.getAllFeedbackReports()
