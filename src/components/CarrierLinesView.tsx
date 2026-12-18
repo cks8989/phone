@@ -1,13 +1,17 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
   ArrowRightLeft,
+  ArrowUp,
   Copy,
   Edit3,
   Eye,
+  GripVertical,
   Info,
   Layers,
   Plus,
+  RotateCcw,
   Search,
   Share2,
   ShieldAlert,
@@ -22,6 +26,13 @@ import {
   getCurrentPlanInfo,
 } from '../utils/calculations';
 import { captureMaskedElementToPng, maskPhoneNumber } from '../utils/share';
+import {
+  CARRIER_SORT_OPTIONS,
+  CarrierSortMode,
+  buildMergedCustomOrder,
+  reorderIdsRelativeToTarget,
+  sortCarrierLines,
+} from '../utils/sortOrder';
 import { CarrierBadge, DDayBadge, StatusBadge } from './common/Badges';
 import { Modal } from './common/Modal';
 import { CarrierLineModal } from './CarrierLineModal';
@@ -31,15 +42,29 @@ interface CarrierLinesViewProps {
   lines: CarrierLine[];
   onSave: (line: CarrierLine) => void;
   onDelete: (id: string) => void;
+  sortMode?: CarrierSortMode;
+  customOrder?: string[];
+  onSortModeChange?: (mode: CarrierSortMode) => void;
+  onCustomOrderChange?: (order: string[]) => void;
 }
 
 type LifecycleFilter = 'active' | 'terminated' | 'all';
 
-export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewProps) {
+export function CarrierLinesView({
+  lines,
+  onSave,
+  onDelete,
+  sortMode = 'openDateDesc',
+  customOrder = [],
+  onSortModeChange,
+  onCustomOrderChange,
+}: CarrierLinesViewProps) {
   const [search, setSearch] = useState('');
   const [lifecycleFilter, setLifecycleFilter] = useState<LifecycleFilter>('active');
   const [statusFilter, setStatusFilter] = useState<'전체' | CarrierLineStatus>('전체');
   const [carrierFilter, setCarrierFilter] = useState<'전체' | CarrierType>('전체');
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const [detailLineId, setDetailLineId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -69,36 +94,32 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
 
   const filteredLines = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return lines
-      .filter((line) => {
-        if (lifecycleFilter === 'active' && line.status === '해지완료') return false;
-        if (lifecycleFilter === 'terminated' && line.status !== '해지완료') return false;
-        if (statusFilter !== '전체' && line.status !== statusFilter) return false;
-        if (carrierFilter !== '전체' && line.carrier !== carrierFilter) return false;
-        if (!q) return true;
-        const currentPlan = getCurrentPlanInfo(line);
-        const matchesAddon = (line.addonServices || []).some((addon) =>
-          addon.name.toLowerCase().includes(q)
-        );
-        return (
-          line.carrier.toLowerCase().includes(q) ||
-          (line.mvnoCarrierName || '').toLowerCase().includes(q) ||
-          (line.mvnoNetwork ? `${line.mvnoNetwork}망` : '').toLowerCase().includes(q) ||
-          line.phoneNumber.toLowerCase().includes(q) ||
-          (line.deviceModel || '').toLowerCase().includes(q) ||
-          line.holderMemo.toLowerCase().includes(q) ||
-          line.planName.toLowerCase().includes(q) ||
-          currentPlan.planName.toLowerCase().includes(q) ||
-          line.extraSupportMemo.toLowerCase().includes(q) ||
-          (line.cautionMemo || '').toLowerCase().includes(q) ||
-          matchesAddon
-        );
-      })
-      .sort(
-        (a, b) =>
-          b.openDate.localeCompare(a.openDate) || b.createdAt.localeCompare(a.createdAt)
+    const matched = lines.filter((line) => {
+      if (lifecycleFilter === 'active' && line.status === '해지완료') return false;
+      if (lifecycleFilter === 'terminated' && line.status !== '해지완료') return false;
+      if (statusFilter !== '전체' && line.status !== statusFilter) return false;
+      if (carrierFilter !== '전체' && line.carrier !== carrierFilter) return false;
+      if (!q) return true;
+      const currentPlan = getCurrentPlanInfo(line);
+      const matchesAddon = (line.addonServices || []).some((addon) =>
+        addon.name.toLowerCase().includes(q)
       );
-  }, [lines, search, lifecycleFilter, statusFilter, carrierFilter]);
+      return (
+        line.carrier.toLowerCase().includes(q) ||
+        (line.mvnoCarrierName || '').toLowerCase().includes(q) ||
+        (line.mvnoNetwork ? `${line.mvnoNetwork}망` : '').toLowerCase().includes(q) ||
+        line.phoneNumber.toLowerCase().includes(q) ||
+        (line.deviceModel || '').toLowerCase().includes(q) ||
+        line.holderMemo.toLowerCase().includes(q) ||
+        line.planName.toLowerCase().includes(q) ||
+        currentPlan.planName.toLowerCase().includes(q) ||
+        line.extraSupportMemo.toLowerCase().includes(q) ||
+        (line.cautionMemo || '').toLowerCase().includes(q) ||
+        matchesAddon
+      );
+    });
+    return sortCarrierLines(matched, sortMode, customOrder);
+  }, [lines, search, lifecycleFilter, statusFilter, carrierFilter, sortMode, customOrder]);
 
   const totalMonthlyFee = useMemo(
     () =>
@@ -129,6 +150,56 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
     () => (detailLineId ? lines.find((l) => l.id === detailLineId) ?? null : null),
     [lines, detailLineId]
   );
+
+  const handleSortModeSelect = (nextMode: CarrierSortMode) => {
+    if (nextMode === 'custom' && customOrder.length === 0 && lines.length > 0) {
+      const seeded = sortCarrierLines(lines, sortMode, customOrder).map((l) => l.id);
+      onCustomOrderChange?.(seeded);
+    }
+    onSortModeChange?.(nextMode);
+  };
+
+  const getAllOrderedIds = (): string[] => {
+    const fallbackIds = sortCarrierLines(lines, 'openDateDesc', []).map((l) => l.id);
+    return buildMergedCustomOrder(fallbackIds, customOrder);
+  };
+
+  const handleMoveCard = (sourceId: string, direction: -1 | 1) => {
+    const idx = filteredLines.findIndex((l) => l.id === sourceId);
+    const target = filteredLines[idx + direction];
+    if (!target) return;
+    const nextOrder = reorderIdsRelativeToTarget(
+      getAllOrderedIds(),
+      sourceId,
+      target.id,
+      direction > 0
+    );
+    onCustomOrderChange?.(nextOrder);
+  };
+
+  const handleDropOnCard = (targetId: string) => {
+    if (!draggingId || draggingId === targetId) {
+      setDraggingId(null);
+      setDragOverId(null);
+      return;
+    }
+    const sourceIdx = filteredLines.findIndex((l) => l.id === draggingId);
+    const targetIdx = filteredLines.findIndex((l) => l.id === targetId);
+    const nextOrder = reorderIdsRelativeToTarget(
+      getAllOrderedIds(),
+      draggingId,
+      targetId,
+      sourceIdx !== -1 && targetIdx !== -1 ? sourceIdx < targetIdx : false
+    );
+    onCustomOrderChange?.(nextOrder);
+    setDraggingId(null);
+    setDragOverId(null);
+  };
+
+  const handleResetCustomOrder = () => {
+    const defaultIds = sortCarrierLines(lines, 'openDateDesc', []).map((l) => l.id);
+    onCustomOrderChange?.(defaultIds);
+  };
 
   const handleOpenAdd = () => {
     setIsCopyMode(false);
@@ -347,8 +418,41 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
               <option value="LGU+">LGU+</option>
               <option value="알뜰폰">알뜰폰</option>
             </select>
+
+            <select
+              value={sortMode}
+              onChange={(e) => handleSortModeSelect(e.target.value as CarrierSortMode)}
+              className="rounded-xl border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              aria-label="일반 회선 정렬 기준"
+            >
+              {CARRIER_SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
+
+        {sortMode === 'custom' && (
+          <div
+            data-share-hide="true"
+            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs text-indigo-200"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <GripVertical className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              직접 순서 지정 모드: 카드의 ↑/↓ 버튼이나 드래그로 출력 순서를 변경할 수 있습니다.
+            </span>
+            <button
+              type="button"
+              onClick={handleResetCustomOrder}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-slate-100 hover:bg-slate-800 transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+              개통일 최신순으로 맞춤
+            </button>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-xs text-slate-400">
           <span>
@@ -389,11 +493,12 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredLines.map((line) => {
+          {filteredLines.map((line, index) => {
             const penalty = estimateCarrierPenalty(line);
             const maintenance = calculateCarrierMaintenanceCost(line);
             const currentPlan = getCurrentPlanInfo(line);
             const isTerminated = line.status === '해지완료';
+            const isCustomMode = sortMode === 'custom';
 
             return (
               <article
@@ -401,10 +506,33 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
                 ref={(el) => {
                   cardRefs.current[line.id] = el;
                 }}
+                draggable={isCustomMode}
+                onDragStart={() => {
+                  if (!isCustomMode) return;
+                  setDraggingId(line.id);
+                }}
+                onDragOver={(e) => {
+                  if (!isCustomMode || !draggingId || draggingId === line.id) return;
+                  e.preventDefault();
+                  setDragOverId(line.id);
+                }}
+                onDrop={(e) => {
+                  if (!isCustomMode) return;
+                  e.preventDefault();
+                  handleDropOnCard(line.id);
+                }}
+                onDragEnd={() => {
+                  setDraggingId(null);
+                  setDragOverId(null);
+                }}
                 className={`bg-slate-900 rounded-2xl border shadow-sm p-4 sm:p-5 transition-all ${
                   isTerminated
                     ? 'border-slate-800/70 opacity-70'
                     : 'border-slate-800 hover:border-slate-700'
+                } ${
+                  dragOverId === line.id ? 'ring-2 ring-indigo-500/70 border-indigo-400' : ''
+                } ${draggingId === line.id ? 'opacity-50' : ''} ${
+                  isCustomMode ? 'cursor-grab active:cursor-grabbing' : ''
                 }`}
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -494,6 +622,36 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
                     </div>
 
                     <div data-share-hide="true" className="flex flex-wrap items-center gap-1.5">
+                      {isCustomMode && (
+                        <div className="inline-flex items-center gap-0.5 mr-0.5 rounded-lg bg-slate-950 border border-slate-700 p-0.5">
+                          <span
+                            className="px-1 text-slate-500 hidden sm:inline-flex items-center"
+                            title="드래그해 순서 변경"
+                          >
+                            <GripVertical className="w-3.5 h-3.5" />
+                          </span>
+                          <button
+                            type="button"
+                            disabled={index === 0}
+                            onClick={() => handleMoveCard(line.id, -1)}
+                            className="p-1 rounded text-slate-300 hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="위로 이동"
+                            aria-label="위로 이동"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={index === filteredLines.length - 1}
+                            onClick={() => handleMoveCard(line.id, 1)}
+                            className="p-1 rounded text-slate-300 hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="아래로 이동"
+                            aria-label="아래로 이동"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={() => setDetailLineId(line.id)}

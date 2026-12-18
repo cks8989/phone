@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
   Calendar,
   CheckCircle2,
   ChevronLeft,
@@ -11,7 +13,9 @@ import {
   Edit3,
   Eye,
   Gift,
+  GripVertical,
   Plus,
+  RotateCcw,
   Search,
   Share2,
   Trash2,
@@ -32,6 +36,13 @@ import {
 } from '../utils/calculations';
 import { addYearMonths, getCurrentYearMonth } from '../utils/date';
 import { captureMaskedElementToPng, maskPhoneLast4, maskPhoneNumber } from '../utils/share';
+import {
+  MVNO_SORT_OPTIONS,
+  MvnoSortMode,
+  buildMergedCustomOrder,
+  reorderIdsRelativeToTarget,
+  sortMvnoLines,
+} from '../utils/sortOrder';
 import { DDayBadge, StatusBadge } from './common/Badges';
 import { Modal } from './common/Modal';
 import { MonthlyPaybackPanel } from './MonthlyPaybackList';
@@ -43,6 +54,10 @@ interface MvnoLinesViewProps {
   onSave: (line: MvnoLine) => void;
   onDelete: (id: string) => void;
   onTogglePayback: (line: MvnoLine, itemId?: string, yearMonth?: string) => void;
+  sortMode?: MvnoSortMode;
+  customOrder?: string[];
+  onSortModeChange?: (mode: MvnoSortMode) => void;
+  onCustomOrderChange?: (order: string[]) => void;
 }
 
 type ProfitViewMode = 'cashflow' | 'cohort';
@@ -53,6 +68,10 @@ export function MvnoLinesView({
   onSave,
   onDelete,
   onTogglePayback,
+  sortMode = 'joinDateDesc',
+  customOrder = [],
+  onSortModeChange,
+  onCustomOrderChange,
 }: MvnoLinesViewProps) {
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentYearMonth());
   const [profitMode, setProfitMode] = useState<ProfitViewMode>('cashflow');
@@ -61,6 +80,8 @@ export function MvnoLinesView({
   const [lifecycleFilter, setLifecycleFilter] = useState<LifecycleFilter>('active');
   const [statusFilter, setStatusFilter] = useState<'전체' | MvnoLineStatus>('전체');
   const [paybackFilter, setPaybackFilter] = useState<'전체' | '미수령' | '수령완료'>('전체');
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const [detailLineId, setDetailLineId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -100,34 +121,30 @@ export function MvnoLinesView({
 
   const filteredLines = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return lines
-      .filter((line) => {
-        if (lifecycleFilter === 'active' && line.status === '해지완료') return false;
-        if (lifecycleFilter === 'terminated' && line.status !== '해지완료') return false;
-        if (statusFilter !== '전체' && line.status !== statusFilter) return false;
-        const summary = summarizeMvnoPaybacks(line);
-        if (paybackFilter === '미수령' && summary.pendingPaybackAmount <= 0) return false;
-        if (paybackFilter === '수령완료' && !summary.allReceived) return false;
-        if (!q) return true;
-        const matchesPayback = summary.items.some(
-          (item) =>
-            item.title.toLowerCase().includes(q) ||
-            item.paybackType.toLowerCase().includes(q)
-        );
-        return (
-          line.mvnoName.toLowerCase().includes(q) ||
-          line.phoneNumber.toLowerCase().includes(q) ||
-          line.planName.toLowerCase().includes(q) ||
-          (line.eventCode || '').toLowerCase().includes(q) ||
-          (line.memo || '').toLowerCase().includes(q) ||
-          matchesPayback
-        );
-      })
-      .sort(
-        (a, b) =>
-          b.joinDate.localeCompare(a.joinDate) || b.createdAt.localeCompare(a.createdAt)
+    const matched = lines.filter((line) => {
+      if (lifecycleFilter === 'active' && line.status === '해지완료') return false;
+      if (lifecycleFilter === 'terminated' && line.status !== '해지완료') return false;
+      if (statusFilter !== '전체' && line.status !== statusFilter) return false;
+      const summary = summarizeMvnoPaybacks(line);
+      if (paybackFilter === '미수령' && summary.pendingPaybackAmount <= 0) return false;
+      if (paybackFilter === '수령완료' && !summary.allReceived) return false;
+      if (!q) return true;
+      const matchesPayback = summary.items.some(
+        (item) =>
+          item.title.toLowerCase().includes(q) ||
+          item.paybackType.toLowerCase().includes(q)
       );
-  }, [lines, search, lifecycleFilter, statusFilter, paybackFilter]);
+      return (
+        line.mvnoName.toLowerCase().includes(q) ||
+        line.phoneNumber.toLowerCase().includes(q) ||
+        line.planName.toLowerCase().includes(q) ||
+        (line.eventCode || '').toLowerCase().includes(q) ||
+        (line.memo || '').toLowerCase().includes(q) ||
+        matchesPayback
+      );
+    });
+    return sortMvnoLines(matched, sortMode, customOrder);
+  }, [lines, search, lifecycleFilter, statusFilter, paybackFilter, sortMode, customOrder]);
 
   const filteredNetProfitTotal = useMemo(
     () =>
@@ -142,6 +159,56 @@ export function MvnoLinesView({
     () => (detailLineId ? lines.find((l) => l.id === detailLineId) ?? null : null),
     [lines, detailLineId]
   );
+
+  const handleSortModeSelect = (nextMode: MvnoSortMode) => {
+    if (nextMode === 'custom' && customOrder.length === 0 && lines.length > 0) {
+      const seeded = sortMvnoLines(lines, sortMode, customOrder).map((l) => l.id);
+      onCustomOrderChange?.(seeded);
+    }
+    onSortModeChange?.(nextMode);
+  };
+
+  const getAllOrderedIds = (): string[] => {
+    const fallbackIds = sortMvnoLines(lines, 'joinDateDesc', []).map((l) => l.id);
+    return buildMergedCustomOrder(fallbackIds, customOrder);
+  };
+
+  const handleMoveCard = (sourceId: string, direction: -1 | 1) => {
+    const idx = filteredLines.findIndex((l) => l.id === sourceId);
+    const target = filteredLines[idx + direction];
+    if (!target) return;
+    const nextOrder = reorderIdsRelativeToTarget(
+      getAllOrderedIds(),
+      sourceId,
+      target.id,
+      direction > 0
+    );
+    onCustomOrderChange?.(nextOrder);
+  };
+
+  const handleDropOnCard = (targetId: string) => {
+    if (!draggingId || draggingId === targetId) {
+      setDraggingId(null);
+      setDragOverId(null);
+      return;
+    }
+    const sourceIdx = filteredLines.findIndex((l) => l.id === draggingId);
+    const targetIdx = filteredLines.findIndex((l) => l.id === targetId);
+    const nextOrder = reorderIdsRelativeToTarget(
+      getAllOrderedIds(),
+      draggingId,
+      targetId,
+      sourceIdx !== -1 && targetIdx !== -1 ? sourceIdx < targetIdx : false
+    );
+    onCustomOrderChange?.(nextOrder);
+    setDraggingId(null);
+    setDragOverId(null);
+  };
+
+  const handleResetCustomOrder = () => {
+    const defaultIds = sortMvnoLines(lines, 'joinDateDesc', []).map((l) => l.id);
+    onCustomOrderChange?.(defaultIds);
+  };
 
   const handleOpenAdd = () => {
     setIsCopyMode(false);
@@ -570,8 +637,41 @@ export function MvnoLinesView({
               <option value="미수령">미수령 있음</option>
               <option value="수령완료">전체 수령완료</option>
             </select>
+
+            <select
+              value={sortMode}
+              onChange={(e) => handleSortModeSelect(e.target.value as MvnoSortMode)}
+              className="rounded-xl border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              aria-label="쌀먹 회선 정렬 기준"
+            >
+              {MVNO_SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
+
+        {sortMode === 'custom' && (
+          <div
+            data-share-hide="true"
+            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-200"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <GripVertical className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              직접 순서 지정 모드: 카드의 ↑/↓ 버튼이나 드래그로 출력 순서를 변경할 수 있습니다.
+            </span>
+            <button
+              type="button"
+              onClick={handleResetCustomOrder}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-slate-100 hover:bg-slate-800 transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+              가입일 최신순으로 맞춤
+            </button>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-xs text-slate-400">
           <span>
@@ -603,11 +703,12 @@ export function MvnoLinesView({
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredLines.map((line) => {
+          {filteredLines.map((line, index) => {
             const metrics = calculateMvnoMetrics(line);
             const paybackSummary = summarizeMvnoPaybacks(line);
             const isTerminated = line.status === '해지완료';
             const isProfit = metrics.expectedNetProfit >= 0;
+            const isCustomMode = sortMode === 'custom';
 
             return (
               <article
@@ -615,10 +716,33 @@ export function MvnoLinesView({
                 ref={(el) => {
                   cardRefs.current[line.id] = el;
                 }}
+                draggable={isCustomMode}
+                onDragStart={() => {
+                  if (!isCustomMode) return;
+                  setDraggingId(line.id);
+                }}
+                onDragOver={(e) => {
+                  if (!isCustomMode || !draggingId || draggingId === line.id) return;
+                  e.preventDefault();
+                  setDragOverId(line.id);
+                }}
+                onDrop={(e) => {
+                  if (!isCustomMode) return;
+                  e.preventDefault();
+                  handleDropOnCard(line.id);
+                }}
+                onDragEnd={() => {
+                  setDraggingId(null);
+                  setDragOverId(null);
+                }}
                 className={`bg-slate-900 rounded-2xl border shadow-sm p-4 sm:p-5 transition-all ${
                   isTerminated
                     ? 'border-slate-800/70 opacity-70'
                     : 'border-slate-800 hover:border-slate-700'
+                } ${
+                  dragOverId === line.id ? 'ring-2 ring-emerald-500/70 border-emerald-400' : ''
+                } ${draggingId === line.id ? 'opacity-50' : ''} ${
+                  isCustomMode ? 'cursor-grab active:cursor-grabbing' : ''
                 }`}
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -692,6 +816,36 @@ export function MvnoLinesView({
                     </div>
 
                     <div data-share-hide="true" className="flex flex-wrap items-center gap-1.5">
+                      {isCustomMode && (
+                        <div className="inline-flex items-center gap-0.5 mr-0.5 rounded-lg bg-slate-950 border border-slate-700 p-0.5">
+                          <span
+                            className="px-1 text-slate-500 hidden sm:inline-flex items-center"
+                            title="드래그해 순서 변경"
+                          >
+                            <GripVertical className="w-3.5 h-3.5" />
+                          </span>
+                          <button
+                            type="button"
+                            disabled={index === 0}
+                            onClick={() => handleMoveCard(line.id, -1)}
+                            className="p-1 rounded text-slate-300 hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="위로 이동"
+                            aria-label="위로 이동"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={index === filteredLines.length - 1}
+                            onClick={() => handleMoveCard(line.id, 1)}
+                            className="p-1 rounded text-slate-300 hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="아래로 이동"
+                            aria-label="아래로 이동"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={() => setDetailLineId(line.id)}

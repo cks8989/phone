@@ -55,6 +55,13 @@ import {
   syncRecordedAppVersion,
 } from './utils/versionCheck';
 import { AppTheme, applyTheme, getSavedTheme } from './utils/theme';
+import {
+  CarrierSortMode,
+  DisplaySortPreferences,
+  MvnoSortMode,
+  loadLocalDisplaySortPreferences,
+  saveLocalDisplaySortPreferences,
+} from './utils/sortOrder';
 import { ActiveTab, DashboardView } from './components/DashboardView';
 import { CarrierLinesView } from './components/CarrierLinesView';
 import { MvnoLinesView } from './components/MvnoLinesView';
@@ -135,6 +142,9 @@ export function App() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileHeaderVisible, setIsMobileHeaderVisible] = useState(true);
   const [theme, setTheme] = useState<AppTheme>(() => getSavedTheme());
+  const [displaySortPrefs, setDisplaySortPrefs] = useState<DisplaySortPreferences>(() =>
+    loadLocalDisplaySortPreferences()
+  );
   const [updateAvailableVersion, setUpdateAvailableVersion] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -162,6 +172,19 @@ export function App() {
 
   const handleToggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
+  const updateDisplaySortPrefs = (
+    updater: (prev: DisplaySortPreferences) => DisplaySortPreferences
+  ) => {
+    setDisplaySortPrefs((prev) => {
+      const next = updater(prev);
+      saveLocalDisplaySortPreferences(next);
+      if (user && isPinUnlocked && storageService instanceof FirestoreStorageService) {
+        storageService.saveDisplaySortPreferences(next).catch(() => {});
+      }
+      return next;
+    });
   };
 
   const checkForAppUpdate = async (options?: { force?: boolean; manual?: boolean }) => {
@@ -391,6 +414,16 @@ export function App() {
       .finally(() => {
         if (!cancelled) setSeenKeysLoaded(true);
       });
+
+    storageService
+      .getDisplaySortPreferences()
+      .then((remotePrefs) => {
+        if (!cancelled && remotePrefs) {
+          setDisplaySortPrefs(remotePrefs);
+          saveLocalDisplaySortPreferences(remotePrefs);
+        }
+      })
+      .catch(() => {});
 
     const unsubscribe = storageService.subscribeFeedbackReports(isAdmin, (reports) => {
       if (cancelled) return;
@@ -1545,6 +1578,14 @@ export function App() {
                   lines={carrierLines}
                   onSave={handleSaveCarrierLine}
                   onDelete={handleDeleteCarrierLine}
+                  sortMode={displaySortPrefs.carrierSortMode}
+                  customOrder={displaySortPrefs.carrierCustomOrder}
+                  onSortModeChange={(mode: CarrierSortMode) =>
+                    updateDisplaySortPrefs((prev) => ({ ...prev, carrierSortMode: mode }))
+                  }
+                  onCustomOrderChange={(order: string[]) =>
+                    updateDisplaySortPrefs((prev) => ({ ...prev, carrierCustomOrder: order }))
+                  }
                 />
               )}
               {activeTab === 'mvno' && (
@@ -1553,6 +1594,14 @@ export function App() {
                   onSave={handleSaveMvnoLine}
                   onDelete={handleDeleteMvnoLine}
                   onTogglePayback={handleToggleMvnoPayback}
+                  sortMode={displaySortPrefs.mvnoSortMode}
+                  customOrder={displaySortPrefs.mvnoCustomOrder}
+                  onSortModeChange={(mode: MvnoSortMode) =>
+                    updateDisplaySortPrefs((prev) => ({ ...prev, mvnoSortMode: mode }))
+                  }
+                  onCustomOrderChange={(order: string[]) =>
+                    updateDisplaySortPrefs((prev) => ({ ...prev, mvnoCustomOrder: order }))
+                  }
                 />
               )}
               {activeTab === 'admin' &&

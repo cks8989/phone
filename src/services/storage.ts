@@ -43,6 +43,10 @@ import {
   summarizeMvnoPaybacks,
 } from '../utils/calculations';
 import { getCurrentYearMonth } from '../utils/date';
+import {
+  DEFAULT_DISPLAY_SORT_PREFERENCES,
+  DisplaySortPreferences,
+} from '../utils/sortOrder';
 import { getFirestoreDb } from './firebase';
 
 export const PRIMARY_ACCOUNT_EMAIL = 'byongchanjeon@gmail.com';
@@ -946,6 +950,39 @@ export class FirestoreStorageService implements StorageService {
       { merge: true }
     );
     return merged;
+  }
+
+  async getDisplaySortPreferences(): Promise<DisplaySortPreferences | null> {
+    try {
+      const snap = await getDoc(this.metaDoc());
+      if (!snap.exists()) return null;
+      const data = snap.data() as { displaySortPrefs?: Partial<DisplaySortPreferences> };
+      if (!data.displaySortPrefs || typeof data.displaySortPrefs !== 'object') return null;
+      const p = data.displaySortPrefs;
+      return {
+        carrierSortMode: p.carrierSortMode || DEFAULT_DISPLAY_SORT_PREFERENCES.carrierSortMode,
+        mvnoSortMode: p.mvnoSortMode || DEFAULT_DISPLAY_SORT_PREFERENCES.mvnoSortMode,
+        carrierCustomOrder: Array.isArray(p.carrierCustomOrder)
+          ? p.carrierCustomOrder.filter((v): v is string => typeof v === 'string')
+          : [],
+        mvnoCustomOrder: Array.isArray(p.mvnoCustomOrder)
+          ? p.mvnoCustomOrder.filter((v): v is string => typeof v === 'string')
+          : [],
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async saveDisplaySortPreferences(prefs: DisplaySortPreferences): Promise<void> {
+    await setDoc(
+      this.metaDoc(),
+      stripUndefined({
+        displaySortPrefs: prefs,
+        updatedAt: new Date().toISOString(),
+      }),
+      { merge: true }
+    );
   }
 
   async getCarrierLines(): Promise<CarrierLine[]> {
