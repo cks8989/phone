@@ -38,7 +38,9 @@ export function MonthlyPaybackRows({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-sm text-slate-100">{entry.line.mvnoName}</span>
-              <span className="text-xs text-slate-400 font-mono">{entry.line.phoneNumber}</span>
+              <span className="text-xs text-slate-400 font-mono" data-share-mask="***">
+                {entry.line.phoneNumber}
+              </span>
               <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 text-[11px] font-medium">
                 {entry.item.paybackType}
               </span>
@@ -65,6 +67,7 @@ export function MonthlyPaybackRows({
               <button
                 type="button"
                 onClick={() => onTogglePayback(entry.line, entry.item.id, yearMonth)}
+                data-share-hide="true"
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:bg-rose-500/15 hover:text-rose-300 hover:border-rose-500/35 transition-colors"
                 title="수령 취소 (미수령으로 되돌리기)"
               >
@@ -76,6 +79,7 @@ export function MonthlyPaybackRows({
             <button
               type="button"
               onClick={() => onTogglePayback(entry.line, entry.item.id, yearMonth)}
+              data-share-hide="true"
               className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors bg-emerald-600 text-white border-emerald-500 hover:bg-emerald-500 shadow-xs"
               title="페이백 수령 확인 처리"
             >

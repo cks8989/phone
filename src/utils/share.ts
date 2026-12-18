@@ -1,236 +1,87 @@
-import { CarrierLine, MvnoLine } from '../types/line';
-import {
-  calculateCarrierMaintenanceCost,
-  calculateMvnoMetrics,
-  estimateCarrierPenalty,
-  formatCurrency,
-  formatPaybackPeriodSummary,
-  formatPayoutDayRule,
-  getCurrentPlanInfo,
-  getPaybackMonths,
-  summarizeMvnoPaybacks,
-} from './calculations';
-import { formatDDayLabel, getRemainingDays } from './date';
+import html2canvas from 'html2canvas-pro';
 
-export const PRIVACY_MASK = '***';
-
-function getCarrierDisplayName(line: CarrierLine): string {
-  if (line.carrier === '알뜰폰' && line.mvnoCarrierName?.trim()) {
-    return `${line.mvnoCarrierName.trim()}${line.mvnoNetwork ? ` (${line.mvnoNetwork}망)` : ''}`;
-  }
-  return line.carrier;
+export interface CaptureShareOptions {
+  /** 모달 내부 스크롤을 모두 펼쳐 전체 내용을 캡처할지 여부 */
+  isModal?: boolean;
+  /** 캡처 영역 바깥쪽 여백 (px) */
+  padding?: number;
 }
 
-export function buildCarrierShareText(lines: CarrierLine[], filterLabel?: string): string {
-  const headerSuffix = filterLabel ? ` · ${filterLabel}` : '';
-  const header = `[회선 매니저 · 일반 약정 회선] (${lines.length}건${headerSuffix})`;
-  const notice = `※ 전화번호 · 명의자 · 메모 등 개인정보는 ${PRIVACY_MASK} 마스킹 처리되었습니다.`;
-
-  if (lines.length === 0) {
-    return `${header}\n${notice}\n\n공유할 회선이 없습니다.`;
-  }
-
-  const blocks = lines.map((line, index) => {
-    const carrierLabel = getCarrierDisplayName(line);
-    const currentPlan = getCurrentPlanInfo(line);
-    const maintenance = calculateCarrierMaintenanceCost(line);
-    const penalty = estimateCarrierPenalty(line);
-    const isTerminated = line.status === '해지완료';
-
-    const titleParts = [
-      `${index + 1}. [${carrierLabel}] ${PRIVACY_MASK}`,
-      line.status,
-      line.joinType,
-    ];
-    if (line.deviceModel?.trim()) {
-      titleParts.push(line.deviceModel.trim());
-    }
-
-    const rowLines: string[] = [
-      titleParts.join(' | '),
-      `- 개통일: ${line.openDate} | 현재 요금제: ${currentPlan.planName} (월 ${formatCurrency(currentPlan.monthlyFee)})`,
-    ];
-
-    if (currentPlan.sortedChanges.length > 0) {
-      const historyText = [
-        `개통 ${line.planName} (${formatCurrency(line.monthlyFee)})`,
-        ...currentPlan.sortedChanges.map(
-          (c) =>
-            `${c.changeDate} ${c.planName ? `${c.planName} ` : ''}${formatCurrency(c.monthlyFee)}`
-        ),
-      ].join(' → ');
-      rowLines.push(`- 요금제 변경: ${historyText}`);
-    }
-
-    const policyParts: string[] = [
-      line.supportType === '공시지원금'
-        ? `공시지원금 ${formatCurrency(line.publicSubsidyAmount)}`
-        : `선택약정 ${line.contractDiscountRate}%`,
-    ];
-    if ((line.extraSupportAmount ?? 0) > 0) {
-      policyParts.push(`추가지원 ${formatCurrency(line.extraSupportAmount ?? 0)}`);
-    }
-    if ((line.devicePurchaseCost ?? 0) > 0) {
-      policyParts.push(`구입비 ${formatCurrency(line.devicePurchaseCost ?? 0)}`);
-    }
-    if ((line.usimFee ?? 0) > 0) {
-      policyParts.push(`유심비 ${formatCurrency(line.usimFee ?? 0)}`);
-    }
-    if ((line.paybackAmount ?? 0) > 0) {
-      policyParts.push(`페이백 ${formatCurrency(line.paybackAmount ?? 0)}`);
-    }
-    if ((line.deviceSaleAmount ?? 0) > 0) {
-      policyParts.push(`단말판매 ${formatCurrency(line.deviceSaleAmount ?? 0)}`);
-    }
-    rowLines.push(`- 지원금/비용: ${policyParts.join(' · ')}`);
-
-    const mandatoryDDay = isTerminated
-      ? ''
-      : ` (${formatDDayLabel(getRemainingDays(line.mandatoryEndDate))})`;
-    const planChangeDDay = isTerminated
-      ? ''
-      : ` (${formatDDayLabel(getRemainingDays(line.planChangeDate))})`;
-    const minFeeSuffix =
-      (line.planChangeMinFee ?? 0) > 0
-        ? ` [${formatCurrency(line.planChangeMinFee ?? 0)} 이상]`
-        : '';
-
-    rowLines.push(
-      `- 주요 일정: 의무유지 ${line.mandatoryEndDate}${mandatoryDDay} | 하향가능 ${line.planChangeDate}${planChangeDDay}${minFeeSuffix} | 약정만료 ${line.contractEndDate}`
-    );
-
-    if ((line.addonServices || []).length > 0) {
-      const addonSummary = (line.addonServices || [])
-        .map(
-          (addon) =>
-            `${addon.name}(월 ${formatCurrency(addon.monthlyFee)}, ${addon.startDate}~${addon.endDate})`
-        )
-        .join(', ');
-      rowLines.push(`- 부가서비스: ${addonSummary}`);
-    }
-
-    const netCostLabel =
-      maintenance.netMaintenanceCost < 0
-        ? `흑자 ${formatCurrency(Math.abs(maintenance.netMaintenanceCost))}`
-        : formatCurrency(maintenance.netMaintenanceCost);
-    rowLines.push(
-      `- 누적 순 유지비: ${netCostLabel} | 오늘 해지 시 예상 위약금: ${formatCurrency(penalty.effectivePenalty)}`
-    );
-
-    const maskedNotes: string[] = [];
-    if (line.holderMemo?.trim()) maskedNotes.push(`명의자/메모: ${PRIVACY_MASK}`);
-    if (line.extraSupportMemo?.trim() || line.cautionMemo?.trim()) {
-      maskedNotes.push(`정책/주의 메모: ${PRIVACY_MASK}`);
-    }
-    if (maskedNotes.length > 0) {
-      rowLines.push(`- ${maskedNotes.join(' | ')}`);
-    }
-
-    return rowLines.join('\n');
-  });
-
-  const sections = [header, notice, '', blocks.join('\n\n')];
-
-  if (lines.length > 1) {
-    const totalMonthlyFee = lines
-      .filter((l) => l.status === '유지중')
-      .reduce((sum, l) => sum + getCurrentPlanInfo(l).monthlyFee, 0);
-    const totalNetCost = lines.reduce(
-      (sum, l) => sum + calculateCarrierMaintenanceCost(l).netMaintenanceCost,
-      0
-    );
-    const totalPenalty = lines
-      .filter((l) => l.status !== '해지완료')
-      .reduce((sum, l) => sum + estimateCarrierPenalty(l).effectivePenalty, 0);
-
-    sections.push(
-      '────────────────────',
-      `합계 요약: 유지중 월 요금 ${formatCurrency(totalMonthlyFee)} | 누적 순 유지비 ${formatCurrency(totalNetCost)} | 예상 위약금 ${formatCurrency(totalPenalty)}`
-    );
-  }
-
-  return sections.join('\n');
+export interface CapturedShareImage {
+  blob: Blob;
+  dataUrl: string;
 }
 
-export function buildMvnoShareText(lines: MvnoLine[], filterLabel?: string): string {
-  const headerSuffix = filterLabel ? ` · ${filterLabel}` : '';
-  const header = `[회선 매니저 · 쌀먹(알뜰폰) 회선] (${lines.length}건${headerSuffix})`;
-  const notice = `※ 전화번호 · 메모 등 개인정보는 ${PRIVACY_MASK} 마스킹 처리되었습니다.`;
+/**
+ * 현재 화면 DOM 요소를 그대로 복제한 뒤,
+ * 개인정보([data-share-mask])를 ***로 마스킹하고 불필요한 조작 버튼([data-share-hide="true"])을 숨겨 PNG 이미지로 생성합니다.
+ */
+export async function captureMaskedElementToPng(
+  element: HTMLElement,
+  options: CaptureShareOptions = {}
+): Promise<CapturedShareImage> {
+  const { isModal = false, padding = 16 } = options;
 
-  if (lines.length === 0) {
-    return `${header}\n${notice}\n\n공유할 회선이 없습니다.`;
-  }
+  const canvas = await html2canvas(element, {
+    backgroundColor: '#020617',
+    scale: Math.min(window.devicePixelRatio || 2, 2),
+    useCORS: true,
+    logging: false,
+    onclone: (_clonedDoc, clonedEl) => {
+      if (!(clonedEl instanceof HTMLElement)) return;
 
-  const blocks = lines.map((line, index) => {
-    const metrics = calculateMvnoMetrics(line);
-    const paybackSummary = summarizeMvnoPaybacks(line);
-    const isTerminated = line.status === '해지완료';
-    const isProfit = metrics.expectedNetProfit >= 0;
+      if (isModal) {
+        clonedEl.style.height = 'auto';
+        clonedEl.style.maxHeight = 'none';
+        clonedEl.style.overflow = 'visible';
+        clonedEl.style.borderRadius = '16px';
 
-    const titleParts = [`${index + 1}. [${line.mvnoName}] ${PRIVACY_MASK}`, line.status, line.joinType];
-    if (line.eventCode?.trim()) {
-      titleParts.push(`#${line.eventCode.trim()}`);
-    }
-
-    const cancellableDDay = isTerminated
-      ? ''
-      : ` (${formatDDayLabel(getRemainingDays(line.cancellableDate))})`;
-
-    const rowLines: string[] = [
-      titleParts.join(' | '),
-      `- 가입일: ${line.joinDate} | 요금제: ${line.planName}`,
-      `- 요금/유지: 월 ${formatCurrency(line.monthlyFee)}${
-        line.usimFee > 0 ? ` (유심 ${formatCurrency(line.usimFee)})` : ''
-      } | 필수유지 ${line.maintenanceMonths}개월 (해지가능일 ${line.cancellableDate}${cancellableDDay})`,
-    ];
-
-    if (paybackSummary.items.length > 0) {
-      rowLines.push('- 페이백 내역:');
-      for (const item of paybackSummary.items) {
-        const title = item.title.trim() || item.paybackType;
-        const months = getPaybackMonths(item, line);
-        const receivedSet = new Set(item.receivedMonths || []);
-        const receivedCount = months.filter((ym) => receivedSet.has(ym)).length;
-        const totalItemAmount = Math.max(0, item.amount || 0) * months.length;
-        const periodText = formatPaybackPeriodSummary(item, line);
-        const dayRuleText = formatPayoutDayRule(item);
-        rowLines.push(
-          `  · [${item.paybackType}] ${title}: ${formatCurrency(item.amount)} × ${months.length}회 = ${formatCurrency(totalItemAmount)} (${periodText} · ${dayRuleText}, 수령 ${receivedCount}/${months.length}회)`
+        const scrollables = clonedEl.querySelectorAll<HTMLElement>(
+          '.overflow-y-auto, .overflow-hidden'
         );
+        scrollables.forEach((node) => {
+          node.style.height = 'auto';
+          node.style.maxHeight = 'none';
+          node.style.overflow = 'visible';
+        });
+      } else if (padding > 0) {
+        clonedEl.style.padding = `${padding}px`;
+        clonedEl.style.backgroundColor = '#020617';
+        clonedEl.style.borderRadius = '16px';
       }
-    }
 
-    rowLines.push(
-      `- 결산: 총 페이백 +${formatCurrency(metrics.totalPaybackAmount)} (수령 ${formatCurrency(metrics.receivedPaybackAmount)}) | 총 납부예정 -${formatCurrency(metrics.totalExpectedCost)} | 예상 순수익 ${
-        isProfit ? '+' : ''
-      }${formatCurrency(metrics.expectedNetProfit)}`
-    );
+      // 1) 개인정보 마스킹 처리
+      const maskedNodes = clonedEl.querySelectorAll<HTMLElement>('[data-share-mask]');
+      maskedNodes.forEach((node) => {
+        const maskValue = node.getAttribute('data-share-mask') || '***';
+        node.textContent = maskValue;
+      });
 
-    if (line.memo?.trim()) {
-      rowLines.push(`- 메모: ${PRIVACY_MASK}`);
-    }
+      // 2) 공유 이미지에서 숨길 조작 버튼/검색바 제거
+      const hiddenNodes = clonedEl.querySelectorAll<HTMLElement>('[data-share-hide="true"]');
+      hiddenNodes.forEach((node) => {
+        node.style.display = 'none';
+      });
 
-    return rowLines.join('\n');
+      // 3) 공유 이미지 전용 배지/라벨 노출
+      const shareOnlyNodes = clonedEl.querySelectorAll<HTMLElement>('[data-share-only="true"]');
+      shareOnlyNodes.forEach((node) => {
+        node.style.display = node.getAttribute('data-share-display') || 'flex';
+      });
+    },
   });
 
-  const sections = [header, notice, '', blocks.join('\n\n')];
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (result) => {
+        if (result) resolve(result);
+        else reject(new Error('이미지 변환에 실패했습니다.'));
+      },
+      'image/png',
+      1
+    );
+  });
 
-  if (lines.length > 1) {
-    const totalPayback = lines.reduce(
-      (sum, l) => sum + calculateMvnoMetrics(l).totalPaybackAmount,
-      0
-    );
-    const totalNetProfit = lines.reduce(
-      (sum, l) => sum + calculateMvnoMetrics(l).expectedNetProfit,
-      0
-    );
-    sections.push(
-      '────────────────────',
-      `합계 요약: 총 페이백 +${formatCurrency(totalPayback)} | 예상 순수익 합계 ${
-        totalNetProfit >= 0 ? '+' : ''
-      }${formatCurrency(totalNetProfit)}`
-    );
-  }
-
-  return sections.join('\n');
+  const dataUrl = canvas.toDataURL('image/png', 1);
+  return { blob, dataUrl };
 }

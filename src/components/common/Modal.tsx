@@ -4,12 +4,13 @@ import { X } from 'lucide-react';
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  title: string;
-  subtitle?: string;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
   children: React.ReactNode;
   maxWidthClass?: string;
   fullScreen?: boolean;
   footer?: React.ReactNode;
+  captureRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 export function Modal({
@@ -21,6 +22,7 @@ export function Modal({
   maxWidthClass = 'max-w-2xl',
   fullScreen = false,
   footer,
+  captureRef,
 }: ModalProps) {
   useEffect(() => {
     if (!isOpen) return;
@@ -48,6 +50,7 @@ export function Modal({
       }`}
     >
       <div
+        ref={captureRef}
         className={`w-full bg-slate-900 flex flex-col overflow-hidden ${
           fullScreen
             ? 'h-full max-h-full rounded-none border-0'
@@ -71,6 +74,7 @@ export function Modal({
             <button
               type="button"
               onClick={onClose}
+              data-share-hide="true"
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors shrink-0"
               aria-label="닫기"
             >

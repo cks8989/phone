@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Calendar,
@@ -30,7 +30,7 @@ import {
   summarizeMvnoPaybacks,
 } from '../utils/calculations';
 import { addYearMonths, getCurrentYearMonth } from '../utils/date';
-import { buildMvnoShareText } from '../utils/share';
+import { captureMaskedElementToPng } from '../utils/share';
 import { DDayBadge, StatusBadge } from './common/Badges';
 import { Modal } from './common/Modal';
 import { MonthlyPaybackPanel } from './MonthlyPaybackList';
@@ -64,7 +64,18 @@ export function MvnoLinesView({
   const [detailLineId, setDetailLineId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingLine, setEditingLine] = useState<MvnoLine | null>(null);
-  const [shareState, setShareState] = useState<{ title: string; text: string } | null>(null);
+  const [shareState, setShareState] = useState<{
+    title: string;
+    fileName: string;
+    imageUrl: string | null;
+    imageBlob: Blob | null;
+    isGenerating: boolean;
+    errorMessage: string | null;
+  } | null>(null);
+
+  const listCaptureRef = useRef<HTMLDivElement | null>(null);
+  const detailCaptureRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const cashflowSummary = useMemo(
     () => calculateMonthlyCashflow(lines, selectedMonth),
@@ -148,24 +159,69 @@ export function MvnoLinesView({
     }
   };
 
-  const handleShareList = () => {
-    const filterLabel =
-      lifecycleFilter === 'active'
-        ? '유지중인 회선'
-        : lifecycleFilter === 'terminated'
-          ? '해지한 회선'
-          : '전체';
+  const captureElementForShare = async (
+    target: HTMLElement | null,
+    title: string,
+    fileName: string,
+    isModal = false
+  ) => {
+    if (!target) return;
     setShareState({
-      title: '쌀먹(알뜰폰) 회선 공유',
-      text: buildMvnoShareText(filteredLines, filterLabel),
+      title,
+      fileName,
+      imageUrl: null,
+      imageBlob: null,
+      isGenerating: true,
+      errorMessage: null,
     });
+
+    try {
+      const { blob, dataUrl } = await captureMaskedElementToPng(target, { isModal });
+      setShareState({
+        title,
+        fileName,
+        imageUrl: dataUrl,
+        imageBlob: blob,
+        isGenerating: false,
+        errorMessage: null,
+      });
+    } catch (err) {
+      setShareState({
+        title,
+        fileName,
+        imageUrl: null,
+        imageBlob: null,
+        isGenerating: false,
+        errorMessage:
+          err instanceof Error ? err.message : '화면 이미지 생성 중 오류가 발생했습니다.',
+      });
+    }
   };
 
-  const handleShareSingle = (line: MvnoLine) => {
-    setShareState({
-      title: `${line.mvnoName} 회선 공유`,
-      text: buildMvnoShareText([line]),
-    });
+  const handleShareList = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    void captureElementForShare(
+      listCaptureRef.current,
+      '쌀먹(알뜰폰) 회선 이미지 공유',
+      `mvno-lines-${selectedMonth || today}.png`
+    );
+  };
+
+  const handleShareSingleCard = (line: MvnoLine) => {
+    void captureElementForShare(
+      cardRefs.current[line.id] || null,
+      `${line.mvnoName} 회선 이미지 공유`,
+      `mvno-line-${line.joinDate}.png`
+    );
+  };
+
+  const handleShareDetailModal = (line: MvnoLine) => {
+    void captureElementForShare(
+      detailCaptureRef.current,
+      `${line.mvnoName} 상세 화면 이미지 공유`,
+      `mvno-detail-${line.joinDate}.png`,
+      true
+    );
   };
 
   return (
@@ -182,9 +238,9 @@ export function MvnoLinesView({
           <button
             type="button"
             onClick={handleShareList}
-            disabled={filteredLines.length === 0}
+            disabled={lines.length === 0}
             className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-sm font-semibold hover:bg-slate-700 transition-colors shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
-            title="개인정보를 ***로 가리고 현재 목록 공유"
+            title="개인정보를 ***로 가리고 현재 화면 이미지 공유"
           >
             <Share2 className="w-4 h-4 text-emerald-400" />
             공유
@@ -200,22 +256,48 @@ export function MvnoLinesView({
         </div>
       </div>
 
-      {/* 특정 월 수익 조회 패널 */}
-      <section className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm p-5 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400">
-              <Calendar className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-100">월별 수익 조회</h3>
-              <p className="text-xs text-slate-400">
-                지급월 현금흐름 또는 가입월 기수별 결산을 선택해 확인하세요.
-              </p>
-            </div>
-          </div>
+      <div ref={listCaptureRef} className="space-y-5">
+        <div
+          data-share-only="true"
+          data-share-display="flex"
+          className="hidden items-center justify-between gap-2 pb-1 border-b border-slate-800"
+        >
+          <span className="text-sm font-bold text-slate-100">
+            회선 매니저 · 쌀먹(알뜰폰) 회선
+          </span>
+          <span className="text-[11px] text-emerald-300 font-medium">
+            개인정보 마스킹(***) 적용
+          </span>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+        {/* 특정 월 수익 조회 패널 */}
+        <section className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm p-5 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400">
+                <Calendar className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-100">월별 수익 조회</h3>
+                <p className="text-xs text-slate-400">
+                  지급월 현금흐름 또는 가입월 기수별 결산을 선택해 확인하세요.
+                </p>
+              </div>
+            </div>
+
+            <div
+              data-share-only="true"
+              data-share-display="inline-flex"
+              className="hidden items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-emerald-300"
+            >
+              <span>{selectedMonth}</span>
+              <span className="text-slate-500">·</span>
+              <span>
+                {profitMode === 'cashflow' ? '지급월 기준(현금흐름)' : '가입월 기준(기수별 결산)'}
+              </span>
+            </div>
+
+            <div data-share-hide="true" className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1">
               <button
                 type="button"
@@ -348,7 +430,7 @@ export function MvnoLinesView({
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border bg-slate-950 text-slate-300 border-slate-800"
                   >
                     <span className="font-semibold">{entry.line.mvnoName}</span>
-                    <span className="text-slate-500 font-mono">
+                    <span className="text-slate-500 font-mono" data-share-mask="(****)">
                       ({entry.line.phoneNumber.slice(-4)})
                     </span>
                     <span className="font-bold text-rose-400">
@@ -408,7 +490,10 @@ export function MvnoLinesView({
 
       {/* 필터 & 검색 */}
       <div className="bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-3">
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+        <div
+          data-share-hide="true"
+          className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3"
+        >
           <div className="relative w-full xl:w-80 shrink-0">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -513,6 +598,9 @@ export function MvnoLinesView({
             return (
               <article
                 key={line.id}
+                ref={(el) => {
+                  cardRefs.current[line.id] = el;
+                }}
                 className={`bg-slate-900 rounded-2xl border shadow-sm p-4 sm:p-5 transition-all ${
                   isTerminated
                     ? 'border-slate-800/70 opacity-70'
@@ -525,7 +613,10 @@ export function MvnoLinesView({
                       <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-bold">
                         {line.mvnoName}
                       </span>
-                      <span className="text-base font-bold text-slate-100 font-mono">
+                      <span
+                        data-share-mask="***"
+                        className="text-base font-bold text-slate-100 font-mono"
+                      >
                         {line.phoneNumber}
                       </span>
                       <StatusBadge status={line.status} />
@@ -586,7 +677,7 @@ export function MvnoLinesView({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div data-share-hide="true" className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setDetailLineId(line.id)}
@@ -597,10 +688,10 @@ export function MvnoLinesView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleShareSingle(line)}
+                        onClick={() => handleShareSingleCard(line)}
                         className="inline-flex items-center justify-center p-1.5 rounded-lg text-slate-300 bg-slate-800 hover:bg-emerald-500/15 hover:text-emerald-300 transition-colors"
-                        title="개인정보 가리고 공유"
-                        aria-label="공유"
+                        title="개인정보 가리고 이미지 공유"
+                        aria-label="이미지 공유"
                       >
                         <Share2 className="w-3.5 h-3.5" />
                       </button>
@@ -628,6 +719,7 @@ export function MvnoLinesView({
           })}
         </div>
       )}
+      </div>
 
       {/* 상세보기 전체 모달 */}
       {detailLine && (() => {
@@ -640,7 +732,12 @@ export function MvnoLinesView({
           <Modal
             isOpen={Boolean(detailLine)}
             onClose={() => setDetailLineId(null)}
-            title={`${detailLine.mvnoName} · ${detailLine.phoneNumber}`}
+            captureRef={detailCaptureRef}
+            title={
+              <>
+                {detailLine.mvnoName} · <span data-share-mask="***">{detailLine.phoneNumber}</span>
+              </>
+            }
             subtitle={`${detailLine.planName} · 가입일 ${detailLine.joinDate} · ${detailLine.joinType}${
               detailLine.eventCode ? ` · #${detailLine.eventCode}` : ''
             }`}
@@ -727,6 +824,7 @@ export function MvnoLinesView({
                 {paybackSummary.totalOccurrences > 0 && (
                   <button
                     type="button"
+                    data-share-hide="true"
                     onClick={() => onTogglePayback(detailLine)}
                     className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
                       paybackSummary.allReceived
@@ -824,7 +922,10 @@ export function MvnoLinesView({
                     <div className="text-xs font-semibold text-amber-300 mb-1">
                       주의사항 및 메모
                     </div>
-                    <p className="whitespace-pre-wrap text-slate-200 leading-relaxed">
+                    <p
+                      data-share-mask="***"
+                      className="whitespace-pre-wrap text-slate-200 leading-relaxed"
+                    >
                       {detailLine.memo}
                     </p>
                   </div>
@@ -832,7 +933,10 @@ export function MvnoLinesView({
               )}
 
               {/* 모달 하단 액션 */}
-              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-800">
+              <div
+                data-share-hide="true"
+                className="flex items-center justify-between gap-2 pt-3 border-t border-slate-800"
+              >
                 <button
                   type="button"
                   onClick={() => handleDeleteClick(detailLine)}
@@ -844,7 +948,7 @@ export function MvnoLinesView({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => handleShareSingle(detailLine)}
+                    onClick={() => handleShareDetailModal(detailLine)}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-100 bg-slate-800 border border-slate-700 hover:bg-slate-700 transition-colors"
                   >
                     <Share2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -882,8 +986,12 @@ export function MvnoLinesView({
       <ShareModal
         isOpen={Boolean(shareState)}
         onClose={() => setShareState(null)}
-        title={shareState?.title || '쌀먹(알뜰폰) 회선 공유'}
-        shareText={shareState?.text || ''}
+        title={shareState?.title || '쌀먹(알뜰폰) 회선 이미지 공유'}
+        fileName={shareState?.fileName || 'mvno-lines.png'}
+        imageUrl={shareState?.imageUrl || null}
+        imageBlob={shareState?.imageBlob || null}
+        isGenerating={Boolean(shareState?.isGenerating)}
+        errorMessage={shareState?.errorMessage || null}
       />
     </div>
   );
