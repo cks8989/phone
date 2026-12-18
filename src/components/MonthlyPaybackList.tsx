@@ -1,6 +1,7 @@
 import { CheckCircle2, CircleDashed, Gift, RotateCcw } from 'lucide-react';
 import { MvnoLine } from '../types/line';
 import { MonthlyPaybackEntry, formatCurrency } from '../utils/calculations';
+import { maskPhoneNumber } from '../utils/share';
 
 interface MonthlyPaybackRowsProps {
   yearMonth: string;
@@ -38,7 +39,10 @@ export function MonthlyPaybackRows({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-sm text-slate-100">{entry.line.mvnoName}</span>
-              <span className="text-xs text-slate-400 font-mono" data-share-mask="***">
+              <span
+                className="text-xs text-slate-400 font-mono"
+                data-share-mask={maskPhoneNumber(entry.line.phoneNumber)}
+              >
                 {entry.line.phoneNumber}
               </span>
               <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 text-[11px] font-medium">

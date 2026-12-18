@@ -96,16 +96,18 @@ export function ShareModal({
       isOpen={isOpen}
       onClose={onClose}
       title={title}
-      subtitle="현재 화면 UI에서 개인정보를 ***로 가린 PNG 이미지입니다."
+      subtitle="현재 화면 UI에서 개인정보를 마스킹 처리한 PNG 이미지입니다."
       maxWidthClass="max-w-3xl"
     >
       <div className="space-y-4">
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-emerald-200">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
           <div className="leading-relaxed">
-            <strong>개인정보 자동 마스킹 완료:</strong> 전화번호, 명의자, 개인/정책 메모는 모두{' '}
-            <code className="px-1 py-0.5 rounded bg-emerald-500/20 font-bold">***</code> 으로
-            가려져 이미지로 생성됩니다.
+            <strong>개인정보 마스킹 완료:</strong> 전화번호는{' '}
+            <code className="px-1 py-0.5 rounded bg-emerald-500/20 font-bold">010-12**-34**</code>{' '}
+            형태로 일부가 가려지며, 명의자·개인/정책 메모는{' '}
+            <code className="px-1 py-0.5 rounded bg-emerald-500/20 font-bold">***</code> 로
+            처리됩니다.
           </div>
         </div>
 

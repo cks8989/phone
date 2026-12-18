@@ -20,7 +20,7 @@ import {
   formatCurrency,
   getCurrentPlanInfo,
 } from '../utils/calculations';
-import { captureMaskedElementToPng } from '../utils/share';
+import { captureMaskedElementToPng, maskPhoneNumber } from '../utils/share';
 import { CarrierBadge, DDayBadge, StatusBadge } from './common/Badges';
 import { Modal } from './common/Modal';
 import { CarrierLineModal } from './CarrierLineModal';
@@ -265,7 +265,7 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
             회선 매니저 · 일반 약정 회선
           </span>
           <span className="text-[11px] text-emerald-300 font-medium">
-            개인정보 마스킹(***) 적용
+            개인정보 마스킹 적용
           </span>
         </div>
 
@@ -405,7 +405,7 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
                         mvnoNetwork={line.mvnoNetwork}
                       />
                       <span
-                        data-share-mask="***"
+                        data-share-mask={maskPhoneNumber(line.phoneNumber)}
                         className="text-base font-bold text-slate-100 font-mono"
                       >
                         {line.phoneNumber}
@@ -546,7 +546,10 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
             captureRef={detailCaptureRef}
             title={
               <>
-                {detailCarrierLabel} · <span data-share-mask="***">{detailLine.phoneNumber}</span>
+                {detailCarrierLabel} ·{' '}
+                <span data-share-mask={maskPhoneNumber(detailLine.phoneNumber)}>
+                  {detailLine.phoneNumber}
+                </span>
               </>
             }
             subtitle={

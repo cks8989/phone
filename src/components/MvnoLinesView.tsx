@@ -30,7 +30,7 @@ import {
   summarizeMvnoPaybacks,
 } from '../utils/calculations';
 import { addYearMonths, getCurrentYearMonth } from '../utils/date';
-import { captureMaskedElementToPng } from '../utils/share';
+import { captureMaskedElementToPng, maskPhoneLast4, maskPhoneNumber } from '../utils/share';
 import { DDayBadge, StatusBadge } from './common/Badges';
 import { Modal } from './common/Modal';
 import { MonthlyPaybackPanel } from './MonthlyPaybackList';
@@ -266,7 +266,7 @@ export function MvnoLinesView({
             회선 매니저 · 쌀먹(알뜰폰) 회선
           </span>
           <span className="text-[11px] text-emerald-300 font-medium">
-            개인정보 마스킹(***) 적용
+            개인정보 마스킹 적용
           </span>
         </div>
 
@@ -430,7 +430,10 @@ export function MvnoLinesView({
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border bg-slate-950 text-slate-300 border-slate-800"
                   >
                     <span className="font-semibold">{entry.line.mvnoName}</span>
-                    <span className="text-slate-500 font-mono" data-share-mask="(****)">
+                    <span
+                      className="text-slate-500 font-mono"
+                      data-share-mask={maskPhoneLast4(entry.line.phoneNumber)}
+                    >
                       ({entry.line.phoneNumber.slice(-4)})
                     </span>
                     <span className="font-bold text-rose-400">
@@ -614,7 +617,7 @@ export function MvnoLinesView({
                         {line.mvnoName}
                       </span>
                       <span
-                        data-share-mask="***"
+                        data-share-mask={maskPhoneNumber(line.phoneNumber)}
                         className="text-base font-bold text-slate-100 font-mono"
                       >
                         {line.phoneNumber}
@@ -735,7 +738,10 @@ export function MvnoLinesView({
             captureRef={detailCaptureRef}
             title={
               <>
-                {detailLine.mvnoName} · <span data-share-mask="***">{detailLine.phoneNumber}</span>
+                {detailLine.mvnoName} ·{' '}
+                <span data-share-mask={maskPhoneNumber(detailLine.phoneNumber)}>
+                  {detailLine.phoneNumber}
+                </span>
               </>
             }
             subtitle={`${detailLine.planName} · 가입일 ${detailLine.joinDate} · ${detailLine.joinType}${
