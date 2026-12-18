@@ -8,6 +8,7 @@ import {
   Layers,
   Plus,
   Search,
+  Share2,
   ShieldAlert,
   Trash2,
   Wallet,
@@ -19,9 +20,11 @@ import {
   formatCurrency,
   getCurrentPlanInfo,
 } from '../utils/calculations';
+import { buildCarrierShareText } from '../utils/share';
 import { CarrierBadge, DDayBadge, StatusBadge } from './common/Badges';
 import { Modal } from './common/Modal';
 import { CarrierLineModal } from './CarrierLineModal';
+import { ShareModal } from './ShareModal';
 
 interface CarrierLinesViewProps {
   lines: CarrierLine[];
@@ -40,6 +43,7 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
   const [detailLineId, setDetailLineId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingLine, setEditingLine] = useState<CarrierLine | null>(null);
+  const [shareState, setShareState] = useState<{ title: string; text: string } | null>(null);
 
   const activeLineCount = useMemo(
     () => lines.filter((l) => l.status !== '해지완료').length,
@@ -135,6 +139,30 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
     }
   };
 
+  const handleShareList = () => {
+    const filterLabel =
+      lifecycleFilter === 'active'
+        ? '유지중인 회선'
+        : lifecycleFilter === 'terminated'
+          ? '해지한 회선'
+          : '전체';
+    setShareState({
+      title: '일반 약정 회선 공유',
+      text: buildCarrierShareText(filteredLines, filterLabel),
+    });
+  };
+
+  const handleShareSingle = (line: CarrierLine) => {
+    const carrierLabel =
+      line.carrier === '알뜰폰' && line.mvnoCarrierName?.trim()
+        ? line.mvnoCarrierName.trim()
+        : line.carrier;
+    setShareState({
+      title: `${carrierLabel} 회선 공유`,
+      text: buildCarrierShareText([line]),
+    });
+  };
+
   return (
     <div className="space-y-5">
       {/* 상단 헤더 & 액션 */}
@@ -145,14 +173,26 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
             SKT · KT · LGU+ · 알뜰폰 회선의 의무유지 · 요금제 하향일 · 변경 이력 및 예상 위약금을 관리합니다.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleOpenAdd}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-500 transition-colors shadow-sm shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          일반 회선 등록
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleShareList}
+            disabled={filteredLines.length === 0}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-sm font-semibold hover:bg-slate-700 transition-colors shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
+            title="개인정보를 ***로 가리고 현재 목록 공유"
+          >
+            <Share2 className="w-4 h-4 text-indigo-400" />
+            공유
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-500 transition-colors shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            일반 회선 등록
+          </button>
+        </div>
       </div>
 
       {/* 필터 & 요약 바 */}
@@ -365,6 +405,15 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
                       >
                         <Eye className="w-3.5 h-3.5" />
                         상세보기
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleShareSingle(line)}
+                        className="inline-flex items-center justify-center p-1.5 rounded-lg text-slate-300 bg-slate-800 hover:bg-indigo-500/15 hover:text-indigo-300 transition-colors"
+                        title="개인정보 가리고 공유"
+                        aria-label="공유"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
@@ -691,6 +740,14 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => handleShareSingle(detailLine)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-100 bg-slate-800 border border-slate-700 hover:bg-slate-700 transition-colors"
+                  >
+                    <Share2 className="w-3.5 h-3.5 text-indigo-400" />
+                    공유하기
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleOpenEdit(detailLine)}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors"
                   >
@@ -716,6 +773,13 @@ export function CarrierLinesView({ lines, onSave, onDelete }: CarrierLinesViewPr
         onClose={() => setIsModalOpen(false)}
         onSave={onSave}
         initialLine={editingLine}
+      />
+
+      <ShareModal
+        isOpen={Boolean(shareState)}
+        onClose={() => setShareState(null)}
+        title={shareState?.title || '일반 약정 회선 공유'}
+        shareText={shareState?.text || ''}
       />
     </div>
   );
