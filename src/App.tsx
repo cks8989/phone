@@ -10,10 +10,12 @@ import {
   LogOut,
   Menu,
   MessageSquarePlus,
+  Moon,
   Phone,
   RotateCcw,
   ShieldCheck,
   Smartphone,
+  Sun,
   Trash2,
   Upload,
   Users,
@@ -52,6 +54,7 @@ import {
   reloadWithCacheBust,
   syncRecordedAppVersion,
 } from './utils/versionCheck';
+import { AppTheme, applyTheme, getSavedTheme } from './utils/theme';
 import { ActiveTab, DashboardView } from './components/DashboardView';
 import { CarrierLinesView } from './components/CarrierLinesView';
 import { MvnoLinesView } from './components/MvnoLinesView';
@@ -131,6 +134,7 @@ export function App() {
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileHeaderVisible, setIsMobileHeaderVisible] = useState(true);
+  const [theme, setTheme] = useState<AppTheme>(() => getSavedTheme());
   const [updateAvailableVersion, setUpdateAvailableVersion] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -150,6 +154,14 @@ export function App() {
     window.setTimeout(() => {
       setToast((prev) => (prev === message ? null : prev));
     }, 3500);
+  };
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
   const checkForAppUpdate = async (options?: { force?: boolean; manual?: boolean }) => {
@@ -1099,13 +1111,28 @@ export function App() {
               <p className="text-[11px] text-slate-400">약정 · 알뜰폰 쌀먹 통합관리</p>
             </div>
           </div>
-          {user && isPinUnlocked && storageService instanceof FirestoreStorageService && (
-            <NotificationBellButton
-              unreadCount={unreadNotificationCount}
-              isOpen={isNotificationOpen}
-              onClick={() => setIsNotificationOpen((prev) => !prev)}
-            />
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className="inline-flex items-center justify-center p-2 rounded-xl border bg-slate-800/80 border-slate-700/80 text-slate-200 hover:bg-slate-800 transition-colors"
+              aria-label={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'}
+              title={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'}
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-indigo-400" />
+              )}
+            </button>
+            {user && isPinUnlocked && storageService instanceof FirestoreStorageService && (
+              <NotificationBellButton
+                unreadCount={unreadNotificationCount}
+                isOpen={isNotificationOpen}
+                onClick={() => setIsNotificationOpen((prev) => !prev)}
+              />
+            )}
+          </div>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
@@ -1220,7 +1247,7 @@ export function App() {
               <button
                 type="button"
                 onClick={handleGoogleSignInClick}
-                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-white text-slate-900 hover:bg-slate-100 transition-colors shadow-xs"
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-white text-gray-900 border border-slate-700 hover:bg-gray-100 transition-colors shadow-xs"
               >
                 <GoogleLogoIcon className="w-4 h-4 shrink-0" />
                 Google 로그인
@@ -1346,12 +1373,25 @@ export function App() {
               <button
                 type="button"
                 onClick={handleGoogleSignInClick}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 hover:bg-slate-100"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-gray-900 border border-slate-700 hover:bg-gray-100"
               >
                 <GoogleLogoIcon className="w-3.5 h-3.5" />
                 로그인
               </button>
             )}
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className="inline-flex items-center justify-center p-2 rounded-xl bg-slate-800/80 border border-slate-700/80 text-slate-200 hover:bg-slate-800 transition-colors"
+              aria-label={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'}
+              title={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'}
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-indigo-400" />
+              )}
+            </button>
             {user && !isPinUnlocked && (
               <button
                 type="button"
@@ -1467,7 +1507,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={handleGoogleSignInClick}
-                    className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold bg-white text-slate-900 hover:bg-slate-100 transition-colors shadow-sm"
+                    className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold bg-white text-gray-900 border border-slate-700 hover:bg-gray-100 transition-colors shadow-sm"
                   >
                     <GoogleLogoIcon className="w-4 h-4" />
                     Google 계정으로 로그인

@@ -176,7 +176,7 @@ export function NotificationPanel({
             <button
               type="button"
               onClick={onTestSound}
-              className="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
+              className="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800 transition-colors"
             >
               소리 테스트
             </button>

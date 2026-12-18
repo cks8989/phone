@@ -68,9 +68,18 @@ export async function captureMaskedElementToPng(
   options: CaptureShareOptions = {}
 ): Promise<CapturedShareImage> {
   const { isModal = false, padding = 16 } = options;
+  const isLight =
+    typeof document !== 'undefined' && document.documentElement.classList.contains('light');
+  const captureBg = isModal
+    ? isLight
+      ? '#ffffff'
+      : '#0f172a'
+    : isLight
+      ? '#f8fafc'
+      : '#020617';
 
   const canvas = await html2canvas(element, {
-    backgroundColor: '#020617',
+    backgroundColor: captureBg,
     scale: Math.min(window.devicePixelRatio || 2, 2),
     useCORS: true,
     logging: false,
@@ -93,7 +102,7 @@ export async function captureMaskedElementToPng(
         });
       } else if (padding > 0) {
         clonedEl.style.padding = `${padding}px`;
-        clonedEl.style.backgroundColor = '#020617';
+        clonedEl.style.backgroundColor = captureBg;
         clonedEl.style.borderRadius = '16px';
       }
 
