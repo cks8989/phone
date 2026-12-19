@@ -1,23 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <defs>
-    <linearGradient id="brandBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6366f1" />
-      <stop offset="50%" stop-color="#4f46e5" />
-      <stop offset="100%" stop-color="#4338ca" />
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="16" fill="url(#brandBg)" />
-  <g
-    transform="translate(11, 11) scale(1.75)"
-    fill="none"
-    stroke="#ffffff"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  >
-    <path d="M5 4a1.5 1.5 0 0 1 1.5-1.5h6.9a1.5 1.5 0 0 1 1.06.44l4.6 4.6a1.5 1.5 0 0 1 .44 1.06V20a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 20Z" />
-    <path d="M9 17.5v-3.1" />
-    <path d="M12 17.5v-5.8" />
-    <path d="M15 17.5v-8.5" />
+  <rect width="64" height="64" rx="16" fill="#4f46e5" />
+  <g transform="translate(14, 14) scale(1.5)">
+    <path
+      d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"
+      fill="none"
+      stroke="#ffffff"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
   </g>
 </svg>

@@ -12,6 +12,7 @@ import {
   Menu,
   MessageSquarePlus,
   Moon,
+  Phone,
   RotateCcw,
   ShieldCheck,
   Smartphone,
@@ -95,26 +96,6 @@ function GoogleLogoIcon({ className = 'w-4 h-4' }: { className?: string }) {
         fill="#EA4335"
         d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
       />
-    </svg>
-  );
-}
-
-function AppLineLogoIcon({ className = 'w-5 h-5' }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M5 4a1.5 1.5 0 0 1 1.5-1.5h6.9a1.5 1.5 0 0 1 1.06.44l4.6 4.6a1.5 1.5 0 0 1 .44 1.06V20a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 20Z" />
-      <path d="M9 17.5v-3.1" />
-      <path d="M12 17.5v-5.8" />
-      <path d="M15 17.5v-8.5" />
     </svg>
   );
 }
@@ -1366,8 +1347,8 @@ export function App() {
       <aside className="hidden lg:flex lg:w-68 lg:flex-col lg:fixed lg:inset-y-0 bg-slate-900 border-r border-slate-800 z-30">
         <div className="px-5 py-5 border-b border-slate-800 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center shadow-sm shrink-0">
-              <AppLineLogoIcon className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <Phone className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <h1 className="text-base font-bold text-slate-100 leading-tight">회선 매니저</h1>
@@ -1621,8 +1602,8 @@ export function App() {
       >
         <div className="px-4 py-3 flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center shrink-0">
-              <AppLineLogoIcon className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <Phone className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <h1 className="text-sm font-bold text-slate-100 truncate">회선 매니저</h1>
@@ -1767,7 +1748,7 @@ export function App() {
             <div className="min-h-[70vh] flex items-center justify-center">
               <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-7 text-center space-y-5 shadow-xl">
                 <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto">
-                  <AppLineLogoIcon className="w-7 h-7" />
+                  <Phone className="w-7 h-7" />
                 </div>
                 <div className="space-y-2">
                   <h2 className="text-xl font-bold text-slate-100">로그인이 필요합니다</h2>
