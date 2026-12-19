@@ -400,6 +400,11 @@ function getContractGraceDays(line: CarrierLine, totalContractDays: number): num
   return Math.round(totalContractDays * 0.25);
 }
 
+function floorTo10Won(amount: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return Math.floor(amount / 10) * 10;
+}
+
 /**
  * 오늘 해지 시 예상 위약금 자동 계산 (통신 3사 표준 산식 기반 참고용 추정치)
  * - 해지완료 상태면 0원
@@ -407,9 +412,9 @@ function getContractGraceDays(line: CarrierLine, totalContractDays: number): num
  * - 반환율(penaltyRatio):
  *   - 기준일수 이내: 100%
  *   - 기준일수 초과: 잔여 약정일수 ÷ (총 약정일수 - 기준일수)
- * - 공시지원금: 공시지원금 × 반환율
- * - 선택약정: 누적 할인액 × 반환율
- * - 추가지원금: 선약/공시 관계없이 추가지원금 × 반환율 합산
+ * - 공시지원금: 공시지원금 × 반환율 (10원 미만 절사)
+ * - 선택약정: 누적 할인액 × 반환율 (10원 미만 절사)
+ * - 추가지원금: 선약/공시 관계없이 추가지원금 × 반환율 합산 (10원 미만 절사)
  */
 export function estimateCarrierPenalty(
   line: CarrierLine,
@@ -454,11 +459,11 @@ export function estimateCarrierPenalty(
       : `잔여 ${remainingDays}일/${denominator}일 (${(penaltyRatio * 100).toFixed(1)}%)`;
 
     const extraSupport = Math.max(0, line.extraSupportAmount ?? 0);
-    extraSupportPenalty = Math.round(extraSupport * penaltyRatio);
+    extraSupportPenalty = floorTo10Won(extraSupport * penaltyRatio);
 
     if (line.supportType === '공시지원금') {
       const subsidy = Math.max(0, line.publicSubsidyAmount);
-      basePenalty = Math.round(subsidy * penaltyRatio);
+      basePenalty = floorTo10Won(subsidy * penaltyRatio);
       formulaDescription = `개통 ${elapsedDays}일차 · 공시 ${formatCurrency(basePenalty)}`;
       if (extraSupport > 0) {
         formulaDescription += ` + 추가지원 ${formatCurrency(extraSupportPenalty)}`;
@@ -489,7 +494,7 @@ export function estimateCarrierPenalty(
           : baseDateISO;
       const accrued = calculateCarrierAccruedAmounts(line, effectiveEndISO);
       segments = accrued.segments;
-      basePenalty = Math.round(accrued.totalDiscount * penaltyRatio);
+      basePenalty = floorTo10Won(accrued.totalDiscount * penaltyRatio);
 
       const appliedChangeCount = Math.max(0, accrued.segments.length - 1);
       const changeSuffix =
