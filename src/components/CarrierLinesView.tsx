@@ -1014,45 +1014,45 @@ export function CarrierLinesView({
               {/* 모달 하단 액션 */}
               <div
                 data-share-hide="true"
-                className="flex items-center justify-between gap-2 pt-3 border-t border-slate-800"
+                className="flex items-start sm:items-center justify-between gap-2 pt-3 border-t border-slate-800"
               >
                 <button
                   type="button"
                   onClick={() => handleDeleteClick(detailLine)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-rose-300 bg-rose-500/15 hover:bg-rose-500/25 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-rose-300 bg-rose-500/15 hover:bg-rose-500/25 transition-colors shrink-0 whitespace-nowrap"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
                   삭제
                 </button>
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => handleShareDetailModal(detailLine)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-100 bg-slate-800 border border-slate-700 hover:bg-slate-700 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-100 bg-slate-800 border border-slate-700 hover:bg-slate-700 transition-colors shrink-0 whitespace-nowrap"
                   >
-                    <Share2 className="w-3.5 h-3.5 text-indigo-400" />
+                    <Share2 className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                     공유하기
                   </button>
                   <button
                     type="button"
                     onClick={() => handleOpenCopy(detailLine)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors shrink-0 whitespace-nowrap"
                   >
-                    <Copy className="w-3.5 h-3.5" />
+                    <Copy className="w-3.5 h-3.5 shrink-0" />
                     복사등록
                   </button>
                   <button
                     type="button"
                     onClick={() => handleOpenEdit(detailLine)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors shrink-0 whitespace-nowrap"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
+                    <Edit3 className="w-3.5 h-3.5 shrink-0" />
                     수정하기
                   </button>
                   <button
                     type="button"
                     onClick={() => setDetailLineId(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors"
+                    className="px-4 py-2 rounded-xl text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors shrink-0 whitespace-nowrap"
                   >
                     닫기
                   </button>
