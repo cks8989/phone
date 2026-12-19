@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Cloud,
   Coins,
@@ -148,15 +148,21 @@ export function App() {
   const [updateAvailableVersion, setUpdateAvailableVersion] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [mobileHeaderHeight, setMobileHeaderHeight] = useState<number>(106);
 
   const isPinUnlocked =
     !user || !(storageService instanceof FirestoreStorageService) || pinGate === 'none';
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mobileHeaderRef = useRef<HTMLElement>(null);
   const lastActivityRef = useRef<number>(Date.now());
   const lastActivitySyncRef = useRef<number>(0);
   const lastVersionCheckRef = useRef<number>(0);
+  const versionCheckInFlightRef = useRef<boolean>(false);
+  const versionRetryTimerRef = useRef<number | null>(null);
   const lastScrollYRef = useRef<number>(0);
+  const scrollAnchorYRef = useRef<number>(0);
+  const scrollDirectionRef = useRef<'up' | 'down' | null>(null);
   const scrollTickingRef = useRef<boolean>(false);
 
   const showToast = (message: string) => {
@@ -187,7 +193,11 @@ export function App() {
     });
   };
 
-  const checkForAppUpdate = async (options?: { force?: boolean; manual?: boolean }) => {
+  const checkForAppUpdate = async (options?: {
+    force?: boolean;
+    manual?: boolean;
+    retryOnNetworkMiss?: boolean;
+  }) => {
     if (import.meta.env.DEV) {
       if (options?.manual) {
         showToast(`개발 모드 실행 중 (v${APP_VERSION})`);
@@ -195,12 +205,16 @@ export function App() {
       return;
     }
 
-    const now = Date.now();
-    if (!options?.force && !options?.manual && now - lastVersionCheckRef.current < 15_000) {
+    if (versionCheckInFlightRef.current && !options?.manual) {
       return;
     }
-    lastVersionCheckRef.current = now;
 
+    const now = Date.now();
+    if (!options?.force && !options?.manual && now - lastVersionCheckRef.current < 5_000) {
+      return;
+    }
+
+    versionCheckInFlightRef.current = true;
     if (options?.manual) {
       setCheckingUpdate(true);
     }
@@ -210,14 +224,28 @@ export function App() {
       if (!serverVersion) {
         if (options?.manual) {
           showToast('서버 버전 정보를 확인하지 못했습니다.');
+        } else if (options?.retryOnNetworkMiss && !versionRetryTimerRef.current) {
+          // iOS 백그라운드 복귀 직후 네트워크 재연결 지연을 고려해 1.5초 후 1회 재시도
+          versionRetryTimerRef.current = window.setTimeout(() => {
+            versionRetryTimerRef.current = null;
+            void checkForAppUpdate({ force: true });
+          }, 1500);
         }
         return;
+      }
+
+      lastVersionCheckRef.current = Date.now();
+      if (versionRetryTimerRef.current) {
+        window.clearTimeout(versionRetryTimerRef.current);
+        versionRetryTimerRef.current = null;
       }
 
       if (serverVersion !== APP_VERSION) {
         const hasBlockingModal = Boolean(document.querySelector('[aria-modal="true"]'));
         if (!hasBlockingModal || options?.manual) {
-          const reloaded = reloadWithCacheBust(serverVersion);
+          const reloaded = await reloadWithCacheBust(serverVersion, {
+            bypassGuard: Boolean(options?.manual),
+          });
           if (reloaded) return;
         }
         setUpdateAvailableVersion(serverVersion);
@@ -228,6 +256,7 @@ export function App() {
         showToast(`현재 최신 버전(v${APP_VERSION})입니다.`);
       }
     } finally {
+      versionCheckInFlightRef.current = false;
       if (options?.manual) {
         setCheckingUpdate(false);
       }
@@ -240,39 +269,64 @@ export function App() {
       showToast(`앱이 최신 버전(v${currentVersion})으로 업데이트되었습니다.`);
     }
 
-    void checkForAppUpdate({ force: true });
+    void checkForAppUpdate({ force: true, retryOnNetworkMiss: true });
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        void checkForAppUpdate();
+        void checkForAppUpdate({ force: true, retryOnNetworkMiss: true });
       }
     };
     const handlePageShow = (event: PageTransitionEvent) => {
-      void checkForAppUpdate({ force: event.persisted });
+      void checkForAppUpdate({ force: true, retryOnNetworkMiss: event.persisted || true });
     };
     const handleFocus = () => {
       void checkForAppUpdate();
+    };
+    const handleOnline = () => {
+      void checkForAppUpdate({ force: true });
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pageshow', handlePageShow);
     window.addEventListener('focus', handleFocus);
+    window.addEventListener('online', handleOnline);
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         void checkForAppUpdate();
       }
-    }, 5 * 60 * 1000);
+    }, 60 * 1000);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('online', handleOnline);
       window.clearInterval(intervalId);
+      if (versionRetryTimerRef.current) {
+        window.clearTimeout(versionRetryTimerRef.current);
+        versionRetryTimerRef.current = null;
+      }
     };
   }, []);
 
+  const getWindowScrollY = () =>
+    Math.max(
+      0,
+      window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0
+    );
+
+  const resetScrollHeaderTracking = (showHeader = true) => {
+    const currentY = getWindowScrollY();
+    lastScrollYRef.current = currentY;
+    scrollAnchorYRef.current = currentY;
+    scrollDirectionRef.current = null;
+    if (showHeader) {
+      setIsMobileHeaderVisible(true);
+    }
+  };
+
   useEffect(() => {
-    lastScrollYRef.current = Math.max(0, window.scrollY || 0);
+    resetScrollHeaderTracking(true);
 
     const handleScroll = () => {
       if (scrollTickingRef.current) return;
@@ -280,7 +334,7 @@ export function App() {
 
       window.requestAnimationFrame(() => {
         scrollTickingRef.current = false;
-        const currentY = Math.max(0, window.scrollY || 0);
+        const currentY = getWindowScrollY();
         const maxScrollY = Math.max(
           0,
           document.documentElement.scrollHeight - window.innerHeight
@@ -288,13 +342,31 @@ export function App() {
 
         if (currentY <= 24) {
           setIsMobileHeaderVisible(true);
-        } else if (maxScrollY > 0 && currentY >= maxScrollY - 4) {
-          // 페이지 최하단 바운스 영역에서는 헤더 표시 상태를 유지
-        } else {
-          const delta = currentY - lastScrollYRef.current;
-          if (delta > 8 && currentY > 64) {
+          scrollAnchorYRef.current = currentY;
+          scrollDirectionRef.current = null;
+          lastScrollYRef.current = currentY;
+          return;
+        }
+
+        const step = currentY - lastScrollYRef.current;
+        if (step > 0) {
+          if (scrollDirectionRef.current !== 'down') {
+            scrollDirectionRef.current = 'down';
+            scrollAnchorYRef.current = lastScrollYRef.current;
+          }
+          const downTravel = currentY - scrollAnchorYRef.current;
+          const isNearBottomBounce = maxScrollY > 0 && currentY >= maxScrollY - 8;
+          if (!isNearBottomBounce && downTravel >= 20 && currentY > 72) {
             setIsMobileHeaderVisible(false);
-          } else if (delta < -6) {
+          }
+        } else if (step < 0) {
+          if (scrollDirectionRef.current !== 'up') {
+            scrollDirectionRef.current = 'up';
+            scrollAnchorYRef.current = lastScrollYRef.current;
+          }
+          const upTravel = scrollAnchorYRef.current - currentY;
+          const isWithinBottomOverscroll = maxScrollY > 40 && currentY >= maxScrollY - 4;
+          if (!isWithinBottomOverscroll && upTravel >= 12) {
             setIsMobileHeaderVisible(true);
           }
         }
@@ -303,13 +375,50 @@ export function App() {
       });
     };
 
+    const handleVisibilityOrPageShow = () => {
+      if (document.visibilityState === 'visible') {
+        resetScrollHeaderTracking(true);
+      }
+    };
+
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener('pageshow', handleVisibilityOrPageShow);
+    document.addEventListener('visibilitychange', handleVisibilityOrPageShow);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('pageshow', handleVisibilityOrPageShow);
+      document.removeEventListener('visibilitychange', handleVisibilityOrPageShow);
+    };
   }, []);
 
   useEffect(() => {
-    setIsMobileHeaderVisible(true);
-  }, [activeTab]);
+    resetScrollHeaderTracking(true);
+  }, [activeTab, isPinUnlocked, isMobileMenuOpen]);
+
+  const isMainLayoutActive = isLoaded && !authLoading && !(user && pinGate !== 'none');
+
+  useLayoutEffect(() => {
+    const headerEl = mobileHeaderRef.current;
+    if (!headerEl || !isMainLayoutActive) return;
+
+    const updateHeight = () => {
+      const nextHeight = Math.ceil(headerEl.getBoundingClientRect().height);
+      if (nextHeight > 0) {
+        setMobileHeaderHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+      }
+    };
+
+    updateHeight();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateHeight);
+      observer.observe(headerEl);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener('resize', updateHeight);
+    return () => window.removeEventListener('resize', updateHeight);
+  }, [isMainLayoutActive, user, pinGate]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -1414,9 +1523,10 @@ export function App() {
         )}
       </aside>
 
-      {/* 모바일/태블릿 상단 헤더 & 탭 */}
+      {/* 모바일/태블릿 상단 헤더 & 탭 (iOS sticky 이탈 방지를 위해 fixed + 스페이서 사용) */}
       <header
-        className={`lg:hidden sticky top-0 z-30 w-full bg-slate-900/95 backdrop-blur-md border-b border-slate-800 transition-transform duration-200 ease-out will-change-transform ${
+        ref={mobileHeaderRef}
+        className={`lg:hidden fixed top-0 inset-x-0 z-30 w-full bg-slate-900/95 backdrop-blur-md border-b border-slate-800 transition-transform duration-200 ease-out ${
           isMobileHeaderVisible || isMobileMenuOpen || isNotificationOpen
             ? 'translate-y-0'
             : '-translate-y-full pointer-events-none'
@@ -1531,6 +1641,11 @@ export function App() {
           })}
         </nav>
       </header>
+      <div
+        className="lg:hidden shrink-0"
+        style={{ height: mobileHeaderHeight }}
+        aria-hidden="true"
+      />
 
       {/* 메인 콘텐츠 영역 */}
       <main className="flex-1 min-w-0 w-full lg:pl-68">
@@ -1542,9 +1657,13 @@ export function App() {
             <button
               type="button"
               onClick={() => {
-                if (!reloadWithCacheBust(updateAvailableVersion)) {
-                  window.location.reload();
-                }
+                void reloadWithCacheBust(updateAvailableVersion, { bypassGuard: true }).then(
+                  (reloaded) => {
+                    if (!reloaded) {
+                      window.location.reload();
+                    }
+                  }
+                );
               }}
               className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0 transition-colors"
             >
