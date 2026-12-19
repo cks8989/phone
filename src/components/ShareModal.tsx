@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Download, Loader2, Share2, ShieldCheck } from 'lucide-react';
+import { Check, Copy, Download, Link2, Loader2, Share2, ShieldCheck } from 'lucide-react';
+import { SHARE_SITE_TEXT, SHARE_SITE_URL } from '../utils/share';
 import { Modal } from './common/Modal';
 
 interface ShareModalProps {
@@ -24,6 +25,7 @@ export function ShareModal({
   errorMessage,
 }: ShareModalProps) {
   const [copied, setCopied] = useState(false);
+  const [copiedLinkText, setCopiedLinkText] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const canCopyImage =
@@ -45,6 +47,7 @@ export function ShareModal({
   useEffect(() => {
     if (!isOpen) {
       setCopied(false);
+      setCopiedLinkText(false);
       setFeedback(null);
     }
   }, [isOpen]);
@@ -72,16 +75,50 @@ export function ShareModal({
     setFeedback('PNG 이미지 저장을 시작했습니다.');
   };
 
+  const copyPromoTextAndLink = async (silent = false) => {
+    const combined = `${SHARE_SITE_TEXT}\n${SHARE_SITE_URL}`;
+    try {
+      await navigator.clipboard.writeText(combined);
+      setCopiedLinkText(true);
+      if (!silent) {
+        setFeedback('접속 주소와 안내 문구가 클립보드에 복사되었습니다.');
+      }
+      window.setTimeout(() => setCopiedLinkText(false), 2000);
+      return true;
+    } catch {
+      if (!silent) {
+        setFeedback('복사에 실패했습니다.');
+      }
+      return false;
+    }
+  };
+
   const handleNativeImageShare = async () => {
     if (!imageBlob) return;
     try {
       const file = new File([imageBlob], fileName, { type: 'image/png' });
+      const payloadWithText: ShareData = {
+        title: '회선 매니저',
+        text: SHARE_SITE_TEXT,
+        url: SHARE_SITE_URL,
+        files: [file],
+      };
+
+      if (navigator.canShare && navigator.canShare(payloadWithText)) {
+        await navigator.share(payloadWithText);
+        setFeedback('이미지 · 안내 문구 · 링크 공유 시트가 열렸습니다.');
+        return;
+      }
+
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await copyPromoTextAndLink(true);
         await navigator.share({
-          title,
+          title: '회선 매니저',
           files: [file],
         });
-        setFeedback('공유 시트가 열렸습니다.');
+        setFeedback(
+          '이미지 공유 시트가 열렸습니다. (브라우저 제한으로 문구·링크는 클립보드에 자동 복사되었습니다.)'
+        );
         return;
       }
       handleDownloadImage();
@@ -128,6 +165,30 @@ export function ShareModal({
               className="w-full h-auto rounded-lg border border-slate-800 shadow-lg"
             />
           ) : null}
+        </div>
+
+        <div className="rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5 flex items-center justify-between gap-3">
+          <div className="min-w-0 space-y-0.5 text-xs">
+            <div className="font-semibold text-slate-200 truncate">{SHARE_SITE_TEXT}</div>
+            <div className="text-indigo-400 font-mono truncate">{SHARE_SITE_URL}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void copyPromoTextAndLink(false)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 shrink-0 transition-colors"
+          >
+            {copiedLinkText ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                복사됨
+              </>
+            ) : (
+              <>
+                <Link2 className="w-3.5 h-3.5 text-indigo-400" />
+                문구·링크 복사
+              </>
+            )}
+          </button>
         </div>
 
         {feedback && (
@@ -184,7 +245,7 @@ export function ShareModal({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Share2 className="w-3.5 h-3.5" />
-              이미지로 공유하기
+              공유하기
             </button>
           )}
         </div>

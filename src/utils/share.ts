@@ -1,5 +1,8 @@
 import html2canvas from 'html2canvas-pro';
 
+export const SHARE_SITE_URL = 'https://phone.ckeis.com';
+export const SHARE_SITE_TEXT = '회선 매니저 - 일반회선 유지비 관리, 쌀먹 회선 요금/페이백 관리';
+
 /**
  * 전화번호를 `010-12**-34**` 형식으로 일부만 마스킹합니다.
  */
@@ -216,8 +219,7 @@ export async function captureMaskedElementToPng(
         node.style.display = node.getAttribute('data-share-display') || 'flex';
       });
 
-      // 4) 상단/하단 브랜드 텍스트 배너 추가 ('회선 매니져 https://phone.ckeis.com')
-      const topBanner = createShareBrandBanner(clonedDoc, 'top', isLight, isModal, isSingleCard);
+      // 4) 하단 브랜드 텍스트 배너 추가 ('회선 매니져 https://phone.ckeis.com')
       const bottomBanner = createShareBrandBanner(
         clonedDoc,
         'bottom',
@@ -225,7 +227,6 @@ export async function captureMaskedElementToPng(
         isModal,
         isSingleCard
       );
-      clonedEl.insertBefore(topBanner, clonedEl.firstChild);
       clonedEl.appendChild(bottomBanner);
     },
   });
