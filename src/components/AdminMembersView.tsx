@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -86,6 +86,7 @@ export function AdminMembersView({
   const [search, setSearch] = useState('');
   const [sortMode, setSortMode] = useState<MemberSortMode>('lastLoginDesc');
   const [currentPage, setCurrentPage] = useState(1);
+  const listTopRef = useRef<HTMLDivElement | null>(null);
 
   const fetchMembers = async () => {
     setLoading(true);
@@ -206,6 +207,14 @@ export function AdminMembersView({
     }
   };
 
+  const handlePageChange = (nextPage: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    setCurrentPage(clamped);
+    window.requestAnimationFrame(() => {
+      listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
   const rangeStart = filteredAndSortedMembers.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(safePage * PAGE_SIZE, filteredAndSortedMembers.length);
 
@@ -302,7 +311,10 @@ export function AdminMembersView({
       </div>
 
       {/* 검색 & 정렬 */}
-      <div className="bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div
+        ref={listTopRef}
+        className="scroll-mt-28 bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -469,7 +481,7 @@ export function AdminMembersView({
                 <button
                   type="button"
                   disabled={safePage <= 1}
-                  onClick={() => setCurrentPage(1)}
+                  onClick={() => handlePageChange(1)}
                   className="p-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
                   aria-label="첫 페이지"
                   title="첫 페이지"
@@ -479,7 +491,7 @@ export function AdminMembersView({
                 <button
                   type="button"
                   disabled={safePage <= 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  onClick={() => handlePageChange(safePage - 1)}
                   className="inline-flex items-center gap-0.5 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
@@ -490,7 +502,7 @@ export function AdminMembersView({
                   <button
                     key={pageNum}
                     type="button"
-                    onClick={() => setCurrentPage(pageNum)}
+                    onClick={() => handlePageChange(pageNum)}
                     className={`min-w-[32px] h-8 px-2 rounded-lg text-xs font-semibold border transition-colors ${
                       pageNum === safePage
                         ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
@@ -504,7 +516,7 @@ export function AdminMembersView({
                 <button
                   type="button"
                   disabled={safePage >= totalPages}
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() => handlePageChange(safePage + 1)}
                   className="inline-flex items-center gap-0.5 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
                 >
                   다음
@@ -513,7 +525,7 @@ export function AdminMembersView({
                 <button
                   type="button"
                   disabled={safePage >= totalPages}
-                  onClick={() => setCurrentPage(totalPages)}
+                  onClick={() => handlePageChange(totalPages)}
                   className="p-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
                   aria-label="마지막 페이지"
                   title="마지막 페이지"
