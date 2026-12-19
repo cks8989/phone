@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowUp,
   Cloud,
   Coins,
   Database,
@@ -149,6 +150,7 @@ export function App() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [mobileHeaderHeight, setMobileHeaderHeight] = useState<number>(106);
+  const [showScrollToTop, setShowScrollToTop] = useState(false);
 
   const isPinUnlocked =
     !user || !(storageService instanceof FirestoreStorageService) || pinGate === 'none';
@@ -164,6 +166,7 @@ export function App() {
   const scrollAnchorYRef = useRef<number>(0);
   const scrollDirectionRef = useRef<'up' | 'down' | null>(null);
   const scrollTickingRef = useRef<boolean>(false);
+  const scrollTopAnimRef = useRef<number | null>(null);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -320,9 +323,71 @@ export function App() {
     lastScrollYRef.current = currentY;
     scrollAnchorYRef.current = currentY;
     scrollDirectionRef.current = null;
+    setShowScrollToTop(currentY > 180);
     if (showHeader) {
       setIsMobileHeaderVisible(true);
     }
+  };
+
+  const cancelScrollToTopAnimation = () => {
+    if (scrollTopAnimRef.current !== null) {
+      window.cancelAnimationFrame(scrollTopAnimRef.current);
+      scrollTopAnimRef.current = null;
+    }
+  };
+
+  const handleScrollToTop = () => {
+    cancelScrollToTopAnimation();
+    const startY = getWindowScrollY();
+    if (startY <= 0) {
+      setIsMobileHeaderVisible(true);
+      setShowScrollToTop(false);
+      return;
+    }
+
+    setIsMobileHeaderVisible(true);
+
+    // 가속 후 부드럽게 감속하는 easeInOutCubic 곡선 (거리에 비례한 duration)
+    const duration = Math.min(720, Math.max(320, Math.round(startY * 0.35)));
+    const startTime = performance.now();
+
+    const cleanupListeners = () => {
+      window.removeEventListener('wheel', stopOnUserInput);
+      window.removeEventListener('touchstart', stopOnUserInput);
+      window.removeEventListener('pointerdown', stopOnUserInput);
+    };
+
+    const stopOnUserInput = () => {
+      cancelScrollToTopAnimation();
+      cleanupListeners();
+    };
+
+    window.addEventListener('wheel', stopOnUserInput, { passive: true, once: true });
+    window.addEventListener('touchstart', stopOnUserInput, { passive: true, once: true });
+    window.addEventListener('pointerdown', stopOnUserInput, { passive: true, once: true });
+
+    const stepFrame = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      const eased =
+        progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+      const nextY = Math.round(startY * (1 - eased));
+      window.scrollTo(0, nextY);
+
+      if (progress < 1) {
+        scrollTopAnimRef.current = window.requestAnimationFrame(stepFrame);
+      } else {
+        scrollTopAnimRef.current = null;
+        cleanupListeners();
+        window.scrollTo(0, 0);
+        resetScrollHeaderTracking(true);
+      }
+    };
+
+    scrollTopAnimRef.current = window.requestAnimationFrame(stepFrame);
   };
 
   useEffect(() => {
@@ -339,6 +404,8 @@ export function App() {
           0,
           document.documentElement.scrollHeight - window.innerHeight
         );
+
+        setShowScrollToTop(currentY > 180);
 
         if (currentY <= 24) {
           setIsMobileHeaderVisible(true);
@@ -388,6 +455,7 @@ export function App() {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('pageshow', handleVisibilityOrPageShow);
       document.removeEventListener('visibilitychange', handleVisibilityOrPageShow);
+      cancelScrollToTopAnimation();
     };
   }, []);
 
@@ -2066,6 +2134,21 @@ export function App() {
         isOpen={isConfigModalOpen}
         onClose={() => setIsConfigModalOpen(false)}
       />
+
+      {/* 최상단 이동 플로팅 버튼 */}
+      <button
+        type="button"
+        onClick={handleScrollToTop}
+        aria-label="맨 위로 이동"
+        title="맨 위로 이동"
+        className={`fixed right-4 sm:right-6 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 w-11 h-11 rounded-full bg-indigo-600/90 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-950/40 border border-indigo-400/30 backdrop-blur-md flex items-center justify-center transition-all duration-200 active:scale-95 ${
+          showScrollToTop && !isMobileMenuOpen && !isNotificationOpen
+            ? 'opacity-100 translate-y-0 pointer-events-auto'
+            : 'opacity-0 translate-y-3 pointer-events-none'
+        }`}
+      >
+        <ArrowUp className="w-5 h-5" />
+      </button>
 
       {/* 토스트 알림 */}
       {toastOverlay}
