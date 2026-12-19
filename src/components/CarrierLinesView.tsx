@@ -343,9 +343,7 @@ export function CarrierLinesView({
           data-share-display="flex"
           className="hidden items-center justify-between gap-2 pb-1 border-b border-slate-800"
         >
-          <span className="text-sm font-bold text-slate-100">
-            회선 매니저 · 일반 약정 회선
-          </span>
+          <span className="text-sm font-bold text-slate-100">일반 약정 회선 현황</span>
           <span className="text-[11px] text-emerald-300 font-medium">
             개인정보 마스킹 적용
           </span>

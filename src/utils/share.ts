@@ -59,9 +59,98 @@ export interface CapturedShareImage {
   dataUrl: string;
 }
 
+function createShareBrandBanner(
+  doc: Document,
+  position: 'top' | 'bottom',
+  isLight: boolean,
+  isModal: boolean,
+  isSingleCard: boolean
+): HTMLElement {
+  const banner = doc.createElement('div');
+  banner.style.display = 'flex';
+  banner.style.alignItems = 'center';
+  banner.style.justifyContent = 'space-between';
+  banner.style.flexWrap = 'wrap';
+  banner.style.gap = '10px';
+  banner.style.width = '100%';
+  banner.style.fontFamily =
+    '"Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+
+  const borderColor = isLight ? 'rgba(148, 163, 184, 0.35)' : 'rgba(51, 65, 85, 0.85)';
+
+  if (isModal) {
+    banner.style.padding = '14px 20px';
+    banner.style.backgroundColor = isLight ? 'rgba(241, 245, 249, 0.9)' : 'rgba(2, 6, 23, 0.65)';
+    if (position === 'top') {
+      banner.style.borderBottom = `1px solid ${borderColor}`;
+    } else {
+      banner.style.borderTop = `1px solid ${borderColor}`;
+    }
+  } else if (isSingleCard) {
+    if (position === 'top') {
+      banner.style.paddingBottom = '12px';
+      banner.style.marginBottom = '14px';
+      banner.style.borderBottom = `1px solid ${borderColor}`;
+    } else {
+      banner.style.paddingTop = '12px';
+      banner.style.marginTop = '14px';
+      banner.style.borderTop = `1px solid ${borderColor}`;
+    }
+  } else {
+    banner.style.padding = '10px 14px';
+    banner.style.borderRadius = '12px';
+    banner.style.backgroundColor = isLight ? '#ffffff' : '#0f172a';
+    banner.style.border = `1px solid ${borderColor}`;
+  }
+
+  const brandGroup = doc.createElement('div');
+  brandGroup.style.display = 'inline-flex';
+  brandGroup.style.alignItems = 'center';
+  brandGroup.style.gap = '10px';
+
+  const accentBar = doc.createElement('span');
+  accentBar.style.display = 'inline-block';
+  accentBar.style.width = '5px';
+  accentBar.style.height = '20px';
+  accentBar.style.borderRadius = '9999px';
+  accentBar.style.background = 'linear-gradient(180deg, #6366f1 0%, #10b981 100%)';
+
+  const brandTitle = doc.createElement('span');
+  brandTitle.textContent = '회선 매니져';
+  brandTitle.style.fontSize = '18px';
+  brandTitle.style.fontWeight = '900';
+  brandTitle.style.letterSpacing = '-0.03em';
+  brandTitle.style.lineHeight = '1.2';
+  brandTitle.style.color = isLight ? '#0f172a' : '#f8fafc';
+
+  brandGroup.appendChild(accentBar);
+  brandGroup.appendChild(brandTitle);
+
+  const urlPill = doc.createElement('span');
+  urlPill.textContent = 'https://phone.ckeis.com';
+  urlPill.style.fontSize = '13px';
+  urlPill.style.fontWeight = '800';
+  urlPill.style.letterSpacing = '-0.01em';
+  urlPill.style.lineHeight = '1.2';
+  urlPill.style.padding = '5px 12px';
+  urlPill.style.borderRadius = '9999px';
+  urlPill.style.backgroundColor = isLight
+    ? 'rgba(79, 70, 229, 0.1)'
+    : 'rgba(99, 102, 241, 0.18)';
+  urlPill.style.color = isLight ? '#4338ca' : '#a5b4fc';
+  urlPill.style.border = isLight
+    ? '1px solid rgba(79, 70, 229, 0.25)'
+    : '1px solid rgba(129, 140, 248, 0.35)';
+
+  banner.appendChild(brandGroup);
+  banner.appendChild(urlPill);
+  return banner;
+}
+
 /**
  * 현재 화면 DOM 요소를 그대로 복제한 뒤,
- * 개인정보([data-share-mask])를 ***로 마스킹하고 불필요한 조작 버튼([data-share-hide="true"])을 숨겨 PNG 이미지로 생성합니다.
+ * 개인정보([data-share-mask])를 마스킹하고 불필요한 조작 버튼([data-share-hide="true"])을 숨기며
+ * 상단/하단에 브랜드 텍스트를 추가해 PNG 이미지로 생성합니다.
  */
 export async function captureMaskedElementToPng(
   element: HTMLElement,
@@ -83,8 +172,10 @@ export async function captureMaskedElementToPng(
     scale: Math.min(window.devicePixelRatio || 2, 2),
     useCORS: true,
     logging: false,
-    onclone: (_clonedDoc, clonedEl) => {
+    onclone: (clonedDoc, clonedEl) => {
       if (!(clonedEl instanceof HTMLElement)) return;
+
+      const isSingleCard = !isModal && clonedEl.tagName === 'ARTICLE';
 
       if (isModal) {
         clonedEl.style.height = 'auto';
@@ -100,7 +191,7 @@ export async function captureMaskedElementToPng(
           node.style.maxHeight = 'none';
           node.style.overflow = 'visible';
         });
-      } else if (padding > 0) {
+      } else if (!isSingleCard && padding > 0) {
         clonedEl.style.padding = `${padding}px`;
         clonedEl.style.backgroundColor = captureBg;
         clonedEl.style.borderRadius = '16px';
@@ -124,6 +215,18 @@ export async function captureMaskedElementToPng(
       shareOnlyNodes.forEach((node) => {
         node.style.display = node.getAttribute('data-share-display') || 'flex';
       });
+
+      // 4) 상단/하단 브랜드 텍스트 배너 추가 ('회선 매니져 https://phone.ckeis.com')
+      const topBanner = createShareBrandBanner(clonedDoc, 'top', isLight, isModal, isSingleCard);
+      const bottomBanner = createShareBrandBanner(
+        clonedDoc,
+        'bottom',
+        isLight,
+        isModal,
+        isSingleCard
+      );
+      clonedEl.insertBefore(topBanner, clonedEl.firstChild);
+      clonedEl.appendChild(bottomBanner);
     },
   });
 
