@@ -838,6 +838,13 @@ export class FirestoreStorageService implements StorageService {
       .sort((a, b) => (b.lastLoginAt || '').localeCompare(a.lastLoginAt || ''));
   }
 
+  async deleteMember(memberUid: string): Promise<void> {
+    if (!memberUid || memberUid === this.uid) {
+      throw new Error('관리자 본인 계정은 목록에서 삭제할 수 없습니다.');
+    }
+    await deleteDoc(doc(this.db, 'memberDirectory', memberUid));
+  }
+
   private feedbackCol() {
     return collection(this.db, 'feedbackReports');
   }

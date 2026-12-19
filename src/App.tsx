@@ -1643,9 +1643,12 @@ export function App() {
                 storageService instanceof FirestoreStorageService && (
                   <AdminMembersView
                     loadMembers={() => storageService.getAllMembers()}
+                    deleteMember={(uid) => storageService.deleteMember(uid)}
+                    currentUserUid={user?.uid}
                     onMembersLoaded={(list) => setMemberCount(list.length)}
                     pendingFeedbackCount={pendingFeedbackCount}
                     onOpenFeedback={() => setIsFeedbackModalOpen(true)}
+                    onShowToast={showToast}
                   />
                 )}
             </>

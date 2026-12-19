@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Clock,
   Crown,
   Lock,
@@ -9,16 +13,45 @@ import {
   ShieldAlert,
   ShieldCheck,
   Smartphone,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { MemberProfile } from '../types/line';
 import { ADMIN_EMAIL } from '../services/storage';
 
+const PAGE_SIZE = 20;
+
+type MemberSortMode =
+  | 'lastLoginDesc'
+  | 'lastLoginAsc'
+  | 'totalLinesDesc'
+  | 'totalLinesAsc'
+  | 'carrierDesc'
+  | 'mvnoDesc'
+  | 'firstLoginDesc'
+  | 'firstLoginAsc'
+  | 'nameAsc';
+
+const MEMBER_SORT_OPTIONS: { value: MemberSortMode; label: string }[] = [
+  { value: 'lastLoginDesc', label: '최근 접속 최신순' },
+  { value: 'lastLoginAsc', label: '최근 접속 오래된순' },
+  { value: 'totalLinesDesc', label: '회선 개수 많은순' },
+  { value: 'totalLinesAsc', label: '회선 개수 적은순' },
+  { value: 'carrierDesc', label: '일반 회선 많은순' },
+  { value: 'mvnoDesc', label: '쌀먹 회선 많은순' },
+  { value: 'firstLoginDesc', label: '가입일자 최신순' },
+  { value: 'firstLoginAsc', label: '가입일자 오래된순' },
+  { value: 'nameAsc', label: '이름 · 이메일순' },
+];
+
 interface AdminMembersViewProps {
   loadMembers: () => Promise<MemberProfile[]>;
+  deleteMember: (uid: string) => Promise<void>;
+  currentUserUid?: string;
   onMembersLoaded?: (members: MemberProfile[]) => void;
   pendingFeedbackCount?: number;
   onOpenFeedback?: () => void;
+  onShowToast?: (message: string) => void;
 }
 
 function formatDateTime(iso?: string): string {
@@ -33,16 +66,41 @@ function formatDateTime(iso?: string): string {
   return `${y}-${m}-${d} ${hh}:${mm}`;
 }
 
+function getTotalLines(member: MemberProfile): number {
+  return (member.carrierCount || 0) + (member.mvnoCount || 0);
+}
+
+function getPageNumbers(currentPage: number, totalPages: number): number[] {
+  const maxButtons = 5;
+  if (totalPages <= maxButtons) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const half = Math.floor(maxButtons / 2);
+  let start = Math.max(1, currentPage - half);
+  let end = start + maxButtons - 1;
+  if (end > totalPages) {
+    end = totalPages;
+    start = Math.max(1, end - maxButtons + 1);
+  }
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+}
+
 export function AdminMembersView({
   loadMembers,
+  deleteMember,
+  currentUserUid,
   onMembersLoaded,
   pendingFeedbackCount = 0,
   onOpenFeedback,
+  onShowToast,
 }: AdminMembersViewProps) {
   const [members, setMembers] = useState<MemberProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingUid, setDeletingUid] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [sortMode, setSortMode] = useState<MemberSortMode>('lastLoginDesc');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const fetchMembers = async () => {
     setLoading(true);
@@ -64,19 +122,72 @@ export function AdminMembersView({
   };
 
   useEffect(() => {
-    fetchMembers();
+    void fetchMembers();
   }, []);
 
-  const filteredMembers = useMemo(() => {
+  const filteredAndSortedMembers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return members;
-    return members.filter(
-      (m) =>
-        (m.email || '').toLowerCase().includes(q) ||
-        (m.displayName || '').toLowerCase().includes(q) ||
-        (m.uid || '').toLowerCase().includes(q)
-    );
-  }, [members, search]);
+    const matched = q
+      ? members.filter(
+          (m) =>
+            (m.email || '').toLowerCase().includes(q) ||
+            (m.displayName || '').toLowerCase().includes(q) ||
+            (m.uid || '').toLowerCase().includes(q)
+        )
+      : [...members];
+
+    const byLastLoginDesc = (a: MemberProfile, b: MemberProfile) =>
+      (b.lastLoginAt || '').localeCompare(a.lastLoginAt || '');
+
+    matched.sort((a, b) => {
+      switch (sortMode) {
+        case 'lastLoginDesc':
+          return byLastLoginDesc(a, b);
+        case 'lastLoginAsc':
+          return (a.lastLoginAt || '').localeCompare(b.lastLoginAt || '');
+        case 'totalLinesDesc':
+          return getTotalLines(b) - getTotalLines(a) || byLastLoginDesc(a, b);
+        case 'totalLinesAsc':
+          return getTotalLines(a) - getTotalLines(b) || byLastLoginDesc(a, b);
+        case 'carrierDesc':
+          return (b.carrierCount || 0) - (a.carrierCount || 0) || byLastLoginDesc(a, b);
+        case 'mvnoDesc':
+          return (b.mvnoCount || 0) - (a.mvnoCount || 0) || byLastLoginDesc(a, b);
+        case 'firstLoginDesc':
+          return (b.firstLoginAt || '').localeCompare(a.firstLoginAt || '') || byLastLoginDesc(a, b);
+        case 'firstLoginAsc':
+          return (a.firstLoginAt || '').localeCompare(b.firstLoginAt || '') || byLastLoginDesc(a, b);
+        case 'nameAsc': {
+          const nameA = (a.displayName || a.email || '').toLowerCase();
+          const nameB = (b.displayName || b.email || '').toLowerCase();
+          return nameA.localeCompare(nameB, 'ko') || byLastLoginDesc(a, b);
+        }
+        default:
+          return byLastLoginDesc(a, b);
+      }
+    });
+
+    return matched;
+  }, [members, search, sortMode]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredAndSortedMembers.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+
+  useEffect(() => {
+    if (currentPage !== safePage) {
+      setCurrentPage(safePage);
+    }
+  }, [currentPage, safePage]);
+
+  const pagedMembers = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredAndSortedMembers.slice(start, start + PAGE_SIZE);
+  }, [filteredAndSortedMembers, safePage]);
+
+  const pageNumbers = useMemo(
+    () => getPageNumbers(safePage, totalPages),
+    [safePage, totalPages]
+  );
 
   const pinEnabledCount = useMemo(
     () => members.filter((m) => m.pinEnabled).length,
@@ -90,6 +201,44 @@ export function AdminMembersView({
     () => members.reduce((sum, m) => sum + (m.mvnoCount || 0), 0),
     [members]
   );
+
+  const handleDeleteMember = async (member: MemberProfile) => {
+    const isAdminAccount = member.email?.toLowerCase() === ADMIN_EMAIL;
+    if (isAdminAccount || member.uid === currentUserUid) {
+      onShowToast?.('관리자 본인 계정은 삭제할 수 없습니다.');
+      return;
+    }
+
+    const label = member.displayName
+      ? `${member.displayName} (${member.email})`
+      : member.email || member.uid;
+
+    const confirmed = window.confirm(
+      `[${label}] 회원을 회원 목록에서 삭제하시겠습니까?\n\n※ 회원 관리 목록(memberDirectory)에서 제거됩니다.\n※ 해당 사용자가 다시 로그인하면 회원 목록에 새로 등록될 수 있습니다.`
+    );
+    if (!confirmed) return;
+
+    setDeletingUid(member.uid);
+    setError('');
+    try {
+      await deleteMember(member.uid);
+      const nextList = members.filter((m) => m.uid !== member.uid);
+      setMembers(nextList);
+      onMembersLoaded?.(nextList);
+      onShowToast?.('회원 목록에서 삭제되었습니다.');
+    } catch (err) {
+      console.error('Failed to delete member:', err);
+      const msg =
+        err instanceof Error ? err.message : '회원 삭제 중 오류가 발생했습니다.';
+      setError(msg);
+      onShowToast?.(msg);
+    } finally {
+      setDeletingUid(null);
+    }
+  };
+
+  const rangeStart = filteredAndSortedMembers.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(safePage * PAGE_SIZE, filteredAndSortedMembers.length);
 
   return (
     <div className="space-y-5">
@@ -121,7 +270,7 @@ export function AdminMembersView({
           )}
           <button
             type="button"
-            onClick={fetchMembers}
+            onClick={() => void fetchMembers()}
             disabled={loading}
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold hover:bg-slate-700 disabled:opacity-50 transition-colors"
           >
@@ -183,20 +332,48 @@ export function AdminMembersView({
         </div>
       </div>
 
-      {/* 검색 */}
-      <div className="bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="이름, 이메일, UID 검색..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
+      {/* 검색 & 정렬 */}
+      <div className="bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
+          <div className="relative w-full sm:w-80">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="이름, 이메일, UID 검색..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <select
+            value={sortMode}
+            onChange={(e) => {
+              setSortMode(e.target.value as MemberSortMode);
+              setCurrentPage(1);
+            }}
+            className="rounded-xl border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            aria-label="회원 목록 정렬 기준"
+          >
+            {MEMBER_SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
-        <span className="text-xs text-slate-400">
-          조회 결과 <strong className="text-slate-100">{filteredMembers.length}명</strong>
+
+        <span className="text-xs text-slate-400 shrink-0">
+          조회 결과 <strong className="text-slate-100">{filteredAndSortedMembers.length}명</strong>
+          {filteredAndSortedMembers.length > 0 && (
+            <span className="text-slate-500">
+              {' '}
+              · {rangeStart}~{rangeEnd} 표시 ({safePage}/{totalPages} 페이지)
+            </span>
+          )}
         </span>
       </div>
 
@@ -211,83 +388,173 @@ export function AdminMembersView({
         <div className="bg-slate-900 rounded-2xl border border-slate-800 p-10 text-center text-sm text-slate-500">
           회원 목록을 불러오는 중입니다...
         </div>
-      ) : filteredMembers.length === 0 ? (
+      ) : filteredAndSortedMembers.length === 0 ? (
         <div className="bg-slate-900 rounded-2xl border border-dashed border-slate-700 p-10 text-center text-sm text-slate-400">
           조건에 맞는 가입 회원이 없습니다.
         </div>
       ) : (
-        <div className="space-y-2.5">
-          {filteredMembers.map((member) => {
-            const isAdmin = member.email?.toLowerCase() === ADMIN_EMAIL;
-            return (
-              <article
-                key={member.uid}
-                className="bg-slate-900 rounded-2xl border border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  {member.photoURL ? (
-                    <img
-                      src={member.photoURL}
-                      alt={member.displayName || member.email}
-                      className="w-10 h-10 rounded-full border border-slate-700 shrink-0"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded-full bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-sm font-bold shrink-0">
-                      {(member.email || 'U')[0].toUpperCase()}
-                    </div>
-                  )}
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-sm text-slate-100 truncate">
-                        {member.displayName || 'Google 사용자'}
-                      </span>
-                      {isAdmin && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                          <Crown className="w-3 h-3" />
-                          관리자
-                        </span>
-                      )}
-                      {member.pinEnabled ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                          <ShieldCheck className="w-3 h-3" />
-                          PIN 암호화
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                          <ShieldAlert className="w-3 h-3" />
-                          PIN 미설정
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-slate-300 truncate">{member.email}</div>
-                    <div className="text-[11px] text-slate-500 font-mono truncate">
-                      UID: {member.uid}
-                    </div>
-                  </div>
-                </div>
+        <>
+          <div className="space-y-2.5">
+            {pagedMembers.map((member) => {
+              const isAdmin = member.email?.toLowerCase() === ADMIN_EMAIL;
+              const canDelete = !isAdmin && member.uid !== currentUserUid;
+              const isDeleting = deletingUid === member.uid;
+              const totalCount = getTotalLines(member);
 
-                <div className="flex flex-col sm:items-end gap-1.5 shrink-0 text-xs sm:border-l sm:border-slate-800 sm:pl-4">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
-                      일반 <strong className="text-indigo-300">{member.carrierCount ?? 0}</strong>건
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
-                      쌀먹 <strong className="text-emerald-300">{member.mvnoCount ?? 0}</strong>건
-                    </span>
+              return (
+                <article
+                  key={member.uid}
+                  className="bg-slate-900 rounded-2xl border border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {member.photoURL ? (
+                      <img
+                        src={member.photoURL}
+                        alt={member.displayName || member.email}
+                        className="w-10 h-10 rounded-full border border-slate-700 shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-sm font-bold shrink-0">
+                        {(member.email || 'U')[0].toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-sm text-slate-100 truncate">
+                          {member.displayName || 'Google 사용자'}
+                        </span>
+                        {isAdmin && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            <Crown className="w-3 h-3" />
+                            관리자
+                          </span>
+                        )}
+                        {member.pinEnabled ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            <ShieldCheck className="w-3 h-3" />
+                            PIN 암호화
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            <ShieldAlert className="w-3 h-3" />
+                            PIN 미설정
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-slate-300 truncate">{member.email}</div>
+                      <div className="text-[11px] text-slate-500 font-mono truncate">
+                        UID: {member.uid}
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-[11px] text-slate-400 flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-slate-500" />
-                    <span>최근 접속 {formatDateTime(member.lastLoginAt)}</span>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 sm:border-l sm:border-slate-800 sm:pl-4">
+                    <div className="flex flex-col sm:items-end gap-1.5 text-xs">
+                      <div className="flex items-center flex-wrap gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
+                          총 <strong className="text-slate-100">{totalCount}</strong>건
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
+                          일반 <strong className="text-indigo-300">{member.carrierCount ?? 0}</strong>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
+                          쌀먹 <strong className="text-emerald-300">{member.mvnoCount ?? 0}</strong>
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-slate-500" />
+                        <span>최근 접속 {formatDateTime(member.lastLoginAt)}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        최초 가입 {formatDateTime(member.firstLoginAt)}
+                      </div>
+                    </div>
+
+                    {canDelete && (
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={() => void handleDeleteMember(member)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-300 bg-rose-500/15 border border-rose-500/25 hover:bg-rose-500/25 disabled:opacity-50 transition-colors shrink-0"
+                        title="회원 목록에서 삭제"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        {isDeleting ? '삭제중' : '삭제'}
+                      </button>
+                    )}
                   </div>
-                  <div className="text-[11px] text-slate-500">
-                    최초 가입 {formatDateTime(member.firstLoginAt)}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* 20명 단위 페이징 바 */}
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 rounded-2xl border border-slate-800 px-4 py-3">
+              <span className="text-xs text-slate-400">
+                페이지당 {PAGE_SIZE}명 · 총 <strong className="text-slate-100">{totalPages}</strong>페이지
+              </span>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage(1)}
+                  className="p-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                  aria-label="첫 페이지"
+                  title="첫 페이지"
+                >
+                  <ChevronsLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-0.5 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  이전
+                </button>
+
+                {pageNumbers.map((pageNum) => (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    onClick={() => setCurrentPage(pageNum)}
+                    className={`min-w-[32px] h-8 px-2 rounded-lg text-xs font-semibold border transition-colors ${
+                      pageNum === safePage
+                        ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
+                        : 'bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-0.5 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                >
+                  다음
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage(totalPages)}
+                  className="p-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                  aria-label="마지막 페이지"
+                  title="마지막 페이지"
+                >
+                  <ChevronsRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
