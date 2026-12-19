@@ -1,7 +1,6 @@
 import html2canvas from 'html2canvas-pro';
 
 export const SHARE_SITE_URL = 'https://phone.ckeis.com';
-export const SHARE_SITE_TEXT = '회선 매니저 - 일반회선 유지비 관리, 쌀먹 회선 요금/페이백 관리';
 
 /**
  * 전화번호를 `010-12**-34**` 형식으로 일부만 마스킹합니다.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Download, Link2, Loader2, Share2, ShieldCheck } from 'lucide-react';
-import { SHARE_SITE_TEXT, SHARE_SITE_URL } from '../utils/share';
+import { Check, Download, Link2, Loader2, Share2, ShieldCheck } from 'lucide-react';
+import { SHARE_SITE_URL } from '../utils/share';
 import { Modal } from './common/Modal';
 
 interface ShareModalProps {
@@ -24,14 +24,8 @@ export function ShareModal({
   isGenerating,
   errorMessage,
 }: ShareModalProps) {
-  const [copied, setCopied] = useState(false);
-  const [copiedLinkText, setCopiedLinkText] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
-
-  const canCopyImage =
-    typeof navigator !== 'undefined' &&
-    typeof ClipboardItem !== 'undefined' &&
-    Boolean(navigator.clipboard?.write);
 
   const canShareImage = (() => {
     if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return false;
@@ -46,23 +40,10 @@ export function ShareModal({
 
   useEffect(() => {
     if (!isOpen) {
-      setCopied(false);
-      setCopiedLinkText(false);
+      setCopiedLink(false);
       setFeedback(null);
     }
   }, [isOpen]);
-
-  const handleCopyImage = async () => {
-    if (!imageBlob || !canCopyImage) return;
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': imageBlob })]);
-      setCopied(true);
-      setFeedback('마스킹된 이미지가 클립보드에 복사되었습니다.');
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setFeedback('이 브라우저에서는 이미지 복사가 제한됩니다. 이미지 저장 또는 공유하기를 이용해 주세요.');
-    }
-  };
 
   const handleDownloadImage = () => {
     if (!imageUrl) return;
@@ -75,15 +56,14 @@ export function ShareModal({
     setFeedback('PNG 이미지 저장을 시작했습니다.');
   };
 
-  const copyPromoTextAndLink = async (silent = false) => {
-    const combined = `${SHARE_SITE_TEXT}\n${SHARE_SITE_URL}`;
+  const copySiteLink = async (silent = false) => {
     try {
-      await navigator.clipboard.writeText(combined);
-      setCopiedLinkText(true);
+      await navigator.clipboard.writeText(SHARE_SITE_URL);
+      setCopiedLink(true);
       if (!silent) {
-        setFeedback('접속 주소와 안내 문구가 클립보드에 복사되었습니다.');
+        setFeedback('접속 주소가 클립보드에 복사되었습니다.');
       }
-      window.setTimeout(() => setCopiedLinkText(false), 2000);
+      window.setTimeout(() => setCopiedLink(false), 2000);
       return true;
     } catch {
       if (!silent) {
@@ -97,27 +77,26 @@ export function ShareModal({
     if (!imageBlob) return;
     try {
       const file = new File([imageBlob], fileName, { type: 'image/png' });
-      const payloadWithText: ShareData = {
+      const payloadWithUrl: ShareData = {
         title: '회선 매니저',
-        text: SHARE_SITE_TEXT,
         url: SHARE_SITE_URL,
         files: [file],
       };
 
-      if (navigator.canShare && navigator.canShare(payloadWithText)) {
-        await navigator.share(payloadWithText);
-        setFeedback('이미지 · 안내 문구 · 링크 공유 시트가 열렸습니다.');
+      if (navigator.canShare && navigator.canShare(payloadWithUrl)) {
+        await navigator.share(payloadWithUrl);
+        setFeedback('이미지 · 링크 공유 시트가 열렸습니다.');
         return;
       }
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await copyPromoTextAndLink(true);
+        await copySiteLink(true);
         await navigator.share({
           title: '회선 매니저',
           files: [file],
         });
         setFeedback(
-          '이미지 공유 시트가 열렸습니다. (브라우저 제한으로 문구·링크는 클립보드에 자동 복사되었습니다.)'
+          '이미지 공유 시트가 열렸습니다. (브라우저 제한으로 링크는 클립보드에 자동 복사되었습니다.)'
         );
         return;
       }
@@ -168,16 +147,15 @@ export function ShareModal({
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5 flex items-center justify-between gap-3">
-          <div className="min-w-0 space-y-0.5 text-xs">
-            <div className="font-semibold text-slate-200 truncate">{SHARE_SITE_TEXT}</div>
-            <div className="text-indigo-400 font-mono truncate">{SHARE_SITE_URL}</div>
+          <div className="min-w-0 text-xs text-indigo-400 font-mono truncate">
+            {SHARE_SITE_URL}
           </div>
           <button
             type="button"
-            onClick={() => void copyPromoTextAndLink(false)}
+            onClick={() => void copySiteLink(false)}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 shrink-0 transition-colors"
           >
-            {copiedLinkText ? (
+            {copiedLink ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
                 복사됨
@@ -185,7 +163,7 @@ export function ShareModal({
             ) : (
               <>
                 <Link2 className="w-3.5 h-3.5 text-indigo-400" />
-                문구·링크 복사
+                링크 복사
               </>
             )}
           </button>
@@ -197,57 +175,38 @@ export function ShareModal({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors"
+            className="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors shrink-0 whitespace-nowrap"
           >
             닫기
           </button>
 
-          {canCopyImage && (
+          <div className="flex flex-nowrap items-center gap-2 shrink-0">
             <button
               type="button"
-              disabled={isGenerating || !imageBlob}
-              onClick={handleCopyImage}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-100 bg-slate-700 hover:bg-slate-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={isGenerating || !imageUrl}
+              onClick={handleDownloadImage}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-100 bg-slate-800 border border-slate-700 hover:bg-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
             >
-              {copied ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  이미지 복사됨
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  이미지 복사
-                </>
-              )}
+              <Download className="w-3.5 h-3.5" />
+              이미지 저장
             </button>
-          )}
 
-          <button
-            type="button"
-            disabled={isGenerating || !imageUrl}
-            onClick={handleDownloadImage}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-100 bg-slate-800 border border-slate-700 hover:bg-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <Download className="w-3.5 h-3.5" />
-            이미지 저장
-          </button>
-
-          {canShareImage && (
-            <button
-              type="button"
-              disabled={isGenerating || !imageBlob}
-              onClick={handleNativeImageShare}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              공유하기
-            </button>
-          )}
+            {canShareImage && (
+              <button
+                type="button"
+                disabled={isGenerating || !imageBlob}
+                onClick={handleNativeImageShare}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                공유하기
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </Modal>
