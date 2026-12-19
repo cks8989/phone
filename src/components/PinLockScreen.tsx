@@ -37,6 +37,18 @@ export function PinLockScreen({
     setConfirmPin('');
     setError('');
     submittingRef.current = false;
+
+    const focusInput = () => {
+      pinInputRef.current?.focus({ preventScroll: true });
+    };
+    focusInput();
+    const rafId = window.requestAnimationFrame(focusInput);
+    const timerId = window.setTimeout(focusInput, 60);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+    };
   }, [mode]);
 
   const submitUnlock = async (targetPin: string) => {
