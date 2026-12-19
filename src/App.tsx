@@ -111,8 +111,15 @@ export function App() {
     clearAuthError,
   } = useAuth();
 
-  const storageService = useMemo(() => createStorageService(user), [user]);
+  const userUid = user?.uid ?? null;
+  const storageService = useMemo(() => createStorageService(user), [userUid, firebaseReady]);
   const isAdmin = isAdminUser(user);
+
+  useEffect(() => {
+    if (user && storageService instanceof FirestoreStorageService) {
+      storageService.updateUserProfile(user.email, user.displayName, user.photoURL);
+    }
+  }, [user, storageService]);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [carrierLines, setCarrierLines] = useState<CarrierLine[]>([]);
@@ -148,6 +155,7 @@ export function App() {
   );
   const [updateAvailableVersion, setUpdateAvailableVersion] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [startupUpdateChecked, setStartupUpdateChecked] = useState<boolean>(() => import.meta.env.DEV);
   const [toast, setToast] = useState<string | null>(null);
   const [mobileHeaderHeight, setMobileHeaderHeight] = useState<number>(106);
   const [showScrollToTop, setShowScrollToTop] = useState(false);
@@ -157,6 +165,10 @@ export function App() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mobileHeaderRef = useRef<HTMLElement>(null);
+  const initializedAuthKeyRef = useRef<string | null>(null);
+  const isPinScreenVisibleRef = useRef<boolean>(false);
+  isPinScreenVisibleRef.current = Boolean(user && pinGate !== 'none');
+  const pendingPinUpdateVersionRef = useRef<string | null>(null);
   const lastActivityRef = useRef<number>(Date.now());
   const lastActivitySyncRef = useRef<number>(0);
   const lastVersionCheckRef = useRef<number>(0);
@@ -244,7 +256,17 @@ export function App() {
       }
 
       if (serverVersion !== APP_VERSION) {
+        const isPinScreenVisible = isPinScreenVisibleRef.current;
         const hasBlockingModal = Boolean(document.querySelector('[aria-modal="true"]'));
+
+        if (isPinScreenVisible && !options?.manual) {
+          // PIN 입력 화면 표시 중 자동 새로고침 시 화면이 사라졌다 다시 나타나는 깜빡임을 막기 위해
+          // PIN 잠금 해제(세션 키 캐시) 직후 새 버전으로 전환합니다.
+          pendingPinUpdateVersionRef.current = serverVersion;
+          setUpdateAvailableVersion(serverVersion);
+          return;
+        }
+
         if (!hasBlockingModal || options?.manual) {
           const reloaded = await reloadWithCacheBust(serverVersion, {
             bypassGuard: Boolean(options?.manual),
@@ -272,11 +294,41 @@ export function App() {
       showToast(`앱이 최신 버전(v${currentVersion})으로 업데이트되었습니다.`);
     }
 
-    void checkForAppUpdate({ force: true, retryOnNetworkMiss: true });
+    if (import.meta.env.DEV) {
+      void checkForAppUpdate({ force: true, retryOnNetworkMiss: true });
+    } else {
+      let settled = false;
+      const markStartupChecked = () => {
+        if (!settled) {
+          settled = true;
+          setStartupUpdateChecked(true);
+        }
+      };
+      const fallbackTimer = window.setTimeout(markStartupChecked, 700);
+      void checkForAppUpdate({ force: true, retryOnNetworkMiss: true }).finally(() => {
+        window.clearTimeout(fallbackTimer);
+        markStartupChecked();
+      });
+    }
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        void checkForAppUpdate({ force: true, retryOnNetworkMiss: true });
+        if (import.meta.env.DEV) {
+      void checkForAppUpdate({ force: true, retryOnNetworkMiss: true });
+    } else {
+      let settled = false;
+      const markStartupChecked = () => {
+        if (!settled) {
+          settled = true;
+          setStartupUpdateChecked(true);
+        }
+      };
+      const fallbackTimer = window.setTimeout(markStartupChecked, 700);
+      void checkForAppUpdate({ force: true, retryOnNetworkMiss: true }).finally(() => {
+        window.clearTimeout(fallbackTimer);
+        markStartupChecked();
+      });
+    }
       }
     };
     const handlePageShow = (event: PageTransitionEvent) => {
@@ -490,8 +542,15 @@ export function App() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (firebaseReady && !user) {
+
+    const authKey = firebaseReady ? (userUid ? `user:${userUid}` : 'anon') : 'local';
+    if (initializedAuthKeyRef.current === authKey) {
+      return;
+    }
+
+    if (firebaseReady && !userUid) {
       // 로그인 연동이 활성화된 상태에서 로그아웃 시에는 회선 데이터를 표시하지 않음
+      initializedAuthKeyRef.current = authKey;
       setCarrierLines([]);
       setMvnoLines([]);
       setPinGate('none');
@@ -503,12 +562,13 @@ export function App() {
     let cancelled = false;
     setIsLoaded(false);
 
-    if (user && storageService instanceof FirestoreStorageService) {
+    if (userUid && storageService instanceof FirestoreStorageService) {
       (async () => {
         try {
           const autoUnlocked = await storageService.tryAutoUnlockFromSession();
           if (cancelled) return;
           if (autoUnlocked) {
+            initializedAuthKeyRef.current = authKey;
             setCarrierLines(autoUnlocked.carrierLines);
             setMvnoLines(autoUnlocked.mvnoLines);
             setPinGate('none');
@@ -518,6 +578,7 @@ export function App() {
 
           const status = await storageService.getPinStatus();
           if (cancelled) return;
+          initializedAuthKeyRef.current = authKey;
           setCarrierLines([]);
           setMvnoLines([]);
           setPinCounts({
@@ -539,6 +600,7 @@ export function App() {
         .initializeIfNeeded()
         .then(({ carrierLines: c, mvnoLines: m }) => {
           if (cancelled) return;
+          initializedAuthKeyRef.current = authKey;
           setCarrierLines(c);
           setMvnoLines(m);
           setPinGate('none');
@@ -556,7 +618,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, firebaseReady, storageService, user]);
+  }, [authLoading, firebaseReady, storageService, userUid]);
 
   useEffect(() => {
     if (authError) {
@@ -987,6 +1049,11 @@ export function App() {
     setPinSubmitting(true);
     try {
       const result = await storageService.setupPin(pin);
+      const pendingVersion = pendingPinUpdateVersionRef.current;
+      if (pendingVersion && pendingVersion !== APP_VERSION) {
+        const reloaded = await reloadWithCacheBust(pendingVersion);
+        if (reloaded) return;
+      }
       setCarrierLines(result.carrierLines);
       setMvnoLines(result.mvnoLines);
       setPinGate('none');
@@ -1007,6 +1074,11 @@ export function App() {
     setPinSubmitting(true);
     try {
       const result = await storageService.unlockWithPin(pin);
+      const pendingVersion = pendingPinUpdateVersionRef.current;
+      if (pendingVersion && pendingVersion !== APP_VERSION) {
+        const reloaded = await reloadWithCacheBust(pendingVersion);
+        if (reloaded) return;
+      }
       setCarrierLines(result.carrierLines);
       setMvnoLines(result.mvnoLines);
       setPinGate('none');
@@ -1304,7 +1376,7 @@ export function App() {
     </div>
   ) : null;
 
-  if (!isLoaded || authLoading) {
+  if (!isLoaded || authLoading || !startupUpdateChecked) {
     return (
       <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center p-4">
         <div className="text-sm text-slate-500">데이터를 불러오는 중입니다...</div>

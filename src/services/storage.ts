@@ -358,6 +358,16 @@ export class FirestoreStorageService implements StorageService {
     clearSessionCryptoKey(this.uid);
   }
 
+  updateUserProfile(
+    email: string | null,
+    displayName: string | null = null,
+    photoURL: string | null = null
+  ): void {
+    this.email = email;
+    this.displayName = displayName;
+    this.photoURL = photoURL;
+  }
+
   private async assertPinVersionCurrent(): Promise<void> {
     if (!this.cryptoKey) {
       throw new Error('보안 PIN 잠금 해제가 필요합니다.');
