@@ -21,27 +21,12 @@ import { ADMIN_EMAIL } from '../services/storage';
 
 const PAGE_SIZE = 20;
 
-type MemberSortMode =
-  | 'lastLoginDesc'
-  | 'lastLoginAsc'
-  | 'totalLinesDesc'
-  | 'totalLinesAsc'
-  | 'carrierDesc'
-  | 'mvnoDesc'
-  | 'firstLoginDesc'
-  | 'firstLoginAsc'
-  | 'nameAsc';
+type MemberSortMode = 'lastLoginDesc' | 'totalLinesDesc' | 'firstLoginDesc';
 
 const MEMBER_SORT_OPTIONS: { value: MemberSortMode; label: string }[] = [
   { value: 'lastLoginDesc', label: '최근 접속 최신순' },
-  { value: 'lastLoginAsc', label: '최근 접속 오래된순' },
   { value: 'totalLinesDesc', label: '회선 개수 많은순' },
-  { value: 'totalLinesAsc', label: '회선 개수 적은순' },
-  { value: 'carrierDesc', label: '일반 회선 많은순' },
-  { value: 'mvnoDesc', label: '쌀먹 회선 많은순' },
   { value: 'firstLoginDesc', label: '가입일자 최신순' },
-  { value: 'firstLoginAsc', label: '가입일자 오래된순' },
-  { value: 'nameAsc', label: '이름 · 이메일순' },
 ];
 
 interface AdminMembersViewProps {
@@ -141,27 +126,11 @@ export function AdminMembersView({
 
     matched.sort((a, b) => {
       switch (sortMode) {
-        case 'lastLoginDesc':
-          return byLastLoginDesc(a, b);
-        case 'lastLoginAsc':
-          return (a.lastLoginAt || '').localeCompare(b.lastLoginAt || '');
         case 'totalLinesDesc':
           return getTotalLines(b) - getTotalLines(a) || byLastLoginDesc(a, b);
-        case 'totalLinesAsc':
-          return getTotalLines(a) - getTotalLines(b) || byLastLoginDesc(a, b);
-        case 'carrierDesc':
-          return (b.carrierCount || 0) - (a.carrierCount || 0) || byLastLoginDesc(a, b);
-        case 'mvnoDesc':
-          return (b.mvnoCount || 0) - (a.mvnoCount || 0) || byLastLoginDesc(a, b);
         case 'firstLoginDesc':
           return (b.firstLoginAt || '').localeCompare(a.firstLoginAt || '') || byLastLoginDesc(a, b);
-        case 'firstLoginAsc':
-          return (a.firstLoginAt || '').localeCompare(b.firstLoginAt || '') || byLastLoginDesc(a, b);
-        case 'nameAsc': {
-          const nameA = (a.displayName || a.email || '').toLowerCase();
-          const nameB = (b.displayName || b.email || '').toLowerCase();
-          return nameA.localeCompare(nameB, 'ko') || byLastLoginDesc(a, b);
-        }
+        case 'lastLoginDesc':
         default:
           return byLastLoginDesc(a, b);
       }
