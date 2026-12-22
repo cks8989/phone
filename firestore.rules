@@ -1,0 +1,73 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 가입 회원 디렉토리: 본인 프로필 기록 허용, 전체 목록 조회는 관리자(byongchanjeon@gmail.com)만 허용
+    match /memberDirectory/{userId} {
+      allow read: if request.auth != null && (
+        request.auth.uid == userId ||
+        (request.auth.token.email == 'byongchanjeon@gmail.com' && request.auth.token.email_verified == true)
+      );
+      allow create, update: if request.auth != null && request.auth.uid == userId;
+      allow delete: if request.auth != null && (
+        request.auth.uid == userId ||
+        (request.auth.token.email == 'byongchanjeon@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    // 버그 제보 및 수정 요청: 작성자 본인 및 관리자만 읽기/삭제 가능, 답변/상태변경은 관리자만 허용
+    match /feedbackReports/{reportId} {
+      allow read: if request.auth != null && (
+        resource.data.uid == request.auth.uid ||
+        (request.auth.token.email == 'byongchanjeon@gmail.com' && request.auth.token.email_verified == true)
+      );
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == '접수대기';
+      allow update: if request.auth != null
+        && request.auth.token.email == 'byongchanjeon@gmail.com'
+        && request.auth.token.email_verified == true;
+      allow delete: if request.auth != null && (
+        resource.data.uid == request.auth.uid ||
+        (request.auth.token.email == 'byongchanjeon@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    // 공지사항과 이용가이드: 로그인 여부와 관계없이 조회, 관리자만 작성/수정/삭제
+    match /infoContents/{contentId} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.token.email == 'byongchanjeon@gmail.com'
+        && request.auth.token.email_verified == true
+        && request.resource.data.type in ['notice', 'guide']
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.content is string
+        && request.resource.data.content.size() > 0;
+      allow delete: if request.auth != null
+        && request.auth.token.email == 'byongchanjeon@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    // 삭제 기록: 기존 세션 종료를 감지하고 이후 재로그인을 허용하는 데 사용
+    match /revokedAccounts/{userId} {
+      allow read: if request.auth != null && (
+        request.auth.uid == userId ||
+        (request.auth.token.email == 'byongchanjeon@gmail.com' && request.auth.token.email_verified == true)
+      );
+      allow create, update: if request.auth != null && (
+        request.auth.uid == userId ||
+        (request.auth.token.email == 'byongchanjeon@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    // 회선 및 PIN 메타 데이터: 본인만 생성/수정 가능, 관리자는 전체 삭제를 위해 읽기/삭제 가능
+    match /users/{userId}/{document=**} {
+      allow read, delete: if request.auth != null && (
+        request.auth.uid == userId ||
+        (request.auth.token.email == 'byongchanjeon@gmail.com' && request.auth.token.email_verified == true)
+      );
+      allow create, update: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

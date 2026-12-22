@@ -1,0 +1,108 @@
+import React, { useEffect } from 'react';
+import { X } from 'lucide-react';
+
+interface ModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  children: React.ReactNode;
+  maxWidthClass?: string;
+  fullScreen?: boolean;
+  footer?: React.ReactNode;
+  captureRef?: React.RefObject<HTMLDivElement | null>;
+}
+
+export function Modal({
+  isOpen,
+  onClose,
+  title,
+  subtitle,
+  children,
+  maxWidthClass = 'max-w-2xl',
+  fullScreen = false,
+  footer,
+  captureRef,
+}: ModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className={`fixed inset-0 z-50 h-dvh flex items-center justify-center bg-black/75 backdrop-blur-xs ${
+        fullScreen
+          ? 'p-0'
+          : 'px-3 sm:px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-4'
+      }`}
+    >
+      <div
+        ref={captureRef}
+        className={`w-full bg-slate-900 flex flex-col overflow-hidden ${
+          fullScreen
+            ? 'h-full max-h-full rounded-none border-0'
+            : `${maxWidthClass} rounded-2xl shadow-2xl border border-slate-800 max-h-full sm:max-h-[90dvh]`
+        }`}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div
+          className={`shrink-0 flex items-start justify-between border-b border-slate-800 bg-slate-900/95 ${
+            fullScreen
+              ? 'px-5 sm:px-8 py-4 pt-[max(1rem,env(safe-area-inset-top))]'
+              : 'px-5 py-4'
+          }`}
+        >
+          <div className={fullScreen ? 'max-w-7xl w-full mx-auto flex items-start justify-between gap-4' : 'w-full flex items-start justify-between gap-4'}>
+            <div>
+              <h2 className="text-lg font-bold text-slate-100">{title}</h2>
+              {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              data-share-hide="true"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors shrink-0"
+              aria-label="닫기"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
+            fullScreen
+              ? `px-5 sm:px-8 py-6 ${footer ? '' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'}`
+              : 'px-5 py-4'
+          }`}
+        >
+          <div className={fullScreen ? 'max-w-7xl mx-auto' : ''}>{children}</div>
+        </div>
+        {footer && (
+          <div
+            className={`shrink-0 border-t border-slate-800 bg-slate-900/95 ${
+              fullScreen
+                ? 'px-5 sm:px-8 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]'
+                : 'px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:py-3.5'
+            }`}
+          >
+            <div className={fullScreen ? 'max-w-7xl mx-auto' : ''}>{footer}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
