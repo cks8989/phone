@@ -219,11 +219,7 @@ export function PinLockScreen({
             )}
           </div>
           <h2 className="text-xl font-bold text-slate-100">
-            {mode === 'setup'
-              ? '6자리 보안 PIN 설정'
-              : showBiometricPrompt
-                ? '생체 인증 잠금 해제'
-                : '보안 PIN 입력'}
+            {mode === 'setup' ? '6자리 보안 PIN 설정' : '회선 매니저 잠금 해제'}
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
             {mode === 'setup'
