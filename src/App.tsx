@@ -204,6 +204,7 @@ export function App() {
   );
   const [biometricToggling, setBiometricToggling] = useState(false);
   const [canBiometricUnlock, setCanBiometricUnlock] = useState(false);
+  const [autoPromptBiometric, setAutoPromptBiometric] = useState(false);
   const isBiometricCeremonyRef = useRef(false);
   const [isMobileHeaderVisible, setIsMobileHeaderVisible] = useState(true);
   const [theme, setTheme] = useState<AppTheme>(() => getSavedTheme());
@@ -714,6 +715,7 @@ export function App() {
             setCarrierLines([]);
             setMvnoLines([]);
             setCanBiometricUnlock(true);
+            setAutoPromptBiometric(true);
             setPinGate('unlock');
             setIsLoaded(true);
             return;
@@ -723,6 +725,7 @@ export function App() {
             setCarrierLines(autoUnlocked.carrierLines);
             setMvnoLines(autoUnlocked.mvnoLines);
             setCanBiometricUnlock(false);
+            setAutoPromptBiometric(false);
             setPinGate('none');
             setIsLoaded(true);
             return;
@@ -734,6 +737,7 @@ export function App() {
           setCarrierLines([]);
           setMvnoLines([]);
           setCanBiometricUnlock(false);
+          setAutoPromptBiometric(false);
           setPinCounts({
             carrier: status.existingCarrierCount,
             mvno: status.existingMvnoCount,
@@ -1079,6 +1083,7 @@ export function App() {
     let cancelled = false;
     setBiometricEnabled(hasBiometricCredential(userUid));
     setCanBiometricUnlock(false);
+    setAutoPromptBiometric(false);
     void isBiometricSupported().then((supported) => {
       if (!cancelled) {
         setBiometricSupported(supported);
@@ -1128,6 +1133,7 @@ export function App() {
       setIsChangePinModalOpen(false);
       setIsNotificationOpen(false);
       setCanBiometricUnlock(Boolean(canBio));
+      setAutoPromptBiometric(Boolean(canBio));
       setPinGate('unlock');
       showToast(
         canBio
@@ -1243,6 +1249,7 @@ export function App() {
       clearBiometricCredential(user.uid);
       setBiometricEnabled(false);
       setCanBiometricUnlock(false);
+      setAutoPromptBiometric(false);
       showToast('생체 인증 잠금 해제가 해제되었습니다.');
       return;
     }
@@ -1316,6 +1323,7 @@ export function App() {
     setCarrierLines([]);
     setMvnoLines([]);
     setCanBiometricUnlock(false);
+    setAutoPromptBiometric(false);
     setPinGate('none');
     clearAllUiState();
     setActiveTab('dashboard');
@@ -1337,17 +1345,19 @@ export function App() {
       setCarrierLines([]);
       setMvnoLines([]);
       setCanBiometricUnlock(true);
+      setAutoPromptBiometric(false);
       setPinGate('unlock');
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
       setIsNotificationOpen(false);
-      showToast('생체 인증 또는 6자리 PIN으로 잠겼습니다.');
+      showToast('잠금 상태입니다. 생체 인증 또는 PIN으로 해제하세요.');
       return;
     }
     storageService.lockSession();
     setCarrierLines([]);
     setMvnoLines([]);
     setCanBiometricUnlock(false);
+    setAutoPromptBiometric(false);
     setPinGate('unlock');
     setIsMobileMenuOpen(false);
     setIsChangePinModalOpen(false);
@@ -1373,6 +1383,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
       clearBiometricCredential(user.uid);
       setBiometricEnabled(false);
       setCanBiometricUnlock(false);
+      setAutoPromptBiometric(false);
       saveLocalAutoPinLockEnabled(user.uid, false);
       clearAllUiState();
       await finishAccountDeletion();
@@ -1404,6 +1415,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
       setCarrierLines(result.carrierLines);
       setMvnoLines(result.mvnoLines);
       setCanBiometricUnlock(false);
+      setAutoPromptBiometric(false);
       setPinGate('none');
       if (result.migratedFromLocal) {
         showToast(
@@ -1430,6 +1442,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
       setCarrierLines(result.carrierLines);
       setMvnoLines(result.mvnoLines);
       setCanBiometricUnlock(false);
+      setAutoPromptBiometric(false);
       setPinGate('none');
       if (result.migratedFromLocal) {
         showToast(
@@ -1466,6 +1479,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
       setCarrierLines(result.carrierLines);
       setMvnoLines(result.mvnoLines);
       setCanBiometricUnlock(false);
+      setAutoPromptBiometric(false);
       setPinGate('none');
     } catch (err) {
       if (err instanceof PinSessionStaleError) {
@@ -1495,6 +1509,8 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
       setCanBiometricUnlock(false);
       setCarrierLines([]);
       setMvnoLines([]);
+      setCanBiometricUnlock(false);
+      setAutoPromptBiometric(false);
       setPinCounts({ carrier: 0, mvno: 0 });
       setPinGate('setup');
       showToast('기존 데이터가 초기화되었습니다. 새 6자리 PIN을 설정하세요.');
@@ -1514,6 +1530,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
       setCarrierLines([]);
       setMvnoLines([]);
       setCanBiometricUnlock(false);
+      setAutoPromptBiometric(false);
       setPinGate('unlock');
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
@@ -1785,6 +1802,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
           existingMvnoCount={pinCounts.mvno}
           isSubmitting={pinSubmitting}
           canBiometricUnlock={canBiometricUnlock}
+          autoPromptBiometric={autoPromptBiometric}
           onBiometricUnlock={handleBiometricUnlock}
           onSetupPin={handleSetupPin}
           onUnlockPin={handleUnlockPin}
@@ -2493,6 +2511,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
               existingMvnoCount={pinCounts.mvno}
               isSubmitting={pinSubmitting}
               canBiometricUnlock={canBiometricUnlock}
+              autoPromptBiometric={autoPromptBiometric}
               onBiometricUnlock={handleBiometricUnlock}
               onSetupPin={handleSetupPin}
               onUnlockPin={handleUnlockPin}

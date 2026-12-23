@@ -17,6 +17,7 @@ interface PinLockScreenProps {
   existingMvnoCount: number;
   isSubmitting: boolean;
   canBiometricUnlock?: boolean;
+  autoPromptBiometric?: boolean;
   onBiometricUnlock?: () => Promise<void>;
   onSetupPin: (pin: string) => Promise<void>;
   onUnlockPin: (pin: string) => Promise<void>;
@@ -31,6 +32,7 @@ export function PinLockScreen({
   existingMvnoCount,
   isSubmitting,
   canBiometricUnlock = false,
+  autoPromptBiometric = false,
   onBiometricUnlock,
   onSetupPin,
   onUnlockPin,
@@ -92,7 +94,7 @@ export function PinLockScreen({
     setUnlockMethod(canBio ? 'biometric' : 'pin');
     autoAttemptedRef.current = false;
 
-    if (!canBio) return;
+    if (!canBio || !autoPromptBiometric) return;
 
     const timerId = window.setTimeout(() => {
       if (autoAttemptedRef.current || submittingRef.current || isSubmitting) return;
@@ -103,7 +105,7 @@ export function PinLockScreen({
     return () => {
       window.clearTimeout(timerId);
     };
-  }, [mode, canBiometricUnlock]);
+  }, [mode, canBiometricUnlock, autoPromptBiometric]);
 
   useEffect(() => {
     if (showBiometricPrompt) return;
