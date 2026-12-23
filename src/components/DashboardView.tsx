@@ -5,13 +5,11 @@ import {
   Coins,
   Gift,
   PhoneCall,
-  ShieldAlert,
   Smartphone,
 } from 'lucide-react';
 import { CarrierLine, CarrierNetworkType, MvnoLine } from '../types/line';
 import {
   calculateMonthlyCashflow,
-  estimateCarrierPenalty,
   formatCurrency,
   getCurrentPlanInfo,
   getEffectivePaybacks,
@@ -69,9 +67,6 @@ export function DashboardView({
   // 일반 회선 KPI
   const activeCarrierLines = carrierLines.filter((l) => l.status === '유지중');
   const suspendedCarrierCount = carrierLines.filter((l) => l.status === '정지').length;
-  const totalEstimatedPenalty = carrierLines
-    .filter((l) => l.status !== '해지완료')
-    .reduce((sum, line) => sum + estimateCarrierPenalty(line).effectivePenalty, 0);
 
   // 쌀먹 회선 KPI
   const activeMvnoLines = mvnoLines.filter((l) => l.status !== '해지완료');
@@ -176,7 +171,7 @@ export function DashboardView({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-400">유지 중인 일반 회선</span>
@@ -200,23 +195,6 @@ export function DashboardView({
           </div>
 
           <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-400">당월 해지 시 예상 위약금</span>
-              <div className="p-2 rounded-xl bg-rose-500/15 text-rose-400">
-                <ShieldAlert className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <span className="text-2xl font-bold text-rose-400">
-                {formatCurrency(totalEstimatedPenalty)}
-              </span>
-            </div>
-            <p className="mt-1.5 text-xs text-slate-500">
-              오늘 기준 추정치 및 수동 입력값 합산
-            </p>
-          </div>
-
-          <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm sm:col-span-2 lg:col-span-1">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-400">30일 내 만료·변경 임박</span>
               <div className="p-2 rounded-xl bg-amber-500/15 text-amber-400">
