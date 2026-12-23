@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { CarrierLine, CarrierNetworkType, MvnoLine } from '../types/line';
 import {
-  calculateCohortProfit,
   calculateMonthlyCashflow,
   estimateCarrierPenalty,
   formatCurrency,
@@ -19,7 +18,6 @@ import {
   getPaybackMonths,
   getPayoutDateSortKeyForMonth,
   isNonCashPaybackItem,
-  summarizeMvnoPaybacks,
 } from '../utils/calculations';
 import { getCurrentYearMonth, getRemainingDays, getTodayISO } from '../utils/date';
 import { CarrierBadge, DDayBadge } from './common/Badges';
@@ -78,14 +76,6 @@ export function DashboardView({
   // 쌀먹 회선 KPI
   const activeMvnoLines = mvnoLines.filter((l) => l.status !== '해지완료');
   const currentMonthCashflow = calculateMonthlyCashflow(mvnoLines, currentMonth);
-  const currentMonthCohort = calculateCohortProfit(mvnoLines, currentMonth);
-  const pendingPaybackLines = mvnoLines.filter(
-    (l) => l.status !== '해지완료' && summarizeMvnoPaybacks(l).pendingPaybackAmount > 0
-  );
-  const pendingPaybackTotal = pendingPaybackLines.reduce(
-    (sum, l) => sum + summarizeMvnoPaybacks(l).pendingPaybackAmount,
-    0
-  );
 
   // 30일 내 만료/변경 가능 임박 회선 목록 (일반 회선)
   const carrierUpcomingEvents: UpcomingCarrierEventItem[] = [];
@@ -124,7 +114,7 @@ export function DashboardView({
 
   carrierUpcomingEvents.sort((a, b) => a.remainingDays - b.remainingDays);
 
-  // 30일 내 미수령 쌀먹 페이백 지급 임박 목록
+  // 7일 내 미수령 쌀먹 페이백 지급 임박 목록
   const todayISO = getTodayISO();
   const upcomingMvnoPaybacks: UpcomingMvnoPaybackItem[] = [];
 
@@ -138,7 +128,7 @@ export function DashboardView({
         const payoutDate = getPayoutDateSortKeyForMonth(item, ym);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(payoutDate)) continue;
         const days = getRemainingDays(payoutDate, todayISO);
-        if (days >= 0 && days <= 30) {
+        if (days >= 0 && days <= 7) {
           const isNonCash = isNonCashPaybackItem(item);
           upcomingMvnoPaybacks.push({
             id: `${line.id}-${item.id}-${ym}`,
@@ -316,7 +306,7 @@ export function DashboardView({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-400">유지 중인 쌀먹 회선</span>
@@ -338,52 +328,29 @@ export function DashboardView({
           <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-400">
-                이번 달({currentMonth}) 예상 순수익
+                이번 달({currentMonth}) 페이백 현황
               </span>
-              <div className="p-2 rounded-xl bg-sky-500/15 text-sky-400">
-                <Coins className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <span
-                className={`text-2xl font-bold ${
-                  currentMonthCashflow.netCashflow >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
-                {currentMonthCashflow.netCashflow >= 0 ? '+' : ''}
-                {formatCurrency(currentMonthCashflow.netCashflow)}
-              </span>
-            </div>
-            <p className="mt-1.5 text-xs text-slate-500">
-              지급월 현금흐름 기준 (가입월 기수 기준:{' '}
-              {currentMonthCohort.totalExpectedNetProfit >= 0 ? '+' : ''}
-              {formatCurrency(currentMonthCohort.totalExpectedNetProfit)})
-            </p>
-          </div>
-
-          <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm sm:col-span-2 lg:col-span-1">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-400">페이백 미수령(지급대기)</span>
-              <div className="p-2 rounded-xl bg-amber-500/15 text-amber-400">
+              <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400">
                 <Gift className="w-5 h-5" />
               </div>
             </div>
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-amber-400">
-                {formatCurrency(pendingPaybackTotal)}
+            <div className="mt-3 flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-2xl font-bold text-indigo-300" title="수령완료">
+                {formatCurrency(currentMonthCashflow.receivedPaybackSum)}
               </span>
-              <span className="text-sm font-semibold text-slate-300">
-                ({pendingPaybackLines.length}회선)
+              <span className="text-base text-slate-500 font-normal">/</span>
+              <span className="text-2xl font-bold text-emerald-400" title="전체페이백">
+                {formatCurrency(currentMonthCashflow.paybackSum)}
               </span>
             </div>
             <p className="mt-1.5 text-xs text-slate-500">
-              지급 여부 미체크 및 해지 전 회선 기준
+              수령완료 / 전체페이백 ({currentMonthCashflow.paybackEntries.length}건)
             </p>
           </div>
         </div>
         </section>
 
-        {/* 30일 내 쌀먹 회선 페이백 지급 임박 일정 */}
+        {/* 7일 내 쌀먹 회선 페이백 지급 임박 일정 */}
         <section className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -391,6 +358,7 @@ export function DashboardView({
               <h3 className="font-semibold text-slate-100 text-sm sm:text-base truncate">
                 쌀먹 회선 페이백 지급 임박 일정
               </h3>
+              <span className="text-[11px] text-slate-400 shrink-0">(7일 이내)</span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {upcomingMvnoPaybackTotal > 0 && (
@@ -406,7 +374,7 @@ export function DashboardView({
 
           {upcomingMvnoPaybacks.length === 0 ? (
             <div className="p-8 text-center text-sm text-slate-500">
-              30일 이내 지급 예정인 미수령 쌀먹 페이백 일정이 없습니다.
+              7일 이내 지급 예정인 미수령 쌀먹 페이백 일정이 없습니다.
             </div>
           ) : (
             <ul className="divide-y divide-slate-800">
