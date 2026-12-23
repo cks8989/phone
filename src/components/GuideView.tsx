@@ -7,7 +7,9 @@ import {
   Coins,
   Database,
   FileDown,
+  Fingerprint,
   Image,
+  KeyRound,
   LayoutDashboard,
   LockKeyhole,
   Search,
@@ -169,102 +171,106 @@ export function GuideView({
 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <Smartphone className="h-4 w-4 text-indigo-400" />
-          <h3 className="text-base font-bold text-slate-100">홈 화면에 앱으로 설치하기</h3>
+          <Fingerprint className="h-4 w-4 text-emerald-400" />
+          <h3 className="text-base font-bold text-slate-100">생체 인증 잠금 해제</h3>
         </div>
         <p className="text-xs leading-5 text-slate-400">
-          회선 매니저는 설치형 PWA 앱으로 사용할 수 있습니다. 홈 화면 아이콘으로 실행하면
-          주소창 없이 더 넓은 화면으로 빠르게 이용할 수 있습니다.
+          Face ID · 지문 등 기기의 생체 인증을 등록해 두면 잠금 상태에서 매번 6자리 PIN을
+          입력하지 않고도 빠르게 잠금을 해제할 수 있습니다.
         </p>
         <div className="grid gap-3 lg:grid-cols-3">
           <article className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-bold text-slate-100">iPhone · Safari</h4>
-              <span className="rounded-full bg-indigo-500/15 px-2 py-1 text-[10px] font-semibold text-indigo-300">
-                iOS
-              </span>
-            </div>
-            <ol className="mt-3 space-y-2.5 text-xs leading-5 text-slate-400">
-              <li className="flex gap-2">
-                <strong className="text-indigo-300">1</strong>
-                Safari에서 <span className="text-slate-200">phone.ckeis.com</span>을 엽니다.
-              </li>
-              <li className="flex gap-2">
-                <strong className="text-indigo-300">2</strong>
-                하단 공유 버튼을 누릅니다.
-              </li>
-              <li className="flex gap-2">
-                <strong className="text-indigo-300">3</strong>
-                <span>
-                  메뉴에서 <strong className="text-slate-200">홈 화면에 추가</strong> → 오른쪽 위{' '}
-                  <strong className="text-slate-200">추가</strong>를 선택합니다.
-                </span>
-              </li>
-            </ol>
-          </article>
-
-          <article className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-bold text-slate-100">Galaxy · Samsung Internet</h4>
-              <span className="rounded-full bg-sky-500/15 px-2 py-1 text-[10px] font-semibold text-sky-300">
-                Android
-              </span>
-            </div>
-            <ol className="mt-3 space-y-2.5 text-xs leading-5 text-slate-400">
-              <li className="flex gap-2">
-                <strong className="text-sky-300">1</strong>
-                삼성 인터넷에서 회선 매니저 사이트를 엽니다.
-              </li>
-              <li className="flex gap-2">
-                <strong className="text-sky-300">2</strong>
-                <span>
-                  주소창 오른쪽에 표시되는 <strong className="text-slate-200">앱 설치 아이콘</strong>
-                  (아래 화살표 또는 스마트폰 모양)을 누릅니다.
-                </span>
-              </li>
-              <li className="flex gap-2">
-                <strong className="text-sky-300">3</strong>
-                <span>
-                  설치 안내에서 <strong className="text-slate-200">설치</strong> 또는{' '}
-                  <strong className="text-slate-200">추가</strong>를 눌러 완료합니다.
-                </span>
-              </li>
-            </ol>
-            <p className="mt-3 border-t border-slate-800 pt-3 text-[11px] leading-4 text-slate-500">
-              주소창 아이콘이 보이지 않으면 아래 메뉴(세 줄) →{' '}
-              <strong className="text-slate-300">홈 화면에 추가</strong>를 사용하세요.
-            </p>
-          </article>
-
-          <article className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-bold text-slate-100">Galaxy · Chrome</h4>
+              <h4 className="text-sm font-bold text-slate-100">1. 생체 인증 등록</h4>
               <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-[10px] font-semibold text-emerald-300">
-                Android
+                설정
               </span>
             </div>
             <ol className="mt-3 space-y-2.5 text-xs leading-5 text-slate-400">
               <li className="flex gap-2">
                 <strong className="text-emerald-300">1</strong>
-                Chrome에서 회선 매니저 사이트를 엽니다.
+                먼저 6자리 보안 PIN으로 잠금 해제를 완료합니다.
               </li>
               <li className="flex gap-2">
                 <strong className="text-emerald-300">2</strong>
-                오른쪽 위 점 3개 메뉴를 누릅니다.
+                <span>
+                  좌측 사이드바(PC) 또는 햄버거 메뉴(모바일)에서{' '}
+                  <strong className="text-slate-200">생체 인증 잠금 해제</strong> 스위치를 켭니다.
+                </span>
               </li>
               <li className="flex gap-2">
                 <strong className="text-emerald-300">3</strong>
-                <span>
-                  <strong className="text-slate-200">홈 화면에 추가</strong> 또는{' '}
-                  <strong className="text-slate-200">앱 설치</strong>를 선택한 뒤 확인합니다.
-                </span>
+                기기의 Face ID · 지문 인증을 통과하면 등록이 완료됩니다.
               </li>
             </ol>
+            <p className="mt-3 border-t border-slate-800 pt-3 text-[11px] leading-4 text-slate-500">
+              플랫폼 생체 인증을 지원하지 않는 기기·브라우저에서는 스위치가 비활성화됩니다.
+            </p>
+          </article>
+
+          <article className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-slate-100">2. 잠금 활성화 조건</h4>
+              <span className="rounded-full bg-indigo-500/15 px-2 py-1 text-[10px] font-semibold text-indigo-300">
+                동작 기준
+              </span>
+            </div>
+            <ul className="mt-3 space-y-2.5 text-xs leading-5 text-slate-400">
+              <li className="flex gap-2">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                <span>
+                  <strong className="text-slate-200">10분 미사용 자동 잠금:</strong> 생체 인증이
+                  등록되어 있고 <strong className="text-slate-200">자동 PIN 잠금</strong>이 켜져
+                  있을 때 10분 이상 사용이 없으면 잠금이 활성화됩니다.
+                </span>
+              </li>
+              <li className="flex gap-2">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                <span>
+                  <strong className="text-slate-200">즉시 잠금 버튼:</strong> 메뉴의{' '}
+                  <strong className="text-slate-200">잠금</strong> /{' '}
+                  <strong className="text-slate-200">PIN 잠금</strong> 버튼을 눌러 즉시 잠금을
+                  걸었을 때 활성화됩니다.
+                </span>
+              </li>
+            </ul>
+            <p className="mt-3 border-t border-slate-800 pt-3 text-[11px] leading-4 text-slate-500">
+              자동 PIN 잠금이 꺼져 있으면 생체 인증이 켜져 있어도 10분 미사용 잠금은 동작하지
+              않습니다.
+            </p>
+          </article>
+
+          <article className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-slate-100">3. 잠금 해제 및 PIN 전환</h4>
+              <span className="rounded-full bg-sky-500/15 px-2 py-1 text-[10px] font-semibold text-sky-300">
+                폴백 지원
+              </span>
+            </div>
+            <ul className="mt-3 space-y-2.5 text-xs leading-5 text-slate-400">
+              <li className="flex gap-2">
+                <Fingerprint className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span>
+                  잠금 화면(<strong className="text-slate-200">회선 매니저 잠금 해제</strong>)에서{' '}
+                  <strong className="text-slate-200">생체 인증으로 해제</strong>를 누르면 Face ID ·
+                  지문으로 바로 해제됩니다.
+                </span>
+              </li>
+              <li className="flex gap-2">
+                <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
+                <span>
+                  생체 인증을 취소·실패하거나 PIN 입력을 원할 때는{' '}
+                  <strong className="text-slate-200">PIN으로 해제</strong>를 눌러 기존 6자리
+                  PIN으로 즉시 해제할 수 있습니다.
+                </span>
+              </li>
+            </ul>
           </article>
         </div>
-        <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-xs leading-5 text-slate-300">
-          설치 직후 홈 화면 아이콘과 브라우저의 저장 공간이 분리될 수 있으므로, 처음 실행할 때
-          Google 로그인과 6자리 PIN 확인을 한 번 더 해야 할 수 있습니다.
+        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-xs leading-5 text-slate-300">
+          생체 인증은 기존 6자리 PIN 암호화 키를 대체하지 않으며, PIN 원문이나 복호화 키를 별도
+          저장하지 않습니다. 앱을 완전히 종료한 뒤 처음 다시 실행하거나 다른 기기에서 로그인할
+          때는 기존처럼 6자리 PIN으로 잠금을 해제해 주세요.
         </div>
       </section>
 
