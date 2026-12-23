@@ -671,7 +671,7 @@ export class FirestoreStorageService implements StorageService {
   }
 
   async tryAutoUnlockFromSession(options?: {
-    holdForBiometric?: boolean;
+    allowBiometricOnExpiry?: boolean;
   }): Promise<InitializeStorageResult | 'biometric_pending' | null> {
     const cachedKey = await loadSessionCryptoKey(this.uid);
     if (!cachedKey) return null;
@@ -687,12 +687,6 @@ export class FirestoreStorageService implements StorageService {
       pinCheck?: PinCheckData;
       pinVersion?: string;
     };
-    const effectiveAutoLock = loadLocalAutoPinLockEnabled(this.uid);
-
-    if (effectiveAutoLock && isSessionActivityExpired(this.uid)) {
-      clearSessionCryptoKey(this.uid);
-      return null;
-    }
 
     if (!meta.pinSalt || !meta.pinCheck) {
       clearSessionCryptoKey(this.uid);
@@ -705,13 +699,19 @@ export class FirestoreStorageService implements StorageService {
       return null;
     }
 
-    this.pinVersion = meta.pinVersion || null;
-    if (options?.holdForBiometric) {
-      this.lockedMemoryKey = cachedKey;
-      this.cryptoKey = null;
-      return 'biometric_pending';
+    const effectiveAutoLock = loadLocalAutoPinLockEnabled(this.uid);
+    if (effectiveAutoLock && isSessionActivityExpired(this.uid)) {
+      clearSessionCryptoKey(this.uid);
+      if (options?.allowBiometricOnExpiry) {
+        this.pinVersion = meta.pinVersion || null;
+        this.lockedMemoryKey = cachedKey;
+        this.cryptoKey = null;
+        return 'biometric_pending';
+      }
+      return null;
     }
 
+    this.pinVersion = meta.pinVersion || null;
     this.cryptoKey = cachedKey;
     this.lockedMemoryKey = null;
     touchSessionActivity(this.uid);

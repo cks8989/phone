@@ -706,7 +706,7 @@ export function App() {
           const bioSupported = hasBioCred ? await isBiometricSupported() : false;
           if (cancelled) return;
           const autoUnlocked = await storageService.tryAutoUnlockFromSession({
-            holdForBiometric: hasBioCred && bioSupported,
+            allowBiometricOnExpiry: hasBioCred && bioSupported,
           });
           if (cancelled) return;
           if (autoUnlocked === 'biometric_pending') {
@@ -1097,49 +1097,6 @@ export function App() {
       !isLoaded ||
       !user ||
       !isPinUnlocked ||
-      !biometricSupported ||
-      !biometricEnabled ||
-      !(storageService instanceof FirestoreStorageService)
-    ) {
-      return;
-    }
-
-    const handleVisibilityLock = () => {
-      if (document.visibilityState !== 'hidden' || isBiometricCeremonyRef.current) {
-        return;
-      }
-      if (!storageService.lockMemoryForBiometric()) {
-        return;
-      }
-      setCarrierLines([]);
-      setMvnoLines([]);
-      setMemberCount(undefined);
-      setMemberWithLineCount(undefined);
-      setIsMobileMenuOpen(false);
-      setIsChangePinModalOpen(false);
-      setIsNotificationOpen(false);
-      setCanBiometricUnlock(true);
-      setPinGate('unlock');
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityLock);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityLock);
-    };
-  }, [
-    isLoaded,
-    user,
-    isPinUnlocked,
-    biometricSupported,
-    biometricEnabled,
-    storageService,
-  ]);
-
-  useEffect(() => {
-    if (
-      !isLoaded ||
-      !user ||
-      !isPinUnlocked ||
       !autoPinLockEnabled ||
       !(storageService instanceof FirestoreStorageService)
     ) {
@@ -1155,7 +1112,14 @@ export function App() {
     const lockForInactivity = () => {
       if (locked) return;
       locked = true;
-      storageService.lockSession();
+      const canBio =
+        biometricSupported &&
+        biometricEnabled &&
+        hasBiometricCredential(user.uid) &&
+        storageService.lockMemoryForBiometric();
+      if (!canBio) {
+        storageService.lockSession();
+      }
       setCarrierLines([]);
       setMvnoLines([]);
       setMemberCount(undefined);
@@ -1163,9 +1127,13 @@ export function App() {
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
       setIsNotificationOpen(false);
-      setCanBiometricUnlock(false);
+      setCanBiometricUnlock(Boolean(canBio));
       setPinGate('unlock');
-      showToast('10분 동안 활동이 없어 보안 PIN으로 자동 잠금되었습니다.');
+      showToast(
+        canBio
+          ? '10분 동안 활동이 없어 잠겼습니다. 생체 인증 또는 PIN으로 해제하세요.'
+          : '10분 동안 활동이 없어 보안 PIN으로 자동 잠금되었습니다.'
+      );
     };
 
     const markActivity = () => {
@@ -1237,7 +1205,15 @@ export function App() {
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       window.clearInterval(intervalId);
     };
-  }, [isLoaded, user, isPinUnlocked, autoPinLockEnabled, storageService]);
+  }, [
+    isLoaded,
+    user,
+    isPinUnlocked,
+    autoPinLockEnabled,
+    biometricSupported,
+    biometricEnabled,
+    storageService,
+  ]);
 
   const handleToggleAutoPinLock = () => {
     const next = !autoPinLockEnabled;
@@ -2026,7 +2002,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
                       className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900/90 border border-slate-800 text-slate-300 hover:bg-slate-800/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       title={
                         biometricSupported
-                          ? '백그라운드 복귀 및 수동 잠금 시 생체 인증으로 잠금 해제'
+                          ? '10분 자동 잠금 또는 즉시 잠금 시 생체 인증으로 잠금 해제'
                           : '이 기기 또는 브라우저에서는 플랫폼 생체 인증을 지원하지 않습니다.'
                       }
                     >
@@ -2876,8 +2852,8 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
                                 : biometricToggling
                                   ? '생체 인증 등록 확인 중...'
                                   : biometricEnabled
-                                    ? '백그라운드 복귀·수동 잠금 시 사용 (켜짐)'
-                                    : 'Face ID / 지문으로 세션 잠금 해제 (꺼짐)'}
+                                    ? '10분 자동·즉시 잠금 시 사용 (켜짐)'
+                                    : 'Face ID / 지문으로 잠금 해제 (꺼짐)'}
                             </span>
                           </span>
                         </span>
