@@ -7,6 +7,7 @@ import {
   Coins,
   Database,
   Download,
+  Fingerprint,
   KeyRound,
   LayoutDashboard,
   Lock,
@@ -55,6 +56,13 @@ import {
   saveLocalAutoPinLockEnabled,
   touchSessionActivity,
 } from './utils/crypto';
+import {
+  clearBiometricCredential,
+  hasBiometricCredential,
+  isBiometricSupported,
+  registerBiometric,
+  verifyBiometric,
+} from './utils/biometric';
 import {
   getEffectivePaybacks,
   getPaybackMonths,
@@ -190,6 +198,13 @@ export function App() {
   const [autoPinLockEnabled, setAutoPinLockEnabled] = useState<boolean>(() =>
     loadLocalAutoPinLockEnabled(userUid)
   );
+  const [biometricSupported, setBiometricSupported] = useState(false);
+  const [biometricEnabled, setBiometricEnabled] = useState<boolean>(() =>
+    hasBiometricCredential(userUid)
+  );
+  const [biometricToggling, setBiometricToggling] = useState(false);
+  const [canBiometricUnlock, setCanBiometricUnlock] = useState(false);
+  const isBiometricCeremonyRef = useRef(false);
   const [isMobileHeaderVisible, setIsMobileHeaderVisible] = useState(true);
   const [theme, setTheme] = useState<AppTheme>(() => getSavedTheme());
   const [displaySortPrefs, setDisplaySortPrefs] = useState<DisplaySortPreferences>(() =>
@@ -1045,6 +1060,66 @@ export function App() {
   }, [userUid]);
 
   useEffect(() => {
+    let cancelled = false;
+    setBiometricEnabled(hasBiometricCredential(userUid));
+    setCanBiometricUnlock(false);
+    void isBiometricSupported().then((supported) => {
+      if (!cancelled) {
+        setBiometricSupported(supported);
+        if (!supported) {
+          setBiometricEnabled(false);
+        }
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userUid]);
+
+  useEffect(() => {
+    if (
+      !isLoaded ||
+      !user ||
+      !isPinUnlocked ||
+      !biometricSupported ||
+      !biometricEnabled ||
+      !(storageService instanceof FirestoreStorageService)
+    ) {
+      return;
+    }
+
+    const handleVisibilityLock = () => {
+      if (document.visibilityState !== 'hidden' || isBiometricCeremonyRef.current) {
+        return;
+      }
+      if (!storageService.lockMemoryForBiometric()) {
+        return;
+      }
+      setCarrierLines([]);
+      setMvnoLines([]);
+      setMemberCount(undefined);
+      setMemberWithLineCount(undefined);
+      setIsMobileMenuOpen(false);
+      setIsChangePinModalOpen(false);
+      setIsNotificationOpen(false);
+      setCanBiometricUnlock(true);
+      setPinGate('unlock');
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityLock);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityLock);
+    };
+  }, [
+    isLoaded,
+    user,
+    isPinUnlocked,
+    biometricSupported,
+    biometricEnabled,
+    storageService,
+  ]);
+
+  useEffect(() => {
     if (
       !isLoaded ||
       !user ||
@@ -1072,6 +1147,7 @@ export function App() {
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
       setIsNotificationOpen(false);
+      setCanBiometricUnlock(false);
       setPinGate('unlock');
       showToast('10분 동안 활동이 없어 보안 PIN으로 자동 잠금되었습니다.');
     };
@@ -1164,6 +1240,46 @@ export function App() {
     );
   };
 
+  const handleToggleBiometric = async () => {
+    if (!user?.uid || biometricToggling) return;
+    if (!biometricSupported) {
+      showToast('이 기기 또는 브라우저에서는 플랫폼 생체 인증을 지원하지 않습니다.');
+      return;
+    }
+
+    if (biometricEnabled) {
+      clearBiometricCredential(user.uid);
+      setBiometricEnabled(false);
+      setCanBiometricUnlock(false);
+      showToast('생체 인증 잠금 해제가 해제되었습니다.');
+      return;
+    }
+
+    setBiometricToggling(true);
+    isBiometricCeremonyRef.current = true;
+    try {
+      const result = await registerBiometric({
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName,
+      });
+      if (result.status === 'success') {
+        setBiometricEnabled(true);
+        showToast('생체 인증 잠금 해제가 활성화되었습니다.');
+      } else {
+        setBiometricEnabled(false);
+        if (result.message) {
+          showToast(result.message);
+        }
+      }
+    } finally {
+      setBiometricToggling(false);
+      window.setTimeout(() => {
+        isBiometricCeremonyRef.current = false;
+      }, 300);
+    }
+  };
+
   useEffect(() => {
     if (user && isPinUnlocked && storageService instanceof FirestoreStorageService) {
       const now = Date.now();
@@ -1207,6 +1323,7 @@ export function App() {
     }
     setCarrierLines([]);
     setMvnoLines([]);
+    setCanBiometricUnlock(false);
     setPinGate('none');
     clearAllUiState();
     setActiveTab('dashboard');
@@ -1219,9 +1336,26 @@ export function App() {
 
   const handleLockSession = () => {
     if (!(storageService instanceof FirestoreStorageService)) return;
+    if (
+      biometricSupported &&
+      biometricEnabled &&
+      hasBiometricCredential(user?.uid) &&
+      storageService.lockMemoryForBiometric()
+    ) {
+      setCarrierLines([]);
+      setMvnoLines([]);
+      setCanBiometricUnlock(true);
+      setPinGate('unlock');
+      setIsMobileMenuOpen(false);
+      setIsChangePinModalOpen(false);
+      setIsNotificationOpen(false);
+      showToast('생체 인증 또는 6자리 PIN으로 잠겼습니다.');
+      return;
+    }
     storageService.lockSession();
     setCarrierLines([]);
     setMvnoLines([]);
+    setCanBiometricUnlock(false);
     setPinGate('unlock');
     setIsMobileMenuOpen(false);
     setIsChangePinModalOpen(false);
@@ -1244,6 +1378,9 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
       prepareAccountDeletion();
       await storageService.deleteOwnAccountData();
       clearSessionCryptoKey(user.uid);
+      clearBiometricCredential(user.uid);
+      setBiometricEnabled(false);
+      setCanBiometricUnlock(false);
       saveLocalAutoPinLockEnabled(user.uid, false);
       clearAllUiState();
       await finishAccountDeletion();
@@ -1274,6 +1411,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
       }
       setCarrierLines(result.carrierLines);
       setMvnoLines(result.mvnoLines);
+      setCanBiometricUnlock(false);
       setPinGate('none');
       if (result.migratedFromLocal) {
         showToast(
@@ -1299,6 +1437,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
       }
       setCarrierLines(result.carrierLines);
       setMvnoLines(result.mvnoLines);
+      setCanBiometricUnlock(false);
       setPinGate('none');
       if (result.migratedFromLocal) {
         showToast(
@@ -1312,11 +1451,56 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
     }
   };
 
+  const handleBiometricUnlock = async () => {
+    if (!(storageService instanceof FirestoreStorageService)) return;
+    setPinSubmitting(true);
+    isBiometricCeremonyRef.current = true;
+    try {
+      const verifyResult = await verifyBiometric(user?.uid);
+      if (verifyResult.status !== 'success') {
+        if (verifyResult.status === 'not_registered') {
+          setBiometricEnabled(false);
+          setCanBiometricUnlock(false);
+        }
+        throw new Error(verifyResult.message || '생체 인증에 실패했습니다.');
+      }
+
+      const result = await storageService.resumeMemoryWithBiometric();
+      const pendingVersion = pendingPinUpdateVersionRef.current;
+      if (pendingVersion && pendingVersion !== APP_VERSION) {
+        const reloaded = await reloadWithCacheBust(pendingVersion);
+        if (reloaded) return;
+      }
+      setCarrierLines(result.carrierLines);
+      setMvnoLines(result.mvnoLines);
+      setCanBiometricUnlock(false);
+      setPinGate('none');
+    } catch (err) {
+      if (err instanceof PinSessionStaleError) {
+        setCarrierLines([]);
+        setMvnoLines([]);
+        setCanBiometricUnlock(false);
+        setPinGate('unlock');
+        showToast(err.message);
+        return;
+      }
+      throw err;
+    } finally {
+      setPinSubmitting(false);
+      window.setTimeout(() => {
+        isBiometricCeremonyRef.current = false;
+      }, 300);
+    }
+  };
+
   const handleResetPinData = async () => {
     if (!(storageService instanceof FirestoreStorageService)) return;
     setPinSubmitting(true);
     try {
       await storageService.resetPinAndClearAllData();
+      clearBiometricCredential(user?.uid);
+      setBiometricEnabled(false);
+      setCanBiometricUnlock(false);
       setCarrierLines([]);
       setMvnoLines([]);
       setPinCounts({ carrier: 0, mvno: 0 });
@@ -1337,6 +1521,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
     if (err instanceof PinSessionStaleError) {
       setCarrierLines([]);
       setMvnoLines([]);
+      setCanBiometricUnlock(false);
       setPinGate('unlock');
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
@@ -1607,6 +1792,8 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
           existingCarrierCount={pinCounts.carrier}
           existingMvnoCount={pinCounts.mvno}
           isSubmitting={pinSubmitting}
+          canBiometricUnlock={canBiometricUnlock}
+          onBiometricUnlock={handleBiometricUnlock}
           onSetupPin={handleSetupPin}
           onUnlockPin={handleUnlockPin}
           onResetPinData={handleResetPinData}
@@ -1792,27 +1979,67 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
                   </div>
                 )}
                 {isPinUnlocked && storageService instanceof FirestoreStorageService && (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoPinLockEnabled}
-                    onClick={handleToggleAutoPinLock}
-                    className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900/90 border border-slate-800 text-slate-300 hover:bg-slate-800/80 transition-colors"
-                    title="10분 동안 미사용 시 자동 PIN 잠금 여부"
-                  >
-                    <span className="truncate">10분 미사용 자동 잠금</span>
-                    <span
-                      className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-                        autoPinLockEnabled ? 'bg-indigo-600' : 'bg-slate-700'
-                      }`}
+                  <>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={autoPinLockEnabled}
+                      onClick={handleToggleAutoPinLock}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900/90 border border-slate-800 text-slate-300 hover:bg-slate-800/80 transition-colors"
+                      title="10분 동안 미사용 시 자동 PIN 잠금 여부"
                     >
+                      <span className="truncate">10분 미사용 자동 잠금</span>
                       <span
-                        className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
-                          autoPinLockEnabled ? 'translate-x-3.5' : 'translate-x-0.5'
+                        className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                          autoPinLockEnabled ? 'bg-indigo-600' : 'bg-slate-700'
                         }`}
-                      />
-                    </span>
-                  </button>
+                      >
+                        <span
+                          className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
+                            autoPinLockEnabled ? 'translate-x-3.5' : 'translate-x-0.5'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={biometricEnabled && biometricSupported}
+                      disabled={!biometricSupported || biometricToggling}
+                      onClick={() => void handleToggleBiometric()}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900/90 border border-slate-800 text-slate-300 hover:bg-slate-800/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      title={
+                        biometricSupported
+                          ? '백그라운드 복귀 및 수동 잠금 시 생체 인증으로 잠금 해제'
+                          : '이 기기 또는 브라우저에서는 플랫폼 생체 인증을 지원하지 않습니다.'
+                      }
+                    >
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        <Fingerprint className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span className="truncate">생체 인증 잠금 해제</span>
+                      </span>
+                      <span
+                        className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                          biometricEnabled && biometricSupported
+                            ? 'bg-emerald-600'
+                            : 'bg-slate-700'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
+                            biometricEnabled && biometricSupported
+                              ? 'translate-x-3.5'
+                              : 'translate-x-0.5'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                    {!biometricSupported && (
+                      <p className="text-[10px] text-slate-500 px-1 leading-snug">
+                        이 기기·브라우저는 플랫폼 생체 인증을 지원하지 않습니다.
+                      </p>
+                    )}
+                  </>
                 )}
                 <button
                   type="button"
@@ -2273,6 +2500,8 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
               existingCarrierCount={pinCounts.carrier}
               existingMvnoCount={pinCounts.mvno}
               isSubmitting={pinSubmitting}
+              canBiometricUnlock={canBiometricUnlock}
+              onBiometricUnlock={handleBiometricUnlock}
               onSetupPin={handleSetupPin}
               onUnlockPin={handleUnlockPin}
               onResetPinData={handleResetPinData}
@@ -2577,38 +2806,82 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
                     </div>
                   </button>
                   {isPinUnlocked && (
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={autoPinLockEnabled}
-                      onClick={handleToggleAutoPinLock}
-                      className="w-full flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <Lock className="w-4 h-4 text-indigo-400 shrink-0" />
-                        <span className="min-w-0">
-                          <span className="block text-[13.5px] font-semibold leading-tight">
-                            자동 PIN 잠금
-                          </span>
-                          <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
-                            {autoPinLockEnabled
-                              ? '10분 미사용 시 자동 잠금 (켜짐)'
-                              : '10분 미사용 자동 잠금 꺼짐 (기본값)'}
+                    <>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={autoPinLockEnabled}
+                        onClick={handleToggleAutoPinLock}
+                        className="w-full flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Lock className="w-4 h-4 text-indigo-400 shrink-0" />
+                          <span className="min-w-0">
+                            <span className="block text-[13.5px] font-semibold leading-tight">
+                              자동 PIN 잠금
+                            </span>
+                            <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
+                              {autoPinLockEnabled
+                                ? '10분 미사용 시 자동 잠금 (켜짐)'
+                                : '10분 미사용 자동 잠금 꺼짐 (기본값)'}
+                            </span>
                           </span>
                         </span>
-                      </span>
-                      <span
-                        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-                          autoPinLockEnabled ? 'bg-indigo-600' : 'bg-slate-700'
-                        }`}
-                      >
                         <span
-                          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                            autoPinLockEnabled ? 'translate-x-4.5' : 'translate-x-1'
+                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                            autoPinLockEnabled ? 'bg-indigo-600' : 'bg-slate-700'
                           }`}
-                        />
-                      </span>
-                    </button>
+                        >
+                          <span
+                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                              autoPinLockEnabled ? 'translate-x-4.5' : 'translate-x-1'
+                            }`}
+                          />
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={biometricEnabled && biometricSupported}
+                        disabled={!biometricSupported || biometricToggling}
+                        onClick={() => void handleToggleBiometric()}
+                        className="w-full flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-left"
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Fingerprint className="w-4 h-4 text-emerald-400 shrink-0" />
+                          <span className="min-w-0">
+                            <span className="block text-[13.5px] font-semibold leading-tight">
+                              생체 인증 잠금 해제
+                            </span>
+                            <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
+                              {!biometricSupported
+                                ? '이 기기·브라우저는 생체 인증 미지원'
+                                : biometricToggling
+                                  ? '생체 인증 등록 확인 중...'
+                                  : biometricEnabled
+                                    ? '백그라운드 복귀·수동 잠금 시 사용 (켜짐)'
+                                    : 'Face ID / 지문으로 세션 잠금 해제 (꺼짐)'}
+                            </span>
+                          </span>
+                        </span>
+                        <span
+                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                            biometricEnabled && biometricSupported
+                              ? 'bg-emerald-600'
+                              : 'bg-slate-700'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                              biometricEnabled && biometricSupported
+                                ? 'translate-x-4.5'
+                                : 'translate-x-1'
+                            }`}
+                          />
+                        </span>
+                      </button>
+                    </>
                   )}
                 </div>
               )}

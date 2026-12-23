@@ -321,6 +321,7 @@ export class FirestoreStorageService implements StorageService {
   private displayName: string | null;
   private photoURL: string | null;
   private cryptoKey: CryptoKey | null = null;
+  private lockedMemoryKey: CryptoKey | null = null;
   private pinVersion: string | null = null;
 
   constructor(
@@ -355,8 +356,46 @@ export class FirestoreStorageService implements StorageService {
 
   lockSession(): void {
     this.cryptoKey = null;
+    this.lockedMemoryKey = null;
     this.pinVersion = null;
     clearSessionCryptoKey(this.uid);
+  }
+
+  hasLockedMemoryKey(): boolean {
+    return Boolean(this.lockedMemoryKey);
+  }
+
+  /**
+   * 메모리에 보유 중인 복호화 키만 메모리 내 잠금 슬롯으로 보관(저장소 평문 저장 없음)하고
+   * 활성 복호화 상태 및 저장소 세션 캐시를 잠급니다.
+   */
+  lockMemoryForBiometric(): boolean {
+    const activeKey = this.cryptoKey || this.lockedMemoryKey;
+    if (!activeKey) return false;
+    this.lockedMemoryKey = activeKey;
+    this.cryptoKey = null;
+    clearSessionCryptoKey(this.uid);
+    return true;
+  }
+
+  /**
+   * WebAuthn 생체 인증 통과 후 메모리에 보관 중이던 복호화 키로 세션을 재개합니다.
+   */
+  async resumeMemoryWithBiometric(): Promise<InitializeStorageResult> {
+    if (!this.lockedMemoryKey) {
+      throw new Error('메모리에 복호화 키가 없습니다. PIN 번호를 입력해 주세요.');
+    }
+    this.cryptoKey = this.lockedMemoryKey;
+    try {
+      await this.assertPinVersionCurrent();
+      this.lockedMemoryKey = null;
+      await cacheSessionCryptoKey(this.uid, this.cryptoKey);
+      touchSessionActivity(this.uid);
+      return await this.loadUnlockedAndMigrateIfNeeded();
+    } catch (err) {
+      this.cryptoKey = null;
+      throw err;
+    }
   }
 
   updateUserProfile(
@@ -678,6 +717,7 @@ export class FirestoreStorageService implements StorageService {
     const pinVersion = crypto.randomUUID();
 
     this.cryptoKey = key;
+    this.lockedMemoryKey = null;
     this.pinVersion = pinVersion;
     await cacheSessionCryptoKey(this.uid, key);
     touchSessionActivity(this.uid);
@@ -720,6 +760,7 @@ export class FirestoreStorageService implements StorageService {
     }
 
     this.cryptoKey = key;
+    this.lockedMemoryKey = null;
     this.pinVersion = meta.pinVersion || null;
     await cacheSessionCryptoKey(this.uid, key);
     touchSessionActivity(this.uid);
@@ -761,6 +802,7 @@ export class FirestoreStorageService implements StorageService {
     const newPinVersion = crypto.randomUUID();
 
     this.cryptoKey = newKey;
+    this.lockedMemoryKey = null;
     this.pinVersion = newPinVersion;
     await cacheSessionCryptoKey(this.uid, newKey);
     await this.replaceAllLines(carrierRes.items, mvnoRes.items, {

@@ -1,5 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, KeyRound, Lock, LogOut, RotateCcw, ShieldCheck } from 'lucide-react';
+import {
+  AlertTriangle,
+  Fingerprint,
+  KeyRound,
+  Lock,
+  LogOut,
+  RotateCcw,
+  ShieldCheck,
+} from 'lucide-react';
 import { isValidSixDigitPin } from '../utils/crypto';
 
 interface PinLockScreenProps {
@@ -8,6 +16,8 @@ interface PinLockScreenProps {
   existingCarrierCount: number;
   existingMvnoCount: number;
   isSubmitting: boolean;
+  canBiometricUnlock?: boolean;
+  onBiometricUnlock?: () => Promise<void>;
   onSetupPin: (pin: string) => Promise<void>;
   onUnlockPin: (pin: string) => Promise<void>;
   onResetPinData: () => Promise<void>;
@@ -20,6 +30,8 @@ export function PinLockScreen({
   existingCarrierCount,
   existingMvnoCount,
   isSubmitting,
+  canBiometricUnlock = false,
+  onBiometricUnlock,
   onSetupPin,
   onUnlockPin,
   onResetPinData,
@@ -28,15 +40,26 @@ export function PinLockScreen({
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [error, setError] = useState('');
+  const [unlockMethod, setUnlockMethod] = useState<'biometric' | 'pin'>(() =>
+    mode === 'unlock' && canBiometricUnlock ? 'biometric' : 'pin'
+  );
   const pinInputRef = useRef<HTMLInputElement>(null);
   const confirmInputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
+
+  const showBiometricPrompt =
+    mode === 'unlock' && canBiometricUnlock && Boolean(onBiometricUnlock) && unlockMethod === 'biometric';
 
   useEffect(() => {
     setPin('');
     setConfirmPin('');
     setError('');
     submittingRef.current = false;
+    setUnlockMethod(mode === 'unlock' && canBiometricUnlock && onBiometricUnlock ? 'biometric' : 'pin');
+  }, [mode, canBiometricUnlock, onBiometricUnlock]);
+
+  useEffect(() => {
+    if (showBiometricPrompt) return;
 
     const focusInput = () => {
       pinInputRef.current?.focus({ preventScroll: true });
@@ -49,7 +72,24 @@ export function PinLockScreen({
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(timerId);
     };
-  }, [mode]);
+  }, [mode, showBiometricPrompt]);
+
+  const handleBiometricClick = async () => {
+    if (!onBiometricUnlock || submittingRef.current || isSubmitting) return;
+    submittingRef.current = true;
+    setError('');
+    try {
+      await onBiometricUnlock();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : '생체 인증에 실패했습니다. 다시 시도하거나 PIN으로 해제해 주세요.'
+      );
+    } finally {
+      submittingRef.current = false;
+    }
+  };
 
   const submitUnlock = async (targetPin: string) => {
     if (submittingRef.current || isSubmitting) return;
@@ -135,17 +175,25 @@ export function PinLockScreen({
           <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto">
             {mode === 'setup' ? (
               <ShieldCheck className="w-7 h-7" />
+            ) : showBiometricPrompt ? (
+              <Fingerprint className="w-7 h-7 text-emerald-400" />
             ) : (
               <Lock className="w-7 h-7" />
             )}
           </div>
           <h2 className="text-xl font-bold text-slate-100">
-            {mode === 'setup' ? '6자리 보안 PIN 설정' : '보안 PIN 입력'}
+            {mode === 'setup'
+              ? '6자리 보안 PIN 설정'
+              : showBiometricPrompt
+                ? '생체 인증 잠금 해제'
+                : '보안 PIN 입력'}
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
             {mode === 'setup'
               ? '회선 정보(전화번호·요금·메모 등)를 브라우저에서 암호화하여 저장합니다. 관리자 포함 타인은 회선 내용을 볼 수 없습니다.'
-              : `${userEmail} 계정의 암호화된 회선 정보를 열람하려면 PIN 6자리를 입력하세요.`}
+              : showBiometricPrompt
+                ? `${userEmail} 계정의 잠긴 세션을 생체 인증으로 해제하세요.`
+                : `${userEmail} 계정의 암호화된 회선 정보를 열람하려면 PIN 6자리를 입력하세요.`}
           </p>
         </div>
 
@@ -162,6 +210,31 @@ export function PinLockScreen({
           </div>
         )}
 
+        {showBiometricPrompt ? (
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => void handleBiometricClick()}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              <Fingerprint className="w-4 h-4" />
+              {isSubmitting ? '생체 인증 확인 중...' : '생체 인증으로 해제'}
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => {
+                setError('');
+                setUnlockMethod('pin');
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 disabled:opacity-50 transition-colors"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-indigo-400" />
+              PIN으로 해제
+            </button>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1.5">
@@ -231,7 +304,23 @@ export function PinLockScreen({
                 ? 'PIN 설정 및 시작하기'
                 : '잠금 해제'}
           </button>
+
+          {mode === 'unlock' && canBiometricUnlock && onBiometricUnlock && (
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => {
+                setError('');
+                setUnlockMethod('biometric');
+              }}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 hover:bg-emerald-500/20 disabled:opacity-50 transition-colors"
+            >
+              <Fingerprint className="w-3.5 h-3.5" />
+              생체 인증으로 해제
+            </button>
+          )}
         </form>
+        )}
 
         <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2 text-xs">
           {mode === 'unlock' ? (
