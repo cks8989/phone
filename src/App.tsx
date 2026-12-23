@@ -702,12 +702,27 @@ export function App() {
     if (userUid && storageService instanceof FirestoreStorageService) {
       (async () => {
         try {
-          const autoUnlocked = await storageService.tryAutoUnlockFromSession();
+          const hasBioCred = hasBiometricCredential(userUid);
+          const bioSupported = hasBioCred ? await isBiometricSupported() : false;
           if (cancelled) return;
+          const autoUnlocked = await storageService.tryAutoUnlockFromSession({
+            holdForBiometric: hasBioCred && bioSupported,
+          });
+          if (cancelled) return;
+          if (autoUnlocked === 'biometric_pending') {
+            initializedAuthKeyRef.current = authKey;
+            setCarrierLines([]);
+            setMvnoLines([]);
+            setCanBiometricUnlock(true);
+            setPinGate('unlock');
+            setIsLoaded(true);
+            return;
+          }
           if (autoUnlocked) {
             initializedAuthKeyRef.current = authKey;
             setCarrierLines(autoUnlocked.carrierLines);
             setMvnoLines(autoUnlocked.mvnoLines);
+            setCanBiometricUnlock(false);
             setPinGate('none');
             setIsLoaded(true);
             return;
@@ -718,6 +733,7 @@ export function App() {
           initializedAuthKeyRef.current = authKey;
           setCarrierLines([]);
           setMvnoLines([]);
+          setCanBiometricUnlock(false);
           setPinCounts({
             carrier: status.existingCarrierCount,
             mvno: status.existingMvnoCount,

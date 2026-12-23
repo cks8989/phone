@@ -670,7 +670,9 @@ export class FirestoreStorageService implements StorageService {
     };
   }
 
-  async tryAutoUnlockFromSession(): Promise<InitializeStorageResult | null> {
+  async tryAutoUnlockFromSession(options?: {
+    holdForBiometric?: boolean;
+  }): Promise<InitializeStorageResult | 'biometric_pending' | null> {
     const cachedKey = await loadSessionCryptoKey(this.uid);
     if (!cachedKey) return null;
 
@@ -703,8 +705,15 @@ export class FirestoreStorageService implements StorageService {
       return null;
     }
 
-    this.cryptoKey = cachedKey;
     this.pinVersion = meta.pinVersion || null;
+    if (options?.holdForBiometric) {
+      this.lockedMemoryKey = cachedKey;
+      this.cryptoKey = null;
+      return 'biometric_pending';
+    }
+
+    this.cryptoKey = cachedKey;
+    this.lockedMemoryKey = null;
     touchSessionActivity(this.uid);
     return this.loadUnlockedAndMigrateIfNeeded();
   }

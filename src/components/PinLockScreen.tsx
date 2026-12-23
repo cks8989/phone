@@ -46,17 +46,55 @@ export function PinLockScreen({
   const pinInputRef = useRef<HTMLInputElement>(null);
   const confirmInputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
+  const onBiometricUnlockRef = useRef(onBiometricUnlock);
+  onBiometricUnlockRef.current = onBiometricUnlock;
+  const autoAttemptedRef = useRef(false);
 
   const showBiometricPrompt =
     mode === 'unlock' && canBiometricUnlock && Boolean(onBiometricUnlock) && unlockMethod === 'biometric';
+
+  const runBiometricUnlock = async (switchToPinOnFailure: boolean) => {
+    if (!onBiometricUnlockRef.current || submittingRef.current) return;
+    submittingRef.current = true;
+    setError('');
+    try {
+      await onBiometricUnlockRef.current();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : '생체 인증에 실패했습니다. PIN 번호로 해제하거나 다시 시도해 주세요.'
+      );
+      if (switchToPinOnFailure) {
+        setUnlockMethod('pin');
+      }
+    } finally {
+      submittingRef.current = false;
+    }
+  };
 
   useEffect(() => {
     setPin('');
     setConfirmPin('');
     setError('');
     submittingRef.current = false;
-    setUnlockMethod(mode === 'unlock' && canBiometricUnlock && onBiometricUnlock ? 'biometric' : 'pin');
-  }, [mode, canBiometricUnlock, onBiometricUnlock]);
+    const canBio =
+      mode === 'unlock' && canBiometricUnlock && Boolean(onBiometricUnlockRef.current);
+    setUnlockMethod(canBio ? 'biometric' : 'pin');
+    autoAttemptedRef.current = false;
+
+    if (!canBio) return;
+
+    const timerId = window.setTimeout(() => {
+      if (autoAttemptedRef.current || submittingRef.current || isSubmitting) return;
+      autoAttemptedRef.current = true;
+      void runBiometricUnlock(true);
+    }, 30);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [mode, canBiometricUnlock]);
 
   useEffect(() => {
     if (showBiometricPrompt) return;
@@ -75,20 +113,8 @@ export function PinLockScreen({
   }, [mode, showBiometricPrompt]);
 
   const handleBiometricClick = async () => {
-    if (!onBiometricUnlock || submittingRef.current || isSubmitting) return;
-    submittingRef.current = true;
-    setError('');
-    try {
-      await onBiometricUnlock();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : '생체 인증에 실패했습니다. 다시 시도하거나 PIN으로 해제해 주세요.'
-      );
-    } finally {
-      submittingRef.current = false;
-    }
+    if (isSubmitting) return;
+    await runBiometricUnlock(true);
   };
 
   const submitUnlock = async (targetPin: string) => {
@@ -310,8 +336,8 @@ export function PinLockScreen({
               type="button"
               disabled={isSubmitting}
               onClick={() => {
-                setError('');
                 setUnlockMethod('biometric');
+                void handleBiometricClick();
               }}
               className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 hover:bg-emerald-500/20 disabled:opacity-50 transition-colors"
             >
