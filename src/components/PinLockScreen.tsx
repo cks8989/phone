@@ -53,21 +53,30 @@ export function PinLockScreen({
   const showBiometricPrompt =
     mode === 'unlock' && canBiometricUnlock && Boolean(onBiometricUnlock) && unlockMethod === 'biometric';
 
-  const runBiometricUnlock = async (switchToPinOnFailure: boolean) => {
+  const runBiometricUnlock = async (isAutoAttempt: boolean) => {
     if (!onBiometricUnlockRef.current || submittingRef.current) return;
     submittingRef.current = true;
     setError('');
+    const startedAt = Date.now();
     try {
       await onBiometricUnlockRef.current();
     } catch (err) {
-      setError(
+      const elapsedMs = Date.now() - startedAt;
+      const msg =
         err instanceof Error
           ? err.message
-          : '생체 인증에 실패했습니다. PIN 번호로 해제하거나 다시 시도해 주세요.'
-      );
-      if (switchToPinOnFailure) {
-        setUnlockMethod('pin');
+          : '생체 인증에 실패했습니다. PIN 번호로 해제하거나 다시 시도해 주세요.';
+
+      // iOS Safari/PWA 등에서 사용자 탭 없는 자동 WebAuthn 호출이 즉시 거부된 경우
+      // '취소되었습니다' 오류를 띄우지 않고 생체 인증 버튼 화면을 유지합니다.
+      if (isAutoAttempt && elapsedMs < 350) {
+        setError('');
+        setUnlockMethod('biometric');
+        return;
       }
+
+      setError(msg);
+      setUnlockMethod('pin');
     } finally {
       submittingRef.current = false;
     }
@@ -114,7 +123,7 @@ export function PinLockScreen({
 
   const handleBiometricClick = async () => {
     if (isSubmitting) return;
-    await runBiometricUnlock(true);
+    await runBiometricUnlock(false);
   };
 
   const submitUnlock = async (targetPin: string) => {
