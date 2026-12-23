@@ -45,6 +45,9 @@ function versionManifestPlugin(): Plugin {
 
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
+  server: {
+    allowedHosts: ['pm.ckeis.com', '.ckeis.com'],
+  },
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
   },
