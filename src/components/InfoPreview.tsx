@@ -27,7 +27,7 @@ export function InfoPreview({ onNavigate, contentItems = [] }: InfoPreviewProps)
   ];
 
   return (
-    <section className="grid gap-3 lg:grid-cols-2" aria-label="공지사항 및 이용가이드">
+    <section className="grid gap-4 lg:grid-cols-2" aria-label="공지사항 및 이용가이드">
       {sections.map((section) => {
         const Icon = section.icon;
         return (
