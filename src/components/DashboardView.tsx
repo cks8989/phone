@@ -15,9 +15,13 @@ import {
   estimateCarrierPenalty,
   formatCurrency,
   getCurrentPlanInfo,
+  getEffectivePaybacks,
+  getPaybackMonths,
+  getPayoutDateSortKeyForMonth,
+  isNonCashPaybackItem,
   summarizeMvnoPaybacks,
 } from '../utils/calculations';
-import { getCurrentYearMonth, getRemainingDays } from '../utils/date';
+import { getCurrentYearMonth, getRemainingDays, getTodayISO } from '../utils/date';
 import { CarrierBadge, DDayBadge } from './common/Badges';
 import { InfoPreview } from './InfoPreview';
 import { InfoContentItem } from '../types/infoContent';
@@ -31,17 +35,29 @@ interface DashboardViewProps {
   contentItems?: InfoContentItem[];
 }
 
-interface UpcomingEventItem {
+interface UpcomingCarrierEventItem {
   id: string;
-  source: 'carrier' | 'mvno';
   title: string;
   subtitle: string;
   eventLabel: string;
   date: string;
   remainingDays: number;
-  carrier?: CarrierLine['carrier'];
+  carrier: CarrierLine['carrier'];
   mvnoCarrierName?: string;
   mvnoNetwork?: CarrierNetworkType;
+}
+
+interface UpcomingMvnoPaybackItem {
+  id: string;
+  mvnoName: string;
+  phoneNumber: string;
+  planName: string;
+  paybackType: string;
+  title: string;
+  amount: number;
+  isNonCash: boolean;
+  date: string;
+  remainingDays: number;
 }
 
 export function DashboardView({
@@ -71,8 +87,8 @@ export function DashboardView({
     0
   );
 
-  // 30일 내 만료/변경 가능 임박 회선 목록 (일반 + 쌀먹)
-  const upcomingEvents: UpcomingEventItem[] = [];
+  // 30일 내 만료/변경 가능 임박 회선 목록 (일반 회선)
+  const carrierUpcomingEvents: UpcomingCarrierEventItem[] = [];
 
   for (const line of carrierLines) {
     if (line.status === '해지완료') continue;
@@ -89,9 +105,8 @@ export function DashboardView({
       if (!check.date) continue;
       const days = getRemainingDays(check.date);
       if (days >= 0 && days <= 30) {
-        upcomingEvents.push({
+        carrierUpcomingEvents.push({
           id: `${line.id}-${check.label}`,
-          source: 'carrier',
           title: line.phoneNumber,
           subtitle: `${line.deviceModel ? `${line.deviceModel} · ` : ''}${
             getCurrentPlanInfo(line).planName
@@ -107,25 +122,48 @@ export function DashboardView({
     }
   }
 
+  carrierUpcomingEvents.sort((a, b) => a.remainingDays - b.remainingDays);
+
+  // 30일 내 미수령 쌀먹 페이백 지급 임박 목록
+  const todayISO = getTodayISO();
+  const upcomingMvnoPaybacks: UpcomingMvnoPaybackItem[] = [];
+
   for (const line of mvnoLines) {
-    if (line.status === '해지완료' || !line.cancellableDate) continue;
-    const days = getRemainingDays(line.cancellableDate);
-    if (days >= 0 && days <= 30) {
-      upcomingEvents.push({
-        id: `${line.id}-cancellable`,
-        source: 'mvno',
-        title: line.phoneNumber,
-        subtitle: `${line.mvnoName} · ${line.planName}`,
-        eventLabel: '해지 가능일',
-        date: line.cancellableDate,
-        remainingDays: days,
-      });
+    const items = getEffectivePaybacks(line);
+    for (const item of items) {
+      const receivedSet = new Set(item.receivedMonths || []);
+      const months = getPaybackMonths(item, line);
+      for (const ym of months) {
+        if (receivedSet.has(ym)) continue;
+        const payoutDate = getPayoutDateSortKeyForMonth(item, ym);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(payoutDate)) continue;
+        const days = getRemainingDays(payoutDate, todayISO);
+        if (days >= 0 && days <= 30) {
+          const isNonCash = isNonCashPaybackItem(item);
+          upcomingMvnoPaybacks.push({
+            id: `${line.id}-${item.id}-${ym}`,
+            mvnoName: line.mvnoName,
+            phoneNumber: line.phoneNumber,
+            planName: line.planName,
+            paybackType: item.paybackType,
+            title: item.title || item.paybackType,
+            amount: isNonCash ? 0 : Math.max(0, item.amount || 0),
+            isNonCash,
+            date: payoutDate,
+            remainingDays: days,
+          });
+        }
+      }
     }
   }
 
-  upcomingEvents.sort((a, b) => a.remainingDays - b.remainingDays);
-  const carrierUpcomingEvents = upcomingEvents.filter((item) => item.source === 'carrier');
-  const mvnoUpcomingEvents = upcomingEvents.filter((item) => item.source === 'mvno');
+  upcomingMvnoPaybacks.sort(
+    (a, b) => a.remainingDays - b.remainingDays || a.date.localeCompare(b.date)
+  );
+  const upcomingMvnoPaybackTotal = upcomingMvnoPaybacks.reduce(
+    (sum, item) => sum + item.amount,
+    0
+  );
 
   return (
     <div className="space-y-6">
@@ -207,7 +245,7 @@ export function DashboardView({
               )}
             </div>
             <p className="mt-1.5 text-xs text-slate-500">
-              의무유지·요금제 하향·약정만료·해지가능일 합산
+              의무유지·요금제 하향·약정만료 합산
             </p>
           </div>
         </div>
@@ -345,47 +383,69 @@ export function DashboardView({
         </div>
         </section>
 
-      {/* 하단 상세 패널 2열 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* 30일 내 임박 일정 */}
-        <section className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm overflow-hidden flex flex-col">
-          <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-400" />
-              <h3 className="font-semibold text-slate-100 text-sm sm:text-base">
-                쌀먹 회선 임박 일정
+        {/* 30일 내 쌀먹 회선 페이백 지급 임박 일정 */}
+        <section className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Gift className="w-4 h-4 text-emerald-400 shrink-0" />
+              <h3 className="font-semibold text-slate-100 text-sm sm:text-base truncate">
+                쌀먹 회선 페이백 지급 임박 일정
               </h3>
             </div>
-            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
-              {mvnoUpcomingEvents.length}건
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {upcomingMvnoPaybackTotal > 0 && (
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                  +{formatCurrency(upcomingMvnoPaybackTotal)}
+                </span>
+              )}
+              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                {upcomingMvnoPaybacks.length}건
+              </span>
+            </div>
           </div>
 
-          {mvnoUpcomingEvents.length === 0 ? (
+          {upcomingMvnoPaybacks.length === 0 ? (
             <div className="p-8 text-center text-sm text-slate-500">
-              30일 이내 쌀먹 회선 해지 가능 일정이 없습니다.
+              30일 이내 지급 예정인 미수령 쌀먹 페이백 일정이 없습니다.
             </div>
           ) : (
             <ul className="divide-y divide-slate-800">
-              {mvnoUpcomingEvents.map((item) => (
+              {upcomingMvnoPaybacks.map((item) => (
                 <li
                   key={item.id}
-                  onClick={() => onNavigate(item.source)}
+                  onClick={() => onNavigate('mvno')}
                   className="px-5 py-3.5 hover:bg-slate-800/60 transition-colors cursor-pointer flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                        쌀먹
+                        {item.mvnoName}
                       </span>
-                      <span className="font-semibold text-sm text-slate-100">{item.title}</span>
-                      <span className="text-xs font-medium px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
-                        {item.eventLabel}
+                      <span className="font-semibold text-sm text-slate-100 font-mono">
+                        {item.phoneNumber}
+                      </span>
+                      <span
+                        className={`text-xs font-medium px-2 py-0.5 rounded ${
+                          item.isNonCash
+                            ? 'bg-violet-500/15 text-violet-300'
+                            : 'bg-indigo-500/15 text-indigo-300'
+                        }`}
+                      >
+                        {item.paybackType}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1 truncate">{item.subtitle}</p>
+                    <p className="text-xs text-slate-400 mt-1 truncate">
+                      {item.title} ·{' '}
+                      {item.isNonCash ? '비현금성 (금액 제외)' : formatCurrency(item.amount)} ·{' '}
+                      {item.planName}
+                    </p>
                   </div>
-                  <div className="shrink-0 text-right">
+                  <div className="shrink-0 flex items-center gap-2.5 text-right">
+                    {!item.isNonCash && (
+                      <span className="hidden sm:inline text-xs font-bold text-emerald-400">
+                        +{formatCurrency(item.amount)}
+                      </span>
+                    )}
                     <DDayBadge date={item.date} />
                   </div>
                 </li>
@@ -393,8 +453,6 @@ export function DashboardView({
             </ul>
           )}
         </section>
-
-      </div>
       </div>
     </div>
   );
