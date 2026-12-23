@@ -183,6 +183,7 @@ export interface MemberProfile {
   mvnoCount: number;
   firstLoginAt: string;
   lastLoginAt: string;
+  lastLineRegisteredAt?: string;
   lastLineUpdatedAt?: string;
   updatedAt: string;
 }

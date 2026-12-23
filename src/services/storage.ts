@@ -453,6 +453,9 @@ export class FirestoreStorageService implements StorageService {
         lastLoginAt: touchLastLogin
           ? nowISO
           : existingData.lastLoginAt || nowISO,
+        lastLineRegisteredAt: touchLineActivity
+          ? nowISO
+          : existingData.lastLineRegisteredAt,
         lastLineUpdatedAt: touchLineActivity
           ? nowISO
           : existingData.lastLineUpdatedAt,
@@ -837,11 +840,11 @@ export class FirestoreStorageService implements StorageService {
     // 평문 상태 문서가 남아 있거나 로컬에서 추가된 경우 즉시 암호화 저장
     if (carrierRes.hasPlaintext || mvnoRes.hasPlaintext || migratedFromLocal) {
       await this.replaceAllLines(
-      carrierLines,
-      mvnoLines,
-      undefined,
-      carrierLines.length > 0 || mvnoLines.length > 0
-    );
+        carrierLines,
+        mvnoLines,
+        undefined,
+        Boolean(migratedFromLocal)
+      );
     } else {
       await this.recordMemberDirectory(
         { carrierCount: carrierLines.length, mvnoCount: mvnoLines.length },
@@ -1150,8 +1153,11 @@ export class FirestoreStorageService implements StorageService {
 
   async saveCarrierLine(line: CarrierLine): Promise<CarrierLine[]> {
     await this.assertPinVersionCurrent();
+    const lineRef = doc(this.carrierCol(), line.id);
+    const existingSnap = await getDoc(lineRef);
+    const isNewLine = !existingSnap.exists();
     const encrypted = await this.serializeLine(line);
-    await setDoc(doc(this.carrierCol(), line.id), encrypted);
+    await setDoc(lineRef, encrypted);
     const all = await this.getCarrierLines();
     const mvnoSnap = await getDocs(this.mvnoCol());
     await this.recordMemberDirectory(
@@ -1161,7 +1167,7 @@ export class FirestoreStorageService implements StorageService {
       },
       undefined,
       false,
-      true
+      isNewLine
     );
     return all;
   }
@@ -1187,8 +1193,11 @@ export class FirestoreStorageService implements StorageService {
 
   async saveMvnoLine(line: MvnoLine): Promise<MvnoLine[]> {
     await this.assertPinVersionCurrent();
+    const lineRef = doc(this.mvnoCol(), line.id);
+    const existingSnap = await getDoc(lineRef);
+    const isNewLine = !existingSnap.exists();
     const encrypted = await this.serializeLine(line);
-    await setDoc(doc(this.mvnoCol(), line.id), encrypted);
+    await setDoc(lineRef, encrypted);
     const all = await this.getMvnoLines();
     const carrierSnap = await getDocs(this.carrierCol());
     await this.recordMemberDirectory(
@@ -1198,7 +1207,7 @@ export class FirestoreStorageService implements StorageService {
       },
       undefined,
       false,
-      true
+      isNewLine
     );
     return all;
   }
@@ -1240,12 +1249,16 @@ export class FirestoreStorageService implements StorageService {
     await this.assertPinVersionCurrent();
     const carrierLines = Array.isArray(payload.carrierLines) ? payload.carrierLines : [];
     const mvnoLines = Array.isArray(payload.mvnoLines) ? payload.mvnoLines : [];
-    await this.replaceAllLines(
-      carrierLines,
-      mvnoLines,
-      undefined,
-      carrierLines.length > 0 || mvnoLines.length > 0
-    );
+    const [existingCarrierSnap, existingMvnoSnap] = await Promise.all([
+      getDocs(this.carrierCol()),
+      getDocs(this.mvnoCol()),
+    ]);
+    const existingCarrierIds = new Set(existingCarrierSnap.docs.map((d) => d.id));
+    const existingMvnoIds = new Set(existingMvnoSnap.docs.map((d) => d.id));
+    const hasNewLine =
+      carrierLines.some((l) => !existingCarrierIds.has(l.id)) ||
+      mvnoLines.some((l) => !existingMvnoIds.has(l.id));
+    await this.replaceAllLines(carrierLines, mvnoLines, undefined, hasNewLine);
     return { carrierLines, mvnoLines };
   }
 }

@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Smartphone,
   Trash2,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import { MemberProfile } from '../types/line';
@@ -54,6 +55,10 @@ function formatDateTime(iso?: string): string {
 
 function getTotalLines(member: MemberProfile): number {
   return (member.carrierCount || 0) + (member.mvnoCount || 0);
+}
+
+function getRecentLineRegisteredAt(member: MemberProfile): string {
+  return member.lastLineRegisteredAt || member.lastLineUpdatedAt || '';
 }
 
 function getPageNumbers(currentPage: number, totalPages: number): number[] {
@@ -133,9 +138,11 @@ export function AdminMembersView({
           const bHasLines = getTotalLines(b) > 0 ? 1 : 0;
           if (bHasLines !== aHasLines) return bHasLines - aHasLines;
           const aTs =
-            a.lastLineUpdatedAt || (aHasLines ? a.updatedAt || a.lastLoginAt || '' : '');
+            getRecentLineRegisteredAt(a) ||
+            (aHasLines ? a.updatedAt || a.lastLoginAt || '' : '');
           const bTs =
-            b.lastLineUpdatedAt || (bHasLines ? b.updatedAt || b.lastLoginAt || '' : '');
+            getRecentLineRegisteredAt(b) ||
+            (bHasLines ? b.updatedAt || b.lastLoginAt || '' : '');
           return (
             bTs.localeCompare(aTs) ||
             getTotalLines(b) - getTotalLines(a) ||
@@ -176,6 +183,10 @@ export function AdminMembersView({
 
   const pinEnabledCount = useMemo(
     () => members.filter((m) => m.pinEnabled).length,
+    [members]
+  );
+  const membersWithLinesCount = useMemo(
+    () => members.filter((m) => getTotalLines(m) > 0).length,
     [members]
   );
   const totalCarrierCount = useMemo(
@@ -239,7 +250,7 @@ export function AdminMembersView({
         <div>
           <h2 className="text-xl font-bold text-slate-100 flex items-center gap-2">
             <Crown className="w-5 h-5 text-amber-400" />
-            가입 회원 관리 (관리자 전용)
+            가입 회원 관리
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
             가입된 Google 계정 현황과 보안 PIN 적용 여부를 확인합니다.
@@ -284,42 +295,61 @@ export function AdminMembersView({
       </div>
 
       {/* 요약 KPI */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-400">전체 가입 회원</span>
-            <div className="p-2 rounded-xl bg-indigo-500/15 text-indigo-400">
-              <Users className="w-5 h-5" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs sm:text-sm font-medium text-slate-400">전체 가입 회원</span>
+            <div className="p-2 rounded-xl bg-indigo-500/15 text-indigo-400 shrink-0">
+              <Users className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-slate-100">{members.length}명</div>
-          <p className="mt-1 text-xs text-slate-500">로그인 기록 기준 회원 수</p>
+          <div className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-bold text-slate-100">
+            {members.length}명
+          </div>
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">로그인 기록 기준 회원 수</p>
         </div>
 
-        <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-400">6자리 PIN 암호화</span>
-            <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400">
-              <ShieldCheck className="w-5 h-5" />
+        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs sm:text-sm font-medium text-slate-400">회선 등록 회원</span>
+            <div className="p-2 rounded-xl bg-violet-500/15 text-violet-400 shrink-0">
+              <UserCheck className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-emerald-400">{pinEnabledCount}명</div>
-          <p className="mt-1 text-xs text-slate-500">
+          <div className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-bold text-violet-300">
+            {membersWithLinesCount}명
+          </div>
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
+            미등록 {Math.max(0, members.length - membersWithLinesCount)}명
+          </p>
+        </div>
+
+        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs sm:text-sm font-medium text-slate-400">6자리 PIN 암호화</span>
+            <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400 shrink-0">
+              <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
+            </div>
+          </div>
+          <div className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-bold text-emerald-400">
+            {pinEnabledCount}명
+          </div>
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
             미설정 {Math.max(0, members.length - pinEnabledCount)}명
           </p>
         </div>
 
-        <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-400">전체 등록 회선</span>
-            <div className="p-2 rounded-xl bg-sky-500/15 text-sky-400">
-              <Smartphone className="w-5 h-5" />
+        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs sm:text-sm font-medium text-slate-400">전체 등록 회선</span>
+            <div className="p-2 rounded-xl bg-sky-500/15 text-sky-400 shrink-0">
+              <Smartphone className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-slate-100">
+          <div className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-bold text-slate-100">
             {totalCarrierCount + totalMvnoCount}건
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
             일반 {totalCarrierCount}건 · 쌀먹 {totalMvnoCount}건
           </p>
         </div>
@@ -396,6 +426,7 @@ export function AdminMembersView({
               const canDelete = !isAdmin && member.uid !== currentUserUid;
               const isDeleting = deletingUid === member.uid;
               const totalCount = getTotalLines(member);
+              const recentLineRegisteredAt = getRecentLineRegisteredAt(member);
 
               return (
                 <article
@@ -462,9 +493,9 @@ export function AdminMembersView({
                         <Clock className="w-3 h-3 text-slate-500" />
                         <span>최근 접속 {formatDateTime(member.lastLoginAt)}</span>
                       </div>
-                      {member.lastLineUpdatedAt && (
+                      {totalCount > 0 && recentLineRegisteredAt && (
                         <div className="text-[11px] text-sky-400/90">
-                          최근 회선등록 {formatDateTime(member.lastLineUpdatedAt)}
+                          최근 회선등록 {formatDateTime(recentLineRegisteredAt)}
                         </div>
                       )}
                       <div className="text-[11px] text-slate-500">
