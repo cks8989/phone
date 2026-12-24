@@ -2371,9 +2371,10 @@ export function App() {
                         3
                       </span>
                       <span>
-                        <strong className="text-slate-200">일정 · 페이백 확인:</strong>{' '}
-                        대시보드에서 30일 이내 도래 일정을 확인하고 매월 페이백{' '}
-                        <strong className="text-slate-200">수령확인</strong>을 기록하세요.
+                        <strong className="text-slate-200">일정 · 페이백 &amp; 마이페이지:</strong>{' '}
+                        대시보드에서 일반(30일 이내)·페이백(7일 이내) 임박 일정을 확인하고,{' '}
+                        <strong className="text-slate-200">마이페이지</strong>에서 보안 잠금과 JSON
+                        백업을 관리하세요.
                       </span>
                     </li>
                     <li className="flex items-start gap-2.5">

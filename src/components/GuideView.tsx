@@ -16,6 +16,7 @@ import {
   Smartphone,
   Sparkles,
   Pencil,
+  User as UserIcon,
 } from 'lucide-react';
 import { mergeInfoContent } from '../data/infoContent';
 import { InfoContentItem } from '../types/infoContent';
@@ -25,22 +26,41 @@ const pages = [
     icon: LayoutDashboard,
     title: '대시보드',
     description:
-      '일반·쌀먹 회선 현황과 30일 이내 일정, 월별 페이백을 한눈에 확인합니다. 일정이나 페이백 항목을 눌러 바로 이동하거나 수령 상태를 기록하세요.',
-    tips: ['임박 일정을 D-Day로 확인', '월을 선택해 페이백 내역 조회', '현금흐름과 예상 비용 요약 확인'],
+      '일반·쌀먹 회선 요약과 이번 달 페이백 수령 현황, 임박 일정을 한눈에 확인합니다. 공지사항과 이용가이드는 각각 최근 3건이 미리보기로 표시됩니다.',
+    tips: [
+      '일반 회선 30일 이내 임박 일정 D-Day 확인',
+      '쌀먹 회선 7일 이내 페이백 지급 임박 확인',
+      '이번 달 수령완료 · 전체 페이백 금액 비교',
+    ],
+  },
+  {
+    icon: UserIcon,
+    title: '마이페이지',
+    description:
+      '계정 정보 확인과 로그아웃·회원탈퇴, 6자리 PIN 변경·자동 잠금·생체 인증 설정, JSON 백업·복원 및 앱 업데이트 확인을 한곳에서 관리합니다.',
+    tips: [
+      '10분 미사용 자동 잠금(기본 꺼짐) 및 생체 인증 설정',
+      'JSON 파일 내보내기·가져오기 및 전체 데이터 삭제',
+      '동의 체크 및 6자리 PIN 확인 후 즉시 회원탈퇴',
+    ],
   },
   {
     icon: Smartphone,
     title: '회선관리 (약정)',
     description:
       '통신사 약정 회선의 개통일, 의무유지, 요금제 변경, 약정 종료일과 비용 정보를 관리합니다. 등록 후 세부 화면에서 계산된 일정을 확인할 수 있습니다.',
-    tips: ['개통 유형과 지원금 조건 입력', '부가서비스 유지기간 등록', '상태·통신사·검색 필터 활용'],
+    tips: ['개통 유형과 지원금·차비 조건 입력', '부가서비스 유지기간 등록', '상태·통신사·검색·정렬 필터 활용'],
   },
   {
     icon: Coins,
     title: '쌀먹회선관리',
     description:
-      '알뜰폰 회선의 가입 조건, 월 납부액, 페이백 항목을 관리합니다. 여러 수령 방식을 회선별로 등록하고 지급 월마다 수령 여부를 표시할 수 있습니다.',
-    tips: ['페이백 지급 주기와 금액 등록', '공휴일 적용 여부 확인', '월별 현금흐름과 수익 모드 전환'],
+      '알뜰폰 회선의 가입 조건, 월 납부액, 페이백·비현금성 상품을 관리합니다. 상세 화면에서 요금제 페이백을 제외한 마지막 지급일까지의 월별 예상 수익 통계를 확인하세요.',
+    tips: [
+      '페이백 주기·공휴일 규칙 및 비현금성 상품 등록',
+      '마지막 페이백 지급일 기준 일할 요금 자동 반영',
+      '상세 화면에서 월별 페이백·요금·예상 순수익 확인',
+    ],
   },
 ];
 
@@ -63,17 +83,17 @@ const features = [
   {
     icon: CheckCircle2,
     title: '페이백 수령 관리',
-    text: '페이백 항목 또는 지급 월의 수령 상태를 눌러 완료 처리합니다. 대시보드와 쌀먹회선 페이지의 월별 합계에 함께 반영됩니다.',
+    text: '페이백 항목 또는 지급 월의 수령 상태를 눌러 완료 처리합니다. 대시보드의 이번 달 수령 현황과 월별 예상 수익 통계에 즉시 반영됩니다.',
   },
   {
     icon: Image,
     title: '마스킹 이미지 공유',
-    text: '회선 상세 화면의 공유 기능을 사용하면 전화번호 등 개인 정보가 가려진 이미지를 만들 수 있습니다. 공유 전에 노출되는 내용을 다시 확인하세요.',
+    text: '목록에서 체크박스로 원하는 회선만 선택하거나 상세 화면에서 공유하기·이미지 저장을 누르면 전화번호 일부가 가려진(010-12**-34**) 이미지로 공유됩니다.',
   },
   {
     icon: FileDown,
     title: '백업 · 복원',
-    text: '메뉴의 내보내기로 JSON 백업을 저장하고, 가져오기로 복원할 수 있습니다. 백업에는 현재 회선 데이터가 포함되므로 안전한 위치에 보관하세요.',
+    text: '마이페이지의 데이터 백업 및 관리에서 JSON 내보내기로 저장하고, 가져오기로 복원할 수 있습니다. 백업에는 현재 회선 데이터가 포함되므로 안전한 위치에 보관하세요.',
   },
 ];
 
@@ -194,8 +214,9 @@ export function GuideView({
               <li className="flex gap-2">
                 <strong className="text-emerald-300">2</strong>
                 <span>
-                  좌측 사이드바(PC) 또는 햄버거 메뉴(모바일)에서{' '}
-                  <strong className="text-slate-200">생체 인증 잠금 해제</strong> 스위치를 켭니다.
+                  상단 또는 메뉴의 <strong className="text-slate-200">마이페이지 → 보안 관리</strong>
+                  에서 <strong className="text-slate-200">생체 인증 잠금 해제</strong> 스위치를
+                  켭니다.
                 </span>
               </li>
               <li className="flex gap-2">
@@ -219,24 +240,24 @@ export function GuideView({
               <li className="flex gap-2">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-400" />
                 <span>
-                  <strong className="text-slate-200">10분 미사용 자동 잠금:</strong> 생체 인증이
-                  등록되어 있고 <strong className="text-slate-200">자동 PIN 잠금</strong>이 켜져
-                  있을 때 10분 이상 사용이 없으면 잠금이 활성화됩니다.
+                  <strong className="text-slate-200">10분 미사용 자동 잠금:</strong> 마이페이지에서{' '}
+                  <strong className="text-slate-200">10분 미사용 자동 잠금</strong>이 켜져
+                  있고(기본값 꺼짐) 생체 인증이 등록된 상태에서 10분 이상 사용이 없으면 잠금이
+                  활성화됩니다.
                 </span>
               </li>
               <li className="flex gap-2">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-400" />
                 <span>
-                  <strong className="text-slate-200">즉시 잠금 버튼:</strong> 메뉴의{' '}
-                  <strong className="text-slate-200">잠금</strong> /{' '}
-                  <strong className="text-slate-200">PIN 잠금</strong> 버튼을 눌러 즉시 잠금을
-                  걸었을 때 활성화됩니다.
+                  <strong className="text-slate-200">앱 즉시 잠금 버튼:</strong> 좌측 사이드바(PC)
+                  또는 햄버거 메뉴(모바일)의 <strong className="text-slate-200">앱 즉시 잠금</strong>{' '}
+                  버튼을 눌러 즉시 잠금을 걸었을 때 활성화됩니다.
                 </span>
               </li>
             </ul>
             <p className="mt-3 border-t border-slate-800 pt-3 text-[11px] leading-4 text-slate-500">
-              자동 PIN 잠금이 꺼져 있으면 생체 인증이 켜져 있어도 10분 미사용 잠금은 동작하지
-              않습니다.
+              자동 잠금이 꺼져 있으면 10분 미사용 잠금은 동작하지 않으며, 앱 즉시 잠금 버튼을
+              눌렀을 때만 잠금 화면이 표시됩니다.
             </p>
           </article>
 
@@ -276,7 +297,7 @@ export function GuideView({
 
       <section className="space-y-3">
         <h3 className="text-base font-bold text-slate-100">페이지별 사용법</h3>
-        <div className="grid gap-3 lg:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2">
           {pages.map((page) => {
             const Icon = page.icon;
             return (
@@ -333,8 +354,10 @@ export function GuideView({
             보안 사용 팁
           </div>
           <p className="mt-2 text-xs leading-5 text-slate-300">
-            PIN은 안전하게 보관하고 다른 사람과 공유하지 마세요. 잠금 기능을 사용하면 현재
-            세션을 즉시 닫아 다시 입력하도록 할 수 있습니다.
+            PIN은 안전하게 보관하고 다른 사람과 공유하지 마세요. PC 사이드바 또는 모바일 햄버거
+            메뉴의 <strong className="text-slate-100">앱 즉시 잠금</strong>으로 세션을 바로 잠글
+            수 있고, <strong className="text-slate-100">마이페이지</strong>에서 자동 잠금과 생체
+            인증을 설정할 수 있습니다.
           </p>
         </div>
         <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 sm:p-5">
@@ -343,8 +366,10 @@ export function GuideView({
             데이터 관리 팁
           </div>
           <p className="mt-2 text-xs leading-5 text-slate-300">
-            전체삭제나 PIN 초기화는 되돌릴 수 없습니다. 중요한 데이터를 변경하기 전 메뉴의
-            내보내기로 최신 JSON 백업을 만들어 두세요.
+            전체 회선 데이터 삭제, PIN 초기화, <strong className="text-slate-100">회원탈퇴</strong>는
+            실행 즉시 데이터가 삭제되어 되돌릴 수 없습니다. 중요한 데이터를 변경하기 전{' '}
+            <strong className="text-slate-100">마이페이지</strong>의 데이터 내보내기로 최신 JSON
+            백업을 만들어 두세요.
           </p>
         </div>
       </section>

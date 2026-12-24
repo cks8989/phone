@@ -29,7 +29,7 @@ export const DEFAULT_NOTICES: InfoContentItem[] = [
     category: '서비스 안내',
     title: '중요한 변경 전에는 백업을 권장합니다',
     content:
-      '메뉴의 내보내기 기능으로 JSON 백업을 저장할 수 있습니다. 전체삭제, PIN 초기화, 기기 변경 전에는 최신 백업이 있는지 확인해 주세요.',
+      '마이페이지의 데이터 내보내기 기능으로 JSON 백업을 저장할 수 있습니다. 전체 회선 삭제, PIN 초기화, 회원탈퇴, 기기 변경 전에는 최신 백업이 있는지 확인해 주세요.',
     notifyUsers: false,
     createdAt: '2025-01-01T00:00:00.000Z',
     updatedAt: '2025-01-01T00:00:00.000Z',
@@ -75,7 +75,7 @@ export const DEFAULT_GUIDES: InfoContentItem[] = [
     category: '이용가이드',
     title: '쌀먹 회선의 페이백 수령 관리하기',
     content:
-      '알뜰폰 회선의 페이백 금액과 지급 일정을 등록하고, 매월 실제 수령 후 수령 상태를 체크하면 월별 합계에 반영됩니다.',
+      '알뜰폰 회선의 페이백 금액·지급 일정과 비현금성 상품을 등록하고, 매월 실제 수령 후 수령 상태를 체크하면 월별 예상 수익 통계와 대시보드에 반영됩니다.',
     notifyUsers: false,
     createdAt: '2025-01-01T00:00:00.000Z',
     updatedAt: '2025-01-01T00:00:00.000Z',
@@ -84,9 +84,9 @@ export const DEFAULT_GUIDES: InfoContentItem[] = [
     id: 'default-guide-data',
     type: 'guide',
     category: '이용가이드',
-    title: '검색·정렬과 백업 기능 활용하기',
+    title: '검색·정렬과 마이페이지 백업 활용하기',
     content:
-      '목록에서 검색, 상태 필터, 정렬을 활용해 회선을 찾고 메뉴의 내보내기로 JSON 백업을 보관하세요.',
+      '목록에서 검색, 상태 필터, 정렬과 체크박스 선택 공유를 활용하고, 마이페이지에서 보안 설정과 JSON 백업을 관리하세요.',
     notifyUsers: false,
     createdAt: '2025-01-01T00:00:00.000Z',
     updatedAt: '2025-01-01T00:00:00.000Z',
