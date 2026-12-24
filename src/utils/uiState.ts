@@ -4,6 +4,7 @@ export type PersistedTab =
   | 'dashboard'
   | 'carrier'
   | 'mvno'
+  | 'mypage'
   | 'notices'
   | 'guide'
   | 'feedback'
@@ -41,6 +42,7 @@ const VALID_TABS: ReadonlySet<PersistedTab> = new Set([
   'dashboard',
   'carrier',
   'mvno',
+  'mypage',
   'notices',
   'guide',
   'feedback',

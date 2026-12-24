@@ -5,12 +5,7 @@ import {
   BookOpen,
   Cloud,
   Coins,
-  Database,
-  Download,
-  Fingerprint,
-  KeyRound,
   LayoutDashboard,
-  Lock,
   LogOut,
   Menu,
   MessageSquarePlus,
@@ -21,9 +16,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sun,
-  Trash2,
-  Upload,
-  UserX,
+  User as UserIcon,
   Users,
   X,
 } from 'lucide-react';
@@ -100,6 +93,7 @@ import { ActiveTab, DashboardView } from './components/DashboardView';
 import { CarrierLinesView } from './components/CarrierLinesView';
 import { MvnoLinesView } from './components/MvnoLinesView';
 import { AdminMembersView } from './components/AdminMembersView';
+import { MyPageView } from './components/MyPageView';
 import { PinLockScreen } from './components/PinLockScreen';
 import { ChangePinModal } from './components/ChangePinModal';
 import { FeedbackView } from './components/FeedbackModal';
@@ -692,7 +686,7 @@ export function App() {
       setCarrierLines([]);
       setMvnoLines([]);
       setPinGate('none');
-      setActiveTab((prev) => (prev === 'admin' ? 'dashboard' : prev));
+      setActiveTab((prev) => (prev === 'admin' || prev === 'mypage' ? 'dashboard' : prev));
       setIsLoaded(true);
       return;
     }
@@ -1759,6 +1753,16 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
       icon: Coins,
       badge: mvnoLines.filter((l) => l.status !== '해지완료').length,
     },
+    ...(!firebaseReady || (user && isPinUnlocked)
+      ? [
+          {
+            id: 'mypage' as ActiveTab,
+            label: '마이페이지',
+            shortLabel: '마이페이지',
+            icon: UserIcon,
+          },
+        ]
+      : []),
     ...(isAdmin && isPinUnlocked
       ? [
           {
@@ -1966,110 +1970,26 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
               </div>
 
               <div className="space-y-1.5">
-                {isPinUnlocked && storageService instanceof FirestoreStorageService && (
-                  <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 gap-1.5">
+                  {isPinUnlocked && (
                     <button
                       type="button"
-                      onClick={() => setIsChangePinModalOpen(true)}
-                      className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition-colors"
-                      title="보안 PIN 6자리 변경"
+                      onClick={() => handleSelectTab('mypage')}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
                     >
-                      <KeyRound className="w-3 h-3" />
-                      PIN 변경
+                      <UserIcon className="w-3 h-3" />
+                      마이페이지 (보안·데이터 관리)
                     </button>
-                    <button
-                      type="button"
-                      onClick={handleLockSession}
-                      className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
-                      title="PIN 잠금 화면으로 전환"
-                    >
-                      <Lock className="w-3 h-3" />
-                      잠금
-                    </button>
-                  </div>
-                )}
-                {isPinUnlocked && storageService instanceof FirestoreStorageService && (
-                  <>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={autoPinLockEnabled}
-                      onClick={handleToggleAutoPinLock}
-                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900/90 border border-slate-800 text-slate-300 hover:bg-slate-800/80 transition-colors"
-                      title="10분 동안 미사용 시 자동 PIN 잠금 여부"
-                    >
-                      <span className="truncate">10분 미사용 자동 잠금</span>
-                      <span
-                        className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-                          autoPinLockEnabled ? 'bg-indigo-600' : 'bg-slate-700'
-                        }`}
-                      >
-                        <span
-                          className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
-                            autoPinLockEnabled ? 'translate-x-3.5' : 'translate-x-0.5'
-                          }`}
-                        />
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={biometricEnabled && biometricSupported}
-                      disabled={!biometricSupported || biometricToggling}
-                      onClick={() => void handleToggleBiometric()}
-                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900/90 border border-slate-800 text-slate-300 hover:bg-slate-800/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                      title={
-                        biometricSupported
-                          ? '10분 자동 잠금 또는 즉시 잠금 시 생체 인증으로 잠금 해제'
-                          : '이 기기 또는 브라우저에서는 플랫폼 생체 인증을 지원하지 않습니다.'
-                      }
-                    >
-                      <span className="inline-flex items-center gap-1.5 min-w-0">
-                        <Fingerprint className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        <span className="truncate">생체 인증 잠금 해제</span>
-                      </span>
-                      <span
-                        className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-                          biometricEnabled && biometricSupported
-                            ? 'bg-emerald-600'
-                            : 'bg-slate-700'
-                        }`}
-                      >
-                        <span
-                          className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
-                            biometricEnabled && biometricSupported
-                              ? 'translate-x-3.5'
-                              : 'translate-x-0.5'
-                          }`}
-                        />
-                      </span>
-                    </button>
-                    {!biometricSupported && (
-                      <p className="text-[10px] text-slate-500 px-1 leading-snug">
-                        이 기기·브라우저는 플랫폼 생체 인증을 지원하지 않습니다.
-                      </p>
-                    )}
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={handleSignOutClick}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors"
-                >
-                  <LogOut className="w-3 h-3" />
-                  로그아웃
-                </button>
-                {!isAdmin && (
+                  )}
                   <button
                     type="button"
-                    disabled={pinSubmitting}
-                    onClick={() => void handleWithdrawAccount()}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-rose-500/10 border border-rose-500/25 text-rose-300 hover:bg-rose-500/20 transition-colors"
+                    onClick={handleSignOutClick}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors"
                   >
-                    <UserX className="w-3 h-3" />
-                    회원탈퇴
+                    <LogOut className="w-3 h-3" />
+                    로그아웃
                   </button>
-                )}
+                </div>
               </div>
             </div>
           ) : (
@@ -2091,41 +2011,9 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
           )}
         </div>
 
-        {/* 데이터 관리 섹션 (잠금 해제 완료 또는 로컬 단독 모드에서만 표시) */}
+        {/* 지원 · 앱 설치 · 버전 섹션 (잠금 해제 완료 또는 로컬 단독 모드에서만 표시) */}
         {(!firebaseReady || (user && isPinUnlocked)) && (
           <div className="shrink-0 p-3 border-t border-slate-800 space-y-1.5 bg-slate-950/40">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1 mb-1">
-              <Database className="w-3.5 h-3.5" />
-              데이터 백업 및 관리
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={handleExportJSON}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" />
-                내보내기
-              </button>
-              <button
-                type="button"
-                onClick={handleImportClick}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 transition-colors"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                가져오기
-              </button>
-            </div>
-            <div className="grid grid-cols-1 gap-1.5">
-              <button
-                type="button"
-                onClick={handleClearAll}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-medium bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 transition-colors"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                전체삭제
-              </button>
-            </div>
             {user && storageService instanceof FirestoreStorageService && (
               <button
                 type="button"
@@ -2264,7 +2152,11 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
 
         <nav
           className={`grid gap-1.5 px-3 pb-2.5 ${
-            navItems.length > 3 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+            navItems.length >= 5
+              ? 'grid-cols-2 sm:grid-cols-5'
+              : navItems.length > 3
+                ? 'grid-cols-2 sm:grid-cols-4'
+                : 'grid-cols-3'
           }`}
         >
           {navItems.map((item) => {
@@ -2559,6 +2451,35 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
                   }
                 />
               )}
+              {activeTab === 'mypage' && (
+                <MyPageView
+                  user={user}
+                  isAdmin={isAdmin}
+                  isFirestoreMode={storageService instanceof FirestoreStorageService}
+                  isPinUnlocked={isPinUnlocked}
+                  carrierCount={carrierLines.length}
+                  mvnoCount={mvnoLines.length}
+                  appVersion={APP_VERSION}
+                  checkingUpdate={checkingUpdate}
+                  autoPinLockEnabled={autoPinLockEnabled}
+                  biometricSupported={biometricSupported}
+                  biometricEnabled={biometricEnabled}
+                  biometricToggling={biometricToggling}
+                  isSubmittingPinAction={pinSubmitting}
+                  onOpenChangePin={() => setIsChangePinModalOpen(true)}
+                  onLockSession={handleLockSession}
+                  onToggleAutoPinLock={handleToggleAutoPinLock}
+                  onToggleBiometric={handleToggleBiometric}
+                  onExportJSON={handleExportJSON}
+                  onImportClick={handleImportClick}
+                  onClearAll={handleClearAll}
+                  onSignOut={handleSignOutClick}
+                  onWithdrawAccount={handleWithdrawAccount}
+                  onCheckUpdate={() =>
+                    void checkForAppUpdate({ force: true, manual: true })
+                  }
+                />
+              )}
               {activeTab === 'admin' &&
                 isAdmin &&
                 storageService instanceof FirestoreStorageService && (
@@ -2602,7 +2523,7 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
             aria-label="모바일 메뉴"
           >
             <div className="shrink-0 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
-              <span className="text-[15px] font-bold text-slate-100">메뉴 및 데이터 관리</span>
+              <span className="text-[15px] font-bold text-slate-100">전체 메뉴</span>
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(false)}
@@ -2647,57 +2568,22 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
 
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1 pb-0.5">
-                  <Database className="w-3 h-3" />
-                  데이터 백업 및 관리
+                  <UserIcon className="w-3 h-3" />
+                  계정 및 관리
                 </div>
-
                 <button
                   type="button"
                   onClick={() => {
                     setIsMobileMenuOpen(false);
-                    handleExportJSON();
+                    handleSelectTab('mypage');
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
                 >
-                  <Download className="w-4 h-4 text-slate-400 shrink-0" />
+                  <UserIcon className="w-4 h-4 text-indigo-400 shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold leading-tight">내보내기</div>
+                    <div className="text-[13.5px] font-semibold leading-tight">마이페이지</div>
                     <div className="text-[11px] text-slate-500 leading-tight mt-0.5">
-                      JSON 백업 파일 저장
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleImportClick();
-                    setIsMobileMenuOpen(false);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
-                >
-                  <Upload className="w-4 h-4 text-slate-400 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold leading-tight">가져오기</div>
-                    <div className="text-[11px] text-slate-500 leading-tight mt-0.5">
-                      JSON 백업 파일 복원
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    handleClearAll();
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 hover:bg-rose-500/20 transition-colors text-left"
-                >
-                  <Trash2 className="w-4 h-4 text-rose-400 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold leading-tight">전체삭제</div>
-                    <div className="text-[11px] text-rose-400/70 leading-tight mt-0.5">
-                      모든 회선 데이터 비우기
+                      보안 잠금 설정 · 데이터 백업 및 관리
                     </div>
                   </div>
                 </button>
@@ -2771,8 +2657,8 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
               {user && storageService instanceof FirestoreStorageService && (
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1 pb-0.5">
-                    <KeyRound className="w-3 h-3" />
-                    지원 및 보안 설정
+                    <MessageSquarePlus className="w-3 h-3" />
+                    고객 지원
                   </div>
                   <button
                     type="button"
@@ -2800,142 +2686,22 @@ Google 계정과 Firebase 인증 계정, 탈퇴 처리 기록은 유지됩니다
                       </span>
                     )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      setIsChangePinModalOpen(true);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
-                  >
-                    <KeyRound className="w-4 h-4 text-indigo-400 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold leading-tight">PIN 변경</div>
-                      <div className="text-[11px] text-slate-500 leading-tight mt-0.5">
-                        6자리 보안 PIN 재설정
-                      </div>
-                    </div>
-                  </button>
-                  {isPinUnlocked && (
-                    <>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={autoPinLockEnabled}
-                        onClick={handleToggleAutoPinLock}
-                        className="w-full flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <Lock className="w-4 h-4 text-indigo-400 shrink-0" />
-                          <span className="min-w-0">
-                            <span className="block text-[13.5px] font-semibold leading-tight">
-                              자동 PIN 잠금
-                            </span>
-                            <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
-                              {autoPinLockEnabled
-                                ? '10분 미사용 시 자동 잠금 (켜짐)'
-                                : '10분 미사용 자동 잠금 꺼짐 (기본값)'}
-                            </span>
-                          </span>
-                        </span>
-                        <span
-                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-                            autoPinLockEnabled ? 'bg-indigo-600' : 'bg-slate-700'
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                              autoPinLockEnabled ? 'translate-x-4.5' : 'translate-x-1'
-                            }`}
-                          />
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={biometricEnabled && biometricSupported}
-                        disabled={!biometricSupported || biometricToggling}
-                        onClick={() => void handleToggleBiometric()}
-                        className="w-full flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-left"
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <Fingerprint className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <span className="min-w-0">
-                            <span className="block text-[13.5px] font-semibold leading-tight">
-                              생체 인증 잠금 해제
-                            </span>
-                            <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
-                              {!biometricSupported
-                                ? '이 기기·브라우저는 생체 인증 미지원'
-                                : biometricToggling
-                                  ? '생체 인증 등록 확인 중...'
-                                  : biometricEnabled
-                                    ? '10분 자동·즉시 잠금 시 사용 (켜짐)'
-                                    : 'Face ID / 지문으로 잠금 해제 (꺼짐)'}
-                            </span>
-                          </span>
-                        </span>
-                        <span
-                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-                            biometricEnabled && biometricSupported
-                              ? 'bg-emerald-600'
-                              : 'bg-slate-700'
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                              biometricEnabled && biometricSupported
-                                ? 'translate-x-4.5'
-                                : 'translate-x-1'
-                            }`}
-                          />
-                        </span>
-                      </button>
-                    </>
-                  )}
                 </div>
               )}
             </div>
 
             <div className="shrink-0 p-3 border-t border-slate-800 space-y-2">
               {user && (
-                <div className="flex items-center gap-2">
-                  {storageService instanceof FirestoreStorageService && (
-                    <button
-                      type="button"
-                      onClick={handleLockSession}
-                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[13px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
-                    >
-                      <Lock className="w-3.5 h-3.5" />
-                      PIN 잠금
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      handleSignOutClick();
-                    }}
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[13px] font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition-colors"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    로그아웃
-                  </button>
-                </div>
-              )}
-              {user && !isAdmin && (
                 <button
                   type="button"
-                  disabled={pinSubmitting}
                   onClick={() => {
                     setIsMobileMenuOpen(false);
-                    void handleWithdrawAccount();
+                    handleSignOutClick();
                   }}
-                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[13px] font-medium bg-rose-500/10 text-rose-300 border border-rose-500/25 hover:bg-rose-500/20 transition-colors"
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[13px] font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 transition-colors"
                 >
-                  <UserX className="w-3.5 h-3.5" />
-                  회원탈퇴
+                  <LogOut className="w-3.5 h-3.5" />
+                  로그아웃
                 </button>
               )}
               <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 pt-0.5">

@@ -22,7 +22,15 @@ import { CarrierBadge, DDayBadge } from './common/Badges';
 import { InfoPreview } from './InfoPreview';
 import { InfoContentItem } from '../types/infoContent';
 
-export type ActiveTab = 'dashboard' | 'carrier' | 'mvno' | 'notices' | 'guide' | 'feedback' | 'admin';
+export type ActiveTab =
+  | 'dashboard'
+  | 'carrier'
+  | 'mvno'
+  | 'mypage'
+  | 'notices'
+  | 'guide'
+  | 'feedback'
+  | 'admin';
 
 interface DashboardViewProps {
   carrierLines: CarrierLine[];
