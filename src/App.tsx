@@ -1739,6 +1739,16 @@ export function App() {
       shortLabel: '대시보드',
       icon: LayoutDashboard,
     },
+    ...(!firebaseReady || (user && isPinUnlocked)
+      ? [
+          {
+            id: 'mypage' as ActiveTab,
+            label: '마이페이지',
+            shortLabel: '마이페이지',
+            icon: UserIcon,
+          },
+        ]
+      : []),
     {
       id: 'carrier',
       label: '회선관리 (약정)',
@@ -1753,16 +1763,6 @@ export function App() {
       icon: Coins,
       badge: mvnoLines.filter((l) => l.status !== '해지완료').length,
     },
-    ...(!firebaseReady || (user && isPinUnlocked)
-      ? [
-          {
-            id: 'mypage' as ActiveTab,
-            label: '마이페이지',
-            shortLabel: '마이페이지',
-            icon: UserIcon,
-          },
-        ]
-      : []),
   ];
 
   const toastOverlay = toast ? (

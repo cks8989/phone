@@ -455,7 +455,7 @@ export function MyPageView({
               </div>
               <p className="text-[11px] text-rose-200/80 mt-0.5">
                 일반 약정 회선, 쌀먹 회선, 6자리 PIN 설정, 버그 제보 내역이 영구 삭제되며
-                어떠한 방법으로도 복구할 수 없습니다. 탈퇴 처리 기록은 회원관리 목록에 남습니다.
+                어떠한 방법으로도 복구할 수 없습니다.
               </p>
             </div>
           </div>
