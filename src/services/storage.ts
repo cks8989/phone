@@ -34,6 +34,7 @@ import {
   generateSaltBase64,
   isEncryptedPayload,
   isSessionActivityExpired,
+  isValidSixDigitPin,
   loadLocalAutoPinLockEnabled,
   loadSessionCryptoKey,
   touchSessionActivity,
@@ -524,6 +525,8 @@ export class FirestoreStorageService implements StorageService {
         lastLineUpdatedAt: touchLineActivity
           ? nowISO
           : existingData.lastLineUpdatedAt,
+        withdrawn: touchLastLogin ? false : existingData.withdrawn,
+        withdrawnAt: touchLastLogin ? '' : existingData.withdrawnAt,
         updatedAt: nowISO,
       };
 
@@ -802,6 +805,28 @@ export class FirestoreStorageService implements StorageService {
     return this.loadUnlockedAndMigrateIfNeeded();
   }
 
+  async verifyCurrentPin(pin: string): Promise<void> {
+    if (!isValidSixDigitPin(pin)) {
+      throw new Error('숫자 6자리 PIN 번호를 입력해 주세요.');
+    }
+    const metaSnap = await getDoc(this.metaDoc());
+    if (!metaSnap.exists()) {
+      throw new Error('PIN 설정 정보를 찾을 수 없습니다.');
+    }
+    const meta = metaSnap.data() as {
+      pinSalt?: string;
+      pinCheck?: PinCheckData;
+    };
+    if (!meta.pinSalt || !meta.pinCheck) {
+      throw new Error('PIN 설정이 되어 있지 않습니다.');
+    }
+    const key = await deriveKeyFromPin(pin, meta.pinSalt);
+    const valid = await verifyPinCheck(this.uid, meta.pinCheck, key);
+    if (!valid) {
+      throw new Error('현재 PIN 번호 6자리가 일치하지 않습니다.');
+    }
+  }
+
   async changePin(currentPin: string, newPin: string): Promise<void> {
     const metaSnap = await getDoc(this.metaDoc());
     if (!metaSnap.exists()) {
@@ -1044,11 +1069,12 @@ export class FirestoreStorageService implements StorageService {
   }
 
   async deleteOwnAccountData(): Promise<void> {
+    const nowISO = new Date().toISOString();
     await setDoc(
       doc(this.db, 'revokedAccounts', this.uid),
       {
         uid: this.uid,
-        deletedAt: new Date().toISOString(),
+        deletedAt: nowISO,
         deletedBy: this.uid,
         revokedAt: serverTimestamp(),
         revocationAt: serverTimestamp(),
@@ -1068,8 +1094,33 @@ export class FirestoreStorageService implements StorageService {
       ...mvnoSnap.docs.map((item) => item.ref),
       ...metaSnap.docs.map((item) => item.ref),
       ...feedbackSnap.docs.map((item) => item.ref),
-      doc(this.db, 'memberDirectory', this.uid),
     ];
+
+    const memberRecord = stripUndefined({
+      uid: this.uid,
+      email: this.email || '',
+      displayName: this.displayName || '',
+      photoURL: this.photoURL || '',
+      pinEnabled: false,
+      carrierCount: 0,
+      mvnoCount: 0,
+      lastLineRegisteredAt: '',
+      withdrawn: true,
+      withdrawnAt: nowISO,
+      updatedAt: nowISO,
+    });
+
+    if (documentRefs.length === 0) {
+      const batch = writeBatch(this.db);
+      batch.set(doc(this.db, 'memberDirectory', this.uid), memberRecord, { merge: true });
+      batch.update(doc(this.db, 'revokedAccounts', this.uid), {
+        revokedAt: serverTimestamp(),
+        revocationAt: serverTimestamp(),
+        deletionInProgress: false,
+      });
+      await batch.commit();
+      return;
+    }
 
     for (let offset = 0; offset < documentRefs.length; offset += 450) {
       const batch = writeBatch(this.db);
@@ -1077,6 +1128,7 @@ export class FirestoreStorageService implements StorageService {
         batch.delete(ref);
       }
       if (offset + 450 >= documentRefs.length) {
+        batch.set(doc(this.db, 'memberDirectory', this.uid), memberRecord, { merge: true });
         batch.update(doc(this.db, 'revokedAccounts', this.uid), {
           revokedAt: serverTimestamp(),
           revocationAt: serverTimestamp(),

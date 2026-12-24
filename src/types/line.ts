@@ -185,6 +185,8 @@ export interface MemberProfile {
   lastLoginAt: string;
   lastLineRegisteredAt?: string;
   lastLineUpdatedAt?: string;
+  withdrawn?: boolean;
+  withdrawnAt?: string;
   updatedAt: string;
 }
 

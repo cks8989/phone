@@ -15,6 +15,7 @@ import {
   Smartphone,
   Trash2,
   UserCheck,
+  UserX,
   Users,
 } from 'lucide-react';
 import { MemberProfile } from '../types/line';
@@ -180,12 +181,17 @@ export function AdminMembersView({
     [safePage, totalPages]
   );
 
+  const withdrawnCount = useMemo(
+    () => members.filter((m) => m.withdrawn).length,
+    [members]
+  );
+  const activeMembersCount = members.length - withdrawnCount;
   const pinEnabledCount = useMemo(
-    () => members.filter((m) => m.pinEnabled).length,
+    () => members.filter((m) => !m.withdrawn && m.pinEnabled).length,
     [members]
   );
   const membersWithLinesCount = useMemo(
-    () => members.filter((m) => getTotalLines(m) > 0).length,
+    () => members.filter((m) => !m.withdrawn && getTotalLines(m) > 0).length,
     [members]
   );
   const totalCarrierCount = useMemo(
@@ -303,9 +309,13 @@ export function AdminMembersView({
             </div>
           </div>
           <div className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-bold text-slate-100">
-            {members.length}명
+            {activeMembersCount}명
           </div>
-          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">로그인 기록 기준 회원 수</p>
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
+            {withdrawnCount > 0
+              ? `총 기록 ${members.length}명 · 탈퇴 ${withdrawnCount}명`
+              : '로그인 기록 기준 회원 수'}
+          </p>
         </div>
 
         <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
@@ -319,7 +329,7 @@ export function AdminMembersView({
             {membersWithLinesCount}명
           </div>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            미등록 {Math.max(0, members.length - membersWithLinesCount)}명
+            미등록 {Math.max(0, activeMembersCount - membersWithLinesCount)}명
           </p>
         </div>
 
@@ -334,7 +344,7 @@ export function AdminMembersView({
             {pinEnabledCount}명
           </div>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            미설정 {Math.max(0, members.length - pinEnabledCount)}명
+            미설정 {Math.max(0, activeMembersCount - pinEnabledCount)}명
           </p>
         </div>
 
@@ -456,7 +466,12 @@ export function AdminMembersView({
                             관리자
                           </span>
                         )}
-                        {member.pinEnabled ? (
+                        {member.withdrawn ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                            <UserX className="w-3 h-3" />
+                            탈퇴회원
+                          </span>
+                        ) : member.pinEnabled ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                             <ShieldCheck className="w-3 h-3" />
                             PIN 암호화
@@ -495,6 +510,11 @@ export function AdminMembersView({
                       {totalCount > 0 && recentLineRegisteredAt && (
                         <div className="text-[11px] text-sky-400/90">
                           최근 회선등록 {formatDateTime(recentLineRegisteredAt)}
+                        </div>
+                      )}
+                      {member.withdrawn && member.withdrawnAt && (
+                        <div className="text-[11px] text-rose-300/90 font-medium">
+                          탈퇴일시 {formatDateTime(member.withdrawnAt)}
                         </div>
                       )}
                       <div className="text-[11px] text-slate-500">

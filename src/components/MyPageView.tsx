@@ -1,4 +1,6 @@
+import React, { useEffect, useId, useState } from 'react';
 import {
+  AlertTriangle,
   Cloud,
   Database,
   Download,
@@ -14,6 +16,8 @@ import {
   UserX,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import { isValidSixDigitPin } from '../utils/crypto';
+import { Modal } from './common/Modal';
 
 interface MyPageViewProps {
   user: User | null;
@@ -30,14 +34,13 @@ interface MyPageViewProps {
   biometricToggling: boolean;
   isSubmittingPinAction: boolean;
   onOpenChangePin: () => void;
-  onLockSession: () => void;
   onToggleAutoPinLock: () => void;
   onToggleBiometric: () => Promise<void>;
   onExportJSON: () => Promise<void>;
   onImportClick: () => void;
   onClearAll: () => Promise<void>;
   onSignOut: () => void;
-  onWithdrawAccount: () => Promise<void>;
+  onWithdrawAccount: (pin: string) => Promise<void>;
   onCheckUpdate: () => void;
 }
 
@@ -56,7 +59,6 @@ export function MyPageView({
   biometricToggling,
   isSubmittingPinAction,
   onOpenChangePin,
-  onLockSession,
   onToggleAutoPinLock,
   onToggleBiometric,
   onExportJSON,
@@ -66,6 +68,43 @@ export function MyPageView({
   onWithdrawAccount,
   onCheckUpdate,
 }: MyPageViewProps) {
+  const withdrawFormId = useId();
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
+  const [withdrawAgreed, setWithdrawAgreed] = useState(false);
+  const [withdrawPin, setWithdrawPin] = useState('');
+  const [withdrawError, setWithdrawError] = useState('');
+
+  useEffect(() => {
+    if (!isWithdrawModalOpen) return;
+    setWithdrawAgreed(false);
+    setWithdrawPin('');
+    setWithdrawError('');
+  }, [isWithdrawModalOpen]);
+
+  const handleWithdrawSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWithdrawError('');
+
+    if (!withdrawAgreed) {
+      setWithdrawError('모든 데이터 즉시 삭제 및 복구 불가 안내에 동의해 주세요.');
+      return;
+    }
+    if (!isValidSixDigitPin(withdrawPin)) {
+      setWithdrawError('현재 사용 중인 6자리 PIN 번호를 입력해 주세요.');
+      return;
+    }
+
+    try {
+      await onWithdrawAccount(withdrawPin);
+      setIsWithdrawModalOpen(false);
+    } catch (err) {
+      setWithdrawPin('');
+      setWithdrawError(
+        err instanceof Error ? err.message : '회원탈퇴 처리 중 오류가 발생했습니다.'
+      );
+    }
+  };
+
   return (
     <div className="w-full space-y-5">
       {/* 상단 헤더 */}
@@ -150,7 +189,7 @@ export function MyPageView({
                 <button
                   type="button"
                   disabled={isSubmittingPinAction}
-                  onClick={() => void onWithdrawAccount()}
+                  onClick={() => setIsWithdrawModalOpen(true)}
                   className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/10 border border-rose-500/25 text-rose-300 hover:bg-rose-500/20 disabled:opacity-50 transition-colors"
                 >
                   <UserX className="w-3.5 h-3.5" />
@@ -167,59 +206,37 @@ export function MyPageView({
         {/* 보안 관리 섹션 */}
         <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4 sm:p-5 shadow-sm flex flex-col justify-between space-y-4">
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-indigo-500/15 text-indigo-400">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-100">보안 관리</h3>
-                  <p className="text-[11px] sm:text-xs text-slate-400">
-                    6자리 PIN 변경, 즉시 잠금, 자동 잠금 및 생체 인증을 설정합니다.
-                  </p>
-                </div>
+            <div className="flex items-center gap-2">
+              <div className="p-2 rounded-xl bg-indigo-500/15 text-indigo-400">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-bold text-slate-100">보안 관리</h3>
+                <p className="text-[11px] sm:text-xs text-slate-400">
+                  6자리 PIN 변경, 자동 잠금 및 생체 인증 잠금 해제를 설정합니다.
+                </p>
               </div>
             </div>
 
             {isFirestoreMode && user && isPinUnlocked ? (
               <div className="space-y-2.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={onOpenChangePin}
-                    className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-indigo-500/40 hover:bg-slate-800/70 transition-colors text-left"
-                  >
-                    <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-400 shrink-0">
-                      <KeyRound className="w-4 h-4" />
+                <button
+                  type="button"
+                  onClick={onOpenChangePin}
+                  className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-indigo-500/40 hover:bg-slate-800/70 transition-colors text-left"
+                >
+                  <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-400 shrink-0">
+                    <KeyRound className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-semibold text-slate-100">
+                      PIN 변경
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-semibold text-slate-100">
-                        PIN 변경
-                      </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        6자리 보안 PIN 재설정
-                      </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">
+                      6자리 보안 PIN 재설정 및 저장 데이터 재암호화
                     </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={onLockSession}
-                    className="flex items-center gap-3 p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 hover:bg-indigo-500/20 transition-colors text-left"
-                  >
-                    <div className="p-2 rounded-lg bg-indigo-500/20 text-indigo-300 shrink-0">
-                      <Lock className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-semibold text-indigo-200">
-                        PIN 잠금
-                      </div>
-                      <div className="text-[11px] text-indigo-300/80 mt-0.5">
-                        현재 세션 즉시 잠그기
-                      </div>
-                    </div>
-                  </button>
-                </div>
+                  </div>
+                </button>
 
                 <button
                   type="button"
@@ -239,7 +256,7 @@ export function MyPageView({
                       <div className="text-[11px] text-slate-400 mt-0.5">
                         {autoPinLockEnabled
                           ? '10분 이상 활동이 없으면 자동으로 잠금 전환 (켜짐)'
-                          : '자동 잠금 꺼짐 — 즉시 잠금 버튼으로만 잠금 (기본값)'}
+                          : '자동 잠금 꺼짐 — 앱 즉시 잠금 버튼으로만 잠금 (기본값)'}
                       </div>
                     </div>
                   </div>
@@ -278,7 +295,7 @@ export function MyPageView({
                           : biometricToggling
                             ? '생체 인증 등록 확인 중...'
                             : biometricEnabled
-                              ? '10분 자동·즉시 잠금 시 Face ID / 지문 사용 (켜짐)'
+                              ? '10분 자동·앱 즉시 잠금 시 Face ID / 지문 사용 (켜짐)'
                               : 'Face ID / 지문으로 간편하게 잠금 해제 (꺼짐)'}
                       </div>
                     </div>
@@ -393,6 +410,100 @@ export function MyPageView({
           </div>
         </section>
       </div>
+
+      {/* 회원탈퇴 확인 모달 (동의 체크 + 6자리 PIN 확인) */}
+      <Modal
+        isOpen={isWithdrawModalOpen}
+        onClose={() => {
+          if (!isSubmittingPinAction) {
+            setIsWithdrawModalOpen(false);
+          }
+        }}
+        title="회원탈퇴 확인"
+        subtitle="탈퇴 시 저장된 모든 회선 데이터와 보안 PIN이 즉시 삭제됩니다."
+        maxWidthClass="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={isSubmittingPinAction}
+              onClick={() => setIsWithdrawModalOpen(false)}
+              className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 transition-colors"
+            >
+              취소
+            </button>
+            <button
+              type="submit"
+              form={withdrawFormId}
+              disabled={
+                isSubmittingPinAction || !withdrawAgreed || withdrawPin.length !== 6
+              }
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              <UserX className="w-4 h-4" />
+              {isSubmittingPinAction ? '탈퇴 처리 중...' : '최종 회원탈퇴'}
+            </button>
+          </div>
+        }
+      >
+        <form id={withdrawFormId} onSubmit={handleWithdrawSubmit} className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-2.5 text-xs text-rose-200 leading-relaxed">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-semibold text-rose-300">
+                모든 회선 및 설정 데이터가 즉시 삭제됩니다.
+              </div>
+              <p className="text-[11px] text-rose-200/80 mt-0.5">
+                일반 약정 회선, 쌀먹 회선, 6자리 PIN 설정, 버그 제보 내역이 영구 삭제되며
+                어떠한 방법으로도 복구할 수 없습니다. 탈퇴 처리 기록은 회원관리 목록에 남습니다.
+              </p>
+            </div>
+          </div>
+
+          <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={withdrawAgreed}
+              disabled={isSubmittingPinAction}
+              onChange={(e) => {
+                setWithdrawAgreed(e.target.checked);
+                setWithdrawError('');
+              }}
+              className="w-4 h-4 mt-0.5 rounded border-slate-600 bg-slate-900 accent-rose-500 shrink-0 cursor-pointer"
+            />
+            <span className="text-xs text-slate-200 leading-relaxed">
+              회원탈퇴 시 모든 데이터가 즉시 삭제되며 복구할 수 없음을 확인하고 동의합니다.
+            </span>
+          </label>
+
+          {withdrawError && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium text-center">
+              {withdrawError}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              본인 확인용 6자리 보안 PIN 입력
+            </label>
+            <input
+              type="password"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              autoComplete="off"
+              placeholder="••••••"
+              value={withdrawPin}
+              disabled={isSubmittingPinAction}
+              onChange={(e) => {
+                setWithdrawError('');
+                setWithdrawPin(e.target.value.replace(/\D/g, '').slice(0, 6));
+              }}
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-600 px-4 py-2.5 text-center text-lg font-mono tracking-[0.55em] focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:opacity-60"
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
