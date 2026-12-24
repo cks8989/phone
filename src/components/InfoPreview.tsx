@@ -6,22 +6,31 @@ import { InfoContentItem } from '../types/infoContent';
 interface InfoPreviewProps {
   onNavigate: (tab: ActiveTab) => void;
   contentItems?: InfoContentItem[];
+  maxItems?: number;
 }
 
-export function InfoPreview({ onNavigate, contentItems = [] }: InfoPreviewProps) {
+export function InfoPreview({
+  onNavigate,
+  contentItems = [],
+  maxItems = 3,
+}: InfoPreviewProps) {
   const sections = [
     {
       id: 'notices' as const,
       title: '공지사항',
       icon: Bell,
-      items: mergeInfoContent(contentItems, 'notice').slice(0, 4).map((item) => item.title),
+      items: mergeInfoContent(contentItems, 'notice')
+        .slice(0, maxItems)
+        .map((item) => item.title),
       accent: 'text-indigo-300 bg-indigo-500/15',
     },
     {
       id: 'guide' as const,
       title: '이용가이드',
       icon: BookOpen,
-      items: mergeInfoContent(contentItems, 'guide').slice(0, 4).map((item) => item.title),
+      items: mergeInfoContent(contentItems, 'guide')
+        .slice(0, maxItems)
+        .map((item) => item.title),
       accent: 'text-emerald-300 bg-emerald-500/15',
     },
   ];

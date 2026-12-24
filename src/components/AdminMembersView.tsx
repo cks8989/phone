@@ -58,7 +58,10 @@ function getTotalLines(member: MemberProfile): number {
 }
 
 function getRecentLineRegisteredAt(member: MemberProfile): string {
-  return member.lastLineRegisteredAt || member.lastLineUpdatedAt || '';
+  if (member.lastLineRegisteredAt !== undefined) {
+    return member.lastLineRegisteredAt;
+  }
+  return member.lastLineUpdatedAt || '';
 }
 
 function getPageNumbers(currentPage: number, totalPages: number): number[] {
@@ -137,12 +140,8 @@ export function AdminMembersView({
           const aHasLines = getTotalLines(a) > 0 ? 1 : 0;
           const bHasLines = getTotalLines(b) > 0 ? 1 : 0;
           if (bHasLines !== aHasLines) return bHasLines - aHasLines;
-          const aTs =
-            getRecentLineRegisteredAt(a) ||
-            (aHasLines ? a.updatedAt || a.lastLoginAt || '' : '');
-          const bTs =
-            getRecentLineRegisteredAt(b) ||
-            (bHasLines ? b.updatedAt || b.lastLoginAt || '' : '');
+          const aTs = aHasLines ? getRecentLineRegisteredAt(a) : '';
+          const bTs = bHasLines ? getRecentLineRegisteredAt(b) : '';
           return (
             bTs.localeCompare(aTs) ||
             getTotalLines(b) - getTotalLines(a) ||

@@ -314,6 +314,24 @@ export class PinSessionStaleError extends Error {
   }
 }
 
+function getLatestLineCreatedAt(
+  carrierLines: Array<Pick<CarrierLine, 'createdAt'>>,
+  mvnoLines: Array<Pick<MvnoLine, 'createdAt'>>
+): string {
+  let latest = '';
+  for (const line of carrierLines) {
+    if (line.createdAt && line.createdAt > latest) {
+      latest = line.createdAt;
+    }
+  }
+  for (const line of mvnoLines) {
+    if (line.createdAt && line.createdAt > latest) {
+      latest = line.createdAt;
+    }
+  }
+  return latest;
+}
+
 export class FirestoreStorageService implements StorageService {
   private db: Firestore;
   private uid: string;
@@ -474,7 +492,8 @@ export class FirestoreStorageService implements StorageService {
     counts?: { carrierCount: number; mvnoCount: number },
     pinEnabled?: boolean,
     touchLastLogin = false,
-    touchLineActivity = false
+    touchLineActivity = false,
+    explicitLastLineRegisteredAt?: string
   ): Promise<void> {
     try {
       const nowISO = new Date().toISOString();
@@ -482,6 +501,15 @@ export class FirestoreStorageService implements StorageService {
       const existingData = existingSnap.exists()
         ? (existingSnap.data() as Partial<MemberProfile>)
         : {};
+
+      const resolvedLastLineRegisteredAt =
+        explicitLastLineRegisteredAt !== undefined
+          ? explicitLastLineRegisteredAt
+          : touchLineActivity
+            ? nowISO
+            : counts && counts.carrierCount + counts.mvnoCount === 0
+              ? ''
+              : existingData.lastLineRegisteredAt;
 
       const payload: Record<string, unknown> = {
         uid: this.uid,
@@ -492,9 +520,7 @@ export class FirestoreStorageService implements StorageService {
         lastLoginAt: touchLastLogin
           ? nowISO
           : existingData.lastLoginAt || nowISO,
-        lastLineRegisteredAt: touchLineActivity
-          ? nowISO
-          : existingData.lastLineRegisteredAt,
+        lastLineRegisteredAt: resolvedLastLineRegisteredAt,
         lastLineUpdatedAt: touchLineActivity
           ? nowISO
           : existingData.lastLineUpdatedAt,
@@ -888,6 +914,8 @@ export class FirestoreStorageService implements StorageService {
       safeWriteJSON(STORAGE_KEYS.MVNO_LINES, []);
     }
 
+    const latestCreatedAt = getLatestLineCreatedAt(carrierLines, mvnoLines);
+
     // 평문 상태 문서가 남아 있거나 로컬에서 추가된 경우 즉시 암호화 저장
     if (carrierRes.hasPlaintext || mvnoRes.hasPlaintext || migratedFromLocal) {
       await this.replaceAllLines(
@@ -896,11 +924,22 @@ export class FirestoreStorageService implements StorageService {
         undefined,
         Boolean(migratedFromLocal)
       );
+      if (latestCreatedAt) {
+        await this.recordMemberDirectory(
+          { carrierCount: carrierLines.length, mvnoCount: mvnoLines.length },
+          undefined,
+          false,
+          false,
+          latestCreatedAt
+        );
+      }
     } else {
       await this.recordMemberDirectory(
         { carrierCount: carrierLines.length, mvnoCount: mvnoLines.length },
         true,
-        true
+        true,
+        false,
+        latestCreatedAt
       );
     }
 
@@ -1218,7 +1257,8 @@ export class FirestoreStorageService implements StorageService {
       },
       undefined,
       false,
-      isNewLine
+      isNewLine,
+      isNewLine ? line.createdAt || new Date().toISOString() : undefined
     );
     return all;
   }
@@ -1258,7 +1298,8 @@ export class FirestoreStorageService implements StorageService {
       },
       undefined,
       false,
-      isNewLine
+      isNewLine,
+      isNewLine ? line.createdAt || new Date().toISOString() : undefined
     );
     return all;
   }
