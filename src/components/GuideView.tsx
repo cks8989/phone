@@ -214,9 +214,9 @@ export function GuideView({
               <li className="flex gap-2">
                 <strong className="text-emerald-300">2</strong>
                 <span>
-                  상단 또는 메뉴의 <strong className="text-slate-200">마이페이지 → 보안 관리</strong>
-                  에서 <strong className="text-slate-200">생체 인증 잠금 해제</strong> 스위치를
-                  켭니다.
+                  좌측 사이드바(PC) 또는 햄버거 메뉴(모바일)의{' '}
+                  <strong className="text-slate-200">마이페이지 → 보안 관리</strong>에서{' '}
+                  <strong className="text-slate-200">생체 인증 잠금 해제</strong> 스위치를 켭니다.
                 </span>
               </li>
               <li className="flex gap-2">
