@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Cloud,
@@ -34,8 +34,8 @@ interface MyPageViewProps {
   biometricToggling: boolean;
   isSubmittingPinAction: boolean;
   onOpenChangePin: () => void;
-  onToggleAutoPinLock: () => void;
-  onToggleBiometric: () => Promise<void>;
+  onToggleAutoPinLock: (pin?: string) => Promise<void>;
+  onToggleBiometric: (pin?: string) => Promise<void>;
   onExportJSON: () => Promise<void>;
   onImportClick: () => void;
   onClearAll: () => Promise<void>;
@@ -69,10 +69,18 @@ export function MyPageView({
   onCheckUpdate,
 }: MyPageViewProps) {
   const withdrawFormId = useId();
+  const securityConfirmFormId = useId();
+  const securityPinInputRef = useRef<HTMLInputElement>(null);
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [withdrawAgreed, setWithdrawAgreed] = useState(false);
   const [withdrawPin, setWithdrawPin] = useState('');
   const [withdrawError, setWithdrawError] = useState('');
+  const [disableSecurityTarget, setDisableSecurityTarget] = useState<
+    'autoLock' | 'biometric' | null
+  >(null);
+  const [securityConfirmPin, setSecurityConfirmPin] = useState('');
+  const [securityConfirmError, setSecurityConfirmError] = useState('');
+  const [isVerifyingSecurityPin, setIsVerifyingSecurityPin] = useState(false);
 
   useEffect(() => {
     if (!isWithdrawModalOpen) return;
@@ -80,6 +88,47 @@ export function MyPageView({
     setWithdrawPin('');
     setWithdrawError('');
   }, [isWithdrawModalOpen]);
+
+  useEffect(() => {
+    if (!disableSecurityTarget) return;
+    setSecurityConfirmPin('');
+    setSecurityConfirmError('');
+    const timer = window.setTimeout(() => {
+      securityPinInputRef.current?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [disableSecurityTarget]);
+
+  const handleSecurityDisableSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!disableSecurityTarget || isVerifyingSecurityPin) return;
+    setSecurityConfirmError('');
+
+    if (!isValidSixDigitPin(securityConfirmPin)) {
+      setSecurityConfirmError('현재 사용 중인 6자리 PIN 번호를 입력해 주세요.');
+      return;
+    }
+
+    setIsVerifyingSecurityPin(true);
+    try {
+      if (disableSecurityTarget === 'autoLock') {
+        await onToggleAutoPinLock(securityConfirmPin);
+      } else {
+        await onToggleBiometric(securityConfirmPin);
+      }
+      setDisableSecurityTarget(null);
+    } catch (err) {
+      setSecurityConfirmPin('');
+      setSecurityConfirmError(
+        err instanceof Error ? err.message : 'PIN 번호 확인 중 오류가 발생했습니다.'
+      );
+      window.setTimeout(() => {
+        securityPinInputRef.current?.focus();
+      }, 30);
+    } finally {
+      setIsVerifyingSecurityPin(false);
+    }
+  };
 
   const handleWithdrawSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -242,8 +291,15 @@ export function MyPageView({
                   type="button"
                   role="switch"
                   aria-checked={autoPinLockEnabled}
-                  onClick={onToggleAutoPinLock}
-                  className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 transition-colors text-left"
+                  disabled={isVerifyingSecurityPin}
+                  onClick={() => {
+                    if (autoPinLockEnabled) {
+                      setDisableSecurityTarget('autoLock');
+                    } else {
+                      void onToggleAutoPinLock();
+                    }
+                  }}
+                  className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 disabled:opacity-50 transition-colors text-left"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-400 shrink-0">
@@ -277,8 +333,14 @@ export function MyPageView({
                   type="button"
                   role="switch"
                   aria-checked={biometricEnabled && biometricSupported}
-                  disabled={!biometricSupported || biometricToggling}
-                  onClick={() => void onToggleBiometric()}
+                  disabled={!biometricSupported || biometricToggling || isVerifyingSecurityPin}
+                  onClick={() => {
+                    if (biometricEnabled) {
+                      setDisableSecurityTarget('biometric');
+                    } else {
+                      void onToggleBiometric();
+                    }
+                  }}
                   className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-left"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -500,6 +562,105 @@ export function MyPageView({
                 setWithdrawPin(e.target.value.replace(/\D/g, '').slice(0, 6));
               }}
               className="w-full rounded-xl border border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-600 px-4 py-2.5 text-center text-lg font-mono tracking-[0.55em] focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:opacity-60"
+            />
+          </div>
+        </form>
+      </Modal>
+
+      {/* 보안 설정(자동 잠금 / 생체 인증) 해제 시 PIN 확인 모달 */}
+      <Modal
+        isOpen={disableSecurityTarget !== null}
+        onClose={() => {
+          if (!isVerifyingSecurityPin) {
+            setDisableSecurityTarget(null);
+          }
+        }}
+        title={
+          disableSecurityTarget === 'biometric'
+            ? '생체 인증 잠금 해제 끄기'
+            : '10분 미사용 자동 잠금 해제'
+        }
+        subtitle="보안 잠금 설정을 해제하려면 현재 6자리 보안 PIN을 입력해 주세요."
+        maxWidthClass="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={isVerifyingSecurityPin}
+              onClick={() => setDisableSecurityTarget(null)}
+              className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 transition-colors"
+            >
+              취소
+            </button>
+            <button
+              type="submit"
+              form={securityConfirmFormId}
+              disabled={isVerifyingSecurityPin || securityConfirmPin.length !== 6}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              {isVerifyingSecurityPin ? 'PIN 확인 중...' : '확인 후 해제'}
+            </button>
+          </div>
+        }
+      >
+        <form
+          id={securityConfirmFormId}
+          onSubmit={handleSecurityDisableSubmit}
+          className="space-y-4"
+        >
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-200 leading-relaxed">
+            <Lock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              {disableSecurityTarget === 'biometric' ? (
+                <>
+                  <div className="font-semibold text-amber-300">
+                    생체 인증 잠금 해제를 비활성화합니다.
+                  </div>
+                  <p className="text-[11px] text-amber-200/80 mt-0.5">
+                    이 기기에 등록된 생체 인증 정보가 삭제되며, 이후 잠금 해제 시 6자리 PIN
+                    입력이 필요합니다.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="font-semibold text-amber-300">
+                    10분 미사용 자동 잠금을 비활성화합니다.
+                  </div>
+                  <p className="text-[11px] text-amber-200/80 mt-0.5">
+                    장시간 사용하지 않아도 자동으로 잠금 화면으로 전환되지 않으며, 앱 즉시 잠금
+                    버튼을 누른 경우에만 잠깁니다.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+
+          {securityConfirmError && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium text-center">
+              {securityConfirmError}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              현재 6자리 보안 PIN 입력
+            </label>
+            <input
+              ref={securityPinInputRef}
+              type="password"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              autoComplete="off"
+              placeholder="••••••"
+              value={securityConfirmPin}
+              disabled={isVerifyingSecurityPin}
+              onChange={(e) => {
+                setSecurityConfirmError('');
+                setSecurityConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 6));
+              }}
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-600 px-4 py-2.5 text-center text-lg font-mono tracking-[0.55em] focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
             />
           </div>
         </form>

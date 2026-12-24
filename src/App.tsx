@@ -1218,8 +1218,20 @@ export function App() {
     storageService,
   ]);
 
-  const handleToggleAutoPinLock = () => {
+  const handleToggleAutoPinLock = async (pin?: string) => {
     const next = !autoPinLockEnabled;
+    if (!next) {
+      if (!(storageService instanceof FirestoreStorageService)) {
+        throw new Error('보안 PIN 확인이 불가능한 상태입니다.');
+      }
+      try {
+        await storageService.verifyCurrentPin(pin || '');
+      } catch (err) {
+        if (handleStorageError(err)) return;
+        throw err;
+      }
+    }
+
     setAutoPinLockEnabled(next);
     saveLocalAutoPinLockEnabled(user?.uid, next);
     if (next && user?.uid) {
@@ -1235,7 +1247,7 @@ export function App() {
     );
   };
 
-  const handleToggleBiometric = async () => {
+  const handleToggleBiometric = async (pin?: string) => {
     if (!user?.uid || biometricToggling) return;
     if (!biometricSupported) {
       showToast('이 기기 또는 브라우저에서는 플랫폼 생체 인증을 지원하지 않습니다.');
@@ -1243,6 +1255,15 @@ export function App() {
     }
 
     if (biometricEnabled) {
+      if (!(storageService instanceof FirestoreStorageService)) {
+        throw new Error('보안 PIN 확인이 불가능한 상태입니다.');
+      }
+      try {
+        await storageService.verifyCurrentPin(pin || '');
+      } catch (err) {
+        if (handleStorageError(err)) return;
+        throw err;
+      }
       clearBiometricCredential(user.uid);
       setBiometricEnabled(false);
       setCanBiometricUnlock(false);
