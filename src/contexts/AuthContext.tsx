@@ -2,8 +2,10 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { FirebaseOptions } from 'firebase/app';
 import {
   User,
+  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
 } from 'firebase/auth';
 import { doc, onSnapshot, Timestamp } from 'firebase/firestore';
@@ -20,10 +22,13 @@ import {
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
+  signingIn: boolean;
   authError: string | null;
+  canRetryWithRedirect: boolean;
   firebaseReady: boolean;
   configSource: FirebaseConfigSource;
   signInWithGoogle: () => Promise<boolean>;
+  signInWithGoogleRedirect: () => Promise<void>;
   signOutUser: () => Promise<void>;
   prepareAccountDeletion: () => void;
   finishAccountDeletion: () => Promise<void>;
@@ -50,14 +55,24 @@ function translateFirebaseAuthError(err: unknown): string {
       return '브라우저에서 로그인 팝업이 차단되었습니다. 팝업 허용 후 다시 시도해 주세요.';
     case 'auth/operation-not-supported-in-this-environment':
       return '현재 환경에서 팝업 로그인이 제한되어 있습니다. 기본 브라우저에서 로그인 후 다시 시도해 주세요.';
-    case 'auth/unauthorized-domain':
-      return 'Firebase Console > Authentication > 설정 > 승인된 도메인에 현재 주소(localhost)를 추가해 주세요.';
+    case 'auth/unauthorized-domain': {
+      const host =
+        typeof window !== 'undefined' && window.location?.hostname
+          ? window.location.hostname
+          : '현재 도메인';
+      return `Firebase Console > Authentication > 설정 > 승인된 도메인에 현재 주소(${host})를 추가해 주세요.`;
+    }
     case 'auth/operation-not-allowed':
       return 'Firebase Console에서 Google 로그인 공급업체를 활성화해 주세요.';
     case 'auth/invalid-api-key':
       return 'Firebase API Key가 올바르지 않습니다. 설정값을 확인해 주세요.';
-    default:
-      return err instanceof Error ? err.message : 'Google 로그인 중 오류가 발생했습니다.';
+    case 'auth/network-request-failed':
+      return '네트워크 연결이 원활하지 않아 Google 로그인에 실패했습니다. 다시 시도해 주세요.';
+    default: {
+      const base =
+        err instanceof Error ? err.message : 'Google 로그인 중 오류가 발생했습니다.';
+      return code ? `${base} (${code})` : base;
+    }
   }
 }
 
@@ -65,7 +80,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [{ config, source }, setConfigInfo] = useState(() => getFirebaseConfigInfo());
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(Boolean(config));
+  const [signingIn, setSigningIn] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [canRetryWithRedirect, setCanRetryWithRedirect] = useState<boolean>(false);
+  const signingInRef = useRef(false);
   const accountDeletionInProgressRef = useRef(false);
 
   useEffect(() => {
@@ -77,6 +95,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     setLoading(true);
+    void getRedirectResult(auth).catch((err) => {
+      setAuthError(translateFirebaseAuthError(err));
+      setCanRetryWithRedirect(false);
+    });
     let statusUnsubscribe: (() => void) | null = null;
     let statusVersion = 0;
     const unsubscribe = onAuthStateChanged(
@@ -174,18 +196,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [config]);
 
   const signInWithGoogle = async (): Promise<boolean> => {
+    if (signingInRef.current) return false;
     setAuthError(null);
+    setCanRetryWithRedirect(false);
     const auth = getFirebaseAuth();
     if (!auth) {
       setAuthError('Firebase 설정이 아직 입력되지 않았습니다.');
       return false;
     }
+    signingInRef.current = true;
+    setSigningIn(true);
     try {
       await signInWithPopup(auth, googleProvider);
       return true;
     } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: string }).code)
+          : '';
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/popup-closed-by-user'
+      ) {
+        setCanRetryWithRedirect(true);
+      }
       setAuthError(translateFirebaseAuthError(err));
       return false;
+    } finally {
+      signingInRef.current = false;
+      setSigningIn(false);
+    }
+  };
+
+  const signInWithGoogleRedirect = async (): Promise<void> => {
+    if (signingInRef.current) return;
+    setAuthError(null);
+    setCanRetryWithRedirect(false);
+    const auth = getFirebaseAuth();
+    if (!auth) {
+      setAuthError('Firebase 설정이 아직 입력되지 않았습니다.');
+      return;
+    }
+    signingInRef.current = true;
+    setSigningIn(true);
+    try {
+      await signInWithRedirect(auth, googleProvider);
+    } catch (err) {
+      signingInRef.current = false;
+      setSigningIn(false);
+      setAuthError(translateFirebaseAuthError(err));
     }
   };
 
@@ -229,17 +289,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         loading,
+        signingIn,
         authError,
+        canRetryWithRedirect,
         firebaseReady: Boolean(config),
         configSource: source,
         signInWithGoogle,
+        signInWithGoogleRedirect,
         signOutUser,
         prepareAccountDeletion,
         finishAccountDeletion,
         cancelAccountDeletion,
         saveConfigAndReload,
         resetLocalConfig,
-        clearAuthError: () => setAuthError(null),
+        clearAuthError: () => {
+          setAuthError(null);
+          setCanRetryWithRedirect(false);
+        },
       }}
     >
       {children}

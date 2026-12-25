@@ -138,9 +138,12 @@ export function App() {
   const {
     user,
     loading: authLoading,
+    signingIn,
     authError,
+    canRetryWithRedirect,
     firebaseReady,
     signInWithGoogle,
+    signInWithGoogleRedirect,
     signOutUser,
     prepareAccountDeletion,
     finishAccountDeletion,
@@ -222,6 +225,8 @@ export function App() {
   const isPinScreenVisibleRef = useRef<boolean>(false);
   isPinScreenVisibleRef.current = Boolean(user && pinGate !== 'none');
   const pendingPinUpdateVersionRef = useRef<string | null>(null);
+  const signingInRef = useRef<boolean>(signingIn);
+  signingInRef.current = signingIn;
   const activeTabRef = useRef<ActiveTab>(activeTab);
   activeTabRef.current = activeTab;
   const isMainLayoutActiveRef = useRef<boolean>(false);
@@ -339,7 +344,7 @@ export function App() {
           return;
         }
 
-        if (!hasBlockingModal || options?.manual) {
+        if ((!hasBlockingModal && !signingInRef.current) || options?.manual) {
           const reloaded = await reloadWithCacheBust(serverVersion, {
             bypassGuard: Boolean(options?.manual),
           });
@@ -2042,11 +2047,12 @@ export function App() {
             <div className="space-y-1.5">
               <button
                 type="button"
+                disabled={signingIn}
                 onClick={handleGoogleSignInClick}
-                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-white text-gray-900 border border-slate-700 hover:bg-gray-100 transition-colors shadow-xs"
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-white text-gray-900 border border-slate-700 hover:bg-gray-100 disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-xs"
               >
                 <GoogleLogoIcon className="w-4 h-4 shrink-0" />
-                Google 로그인
+                {signingIn ? '로그인 중...' : 'Google 로그인'}
               </button>
               <p className="text-[10px] text-slate-500 px-0.5 leading-relaxed">
                 {firebaseReady
@@ -2139,11 +2145,12 @@ export function App() {
             {!user && (
               <button
                 type="button"
+                disabled={signingIn}
                 onClick={handleGoogleSignInClick}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-gray-900 border border-slate-700 hover:bg-gray-100"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-gray-900 border border-slate-700 hover:bg-gray-100 disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <GoogleLogoIcon className="w-3.5 h-3.5" />
-                로그인
+                {signingIn ? '진행 중' : '로그인'}
               </button>
             )}
             <button
@@ -2336,12 +2343,30 @@ export function App() {
                     <div className="space-y-2.5 pt-1">
                       <button
                         type="button"
+                        disabled={signingIn}
                         onClick={handleGoogleSignInClick}
-                        className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold bg-white text-gray-900 border border-slate-700 hover:bg-gray-100 transition-colors shadow-sm"
+                        className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold bg-white text-gray-900 border border-slate-700 hover:bg-gray-100 disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-sm"
                       >
                         <GoogleLogoIcon className="w-4 h-4" />
-                        Google 계정으로 로그인
+                        {signingIn ? 'Google 로그인 진행 중...' : 'Google 계정으로 로그인'}
                       </button>
+                      {authError && (
+                        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-left space-y-2">
+                          <p className="text-xs text-rose-300 leading-relaxed break-words">
+                            {authError}
+                          </p>
+                          {canRetryWithRedirect && (
+                            <button
+                              type="button"
+                              disabled={signingIn}
+                              onClick={() => void signInWithGoogleRedirect()}
+                              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/30 disabled:opacity-50 transition-colors"
+                            >
+                              리다이렉트 방식으로 로그인 다시 시도
+                            </button>
+                          )}
+                        </div>
+                      )}
                       <p className="text-[11px] text-slate-500">
                         Google 계정별로 회선 데이터가 분리되어 안전하게 저장됩니다.
                       </p>
