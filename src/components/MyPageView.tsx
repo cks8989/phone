@@ -16,8 +16,15 @@ import {
   UserX,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { isValidSixDigitPin } from '../utils/crypto';
+import { BackupPayload } from '../types/line';
+import { EncryptedBackupPayload, isValidSixDigitPin } from '../utils/crypto';
 import { Modal } from './common/Modal';
+
+export interface PendingBackupRestore {
+  fileName: string;
+  isEncrypted: boolean;
+  rawPayload: EncryptedBackupPayload | BackupPayload;
+}
 
 interface MyPageViewProps {
   user: User | null;
@@ -33,11 +40,14 @@ interface MyPageViewProps {
   biometricEnabled: boolean;
   biometricToggling: boolean;
   isSubmittingPinAction: boolean;
+  pendingBackupRestore: PendingBackupRestore | null;
   onOpenChangePin: () => void;
   onToggleAutoPinLock: (pin?: string) => Promise<void>;
   onToggleBiometric: (pin?: string) => Promise<void>;
-  onExportJSON: () => Promise<void>;
+  onExportJSON: (pin: string) => Promise<void>;
   onImportClick: () => void;
+  onConfirmRestoreBackup: (currentPin: string, backupFilePin?: string) => Promise<void>;
+  onCancelRestoreBackup: () => void;
   onClearAll: () => Promise<void>;
   onSignOut: () => void;
   onWithdrawAccount: (pin: string) => Promise<void>;
@@ -58,11 +68,14 @@ export function MyPageView({
   biometricEnabled,
   biometricToggling,
   isSubmittingPinAction,
+  pendingBackupRestore,
   onOpenChangePin,
   onToggleAutoPinLock,
   onToggleBiometric,
   onExportJSON,
   onImportClick,
+  onConfirmRestoreBackup,
+  onCancelRestoreBackup,
   onClearAll,
   onSignOut,
   onWithdrawAccount,
@@ -70,7 +83,12 @@ export function MyPageView({
 }: MyPageViewProps) {
   const withdrawFormId = useId();
   const securityConfirmFormId = useId();
+  const exportPinFormId = useId();
+  const restorePinFormId = useId();
   const securityPinInputRef = useRef<HTMLInputElement>(null);
+  const exportPinInputRef = useRef<HTMLInputElement>(null);
+  const restorePinInputRef = useRef<HTMLInputElement>(null);
+  const restoreBackupPinInputRef = useRef<HTMLInputElement>(null);
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [withdrawAgreed, setWithdrawAgreed] = useState(false);
   const [withdrawPin, setWithdrawPin] = useState('');
@@ -81,6 +99,15 @@ export function MyPageView({
   const [securityConfirmPin, setSecurityConfirmPin] = useState('');
   const [securityConfirmError, setSecurityConfirmError] = useState('');
   const [isVerifyingSecurityPin, setIsVerifyingSecurityPin] = useState(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exportPin, setExportPin] = useState('');
+  const [exportError, setExportError] = useState('');
+  const [isExportingBackup, setIsExportingBackup] = useState(false);
+  const [restorePin, setRestorePin] = useState('');
+  const [restoreBackupFilePin, setRestoreBackupFilePin] = useState('');
+  const [needsSeparateBackupPin, setNeedsSeparateBackupPin] = useState(false);
+  const [restoreError, setRestoreError] = useState('');
+  const [isRestoringBackup, setIsRestoringBackup] = useState(false);
 
   useEffect(() => {
     if (!isWithdrawModalOpen) return;
@@ -98,6 +125,104 @@ export function MyPageView({
     }, 60);
     return () => window.clearTimeout(timer);
   }, [disableSecurityTarget]);
+
+  useEffect(() => {
+    if (!isExportModalOpen) return;
+    setExportPin('');
+    setExportError('');
+    const timer = window.setTimeout(() => {
+      exportPinInputRef.current?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [isExportModalOpen]);
+
+  useEffect(() => {
+    if (!pendingBackupRestore) return;
+    setRestorePin('');
+    setRestoreBackupFilePin('');
+    setNeedsSeparateBackupPin(false);
+    setRestoreError('');
+    const timer = window.setTimeout(() => {
+      restorePinInputRef.current?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [pendingBackupRestore]);
+
+  const handleExportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isExportingBackup) return;
+    setExportError('');
+
+    if (!isValidSixDigitPin(exportPin)) {
+      setExportError('숫자 6자리 PIN 번호를 입력해 주세요.');
+      return;
+    }
+
+    setIsExportingBackup(true);
+    try {
+      await onExportJSON(exportPin);
+      setIsExportModalOpen(false);
+    } catch (err) {
+      setExportPin('');
+      setExportError(
+        err instanceof Error ? err.message : '암호화 백업 생성 중 오류가 발생했습니다.'
+      );
+      window.setTimeout(() => {
+        exportPinInputRef.current?.focus();
+      }, 30);
+    } finally {
+      setIsExportingBackup(false);
+    }
+  };
+
+  const handleRestoreSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingBackupRestore || isRestoringBackup) return;
+    setRestoreError('');
+
+    if (!isValidSixDigitPin(restorePin)) {
+      setRestoreError('현재 6자리 PIN 번호를 입력해 주세요.');
+      return;
+    }
+    if (needsSeparateBackupPin && !isValidSixDigitPin(restoreBackupFilePin)) {
+      setRestoreError('백업 파일 암호화 당시의 6자리 PIN 번호를 입력해 주세요.');
+      return;
+    }
+
+    setIsRestoringBackup(true);
+    try {
+      await onConfirmRestoreBackup(
+        restorePin,
+        needsSeparateBackupPin ? restoreBackupFilePin : undefined
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : '백업 복원 중 오류가 발생했습니다.';
+      if (msg.startsWith('SEPARATE_BACKUP_PIN_REQUIRED:')) {
+        setNeedsSeparateBackupPin(true);
+        setRestoreBackupFilePin('');
+        setRestoreError(msg.slice('SEPARATE_BACKUP_PIN_REQUIRED:'.length));
+        window.setTimeout(() => {
+          restoreBackupPinInputRef.current?.focus();
+        }, 30);
+      } else {
+        if (needsSeparateBackupPin) {
+          setRestoreBackupFilePin('');
+          window.setTimeout(() => {
+            restoreBackupPinInputRef.current?.focus();
+          }, 30);
+        } else {
+          setRestorePin('');
+          window.setTimeout(() => {
+            restorePinInputRef.current?.focus();
+          }, 30);
+        }
+        setRestoreError(msg);
+      }
+    } finally {
+      setIsRestoringBackup(false);
+    }
+  };
 
   const handleSecurityDisableSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -411,7 +536,7 @@ export function MyPageView({
             <div className="space-y-2.5">
               <button
                 type="button"
-                onClick={() => void onExportJSON()}
+                onClick={() => setIsExportModalOpen(true)}
                 className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 hover:bg-slate-800/70 transition-colors text-left"
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -420,10 +545,10 @@ export function MyPageView({
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs sm:text-sm font-semibold text-slate-100">
-                      데이터 내보내기 (JSON 백업)
+                      데이터 내보내기 (PIN 암호화 백업)
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">
-                      일반 약정 회선과 쌀먹 회선 전체를 JSON 파일로 다운로드합니다.
+                      6자리 PIN 확인 후 회선 데이터를 PIN으로 암호화해 저장합니다.
                     </div>
                   </div>
                 </div>
@@ -443,7 +568,7 @@ export function MyPageView({
                       데이터 가져오기 (JSON 복원)
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">
-                      백업해 둔 JSON 파일을 불러와 현재 계정 데이터를 복원합니다.
+                      6자리 PIN 확인 후 암호화(또는 기존) 백업 파일을 복원합니다.
                     </div>
                   </div>
                 </div>
@@ -663,6 +788,197 @@ export function MyPageView({
               className="w-full rounded-xl border border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-600 px-4 py-2.5 text-center text-lg font-mono tracking-[0.55em] focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
             />
           </div>
+        </form>
+      </Modal>
+
+      {/* 데이터 백업 시 PIN 확인 및 암호화 모달 */}
+      <Modal
+        isOpen={isExportModalOpen}
+        onClose={() => {
+          if (!isExportingBackup) {
+            setIsExportModalOpen(false);
+          }
+        }}
+        title="PIN 암호화 백업 생성"
+        subtitle={
+          isFirestoreMode
+            ? '현재 6자리 보안 PIN 확인 후 백업 파일을 암호화하여 저장합니다.'
+            : '백업 파일 암호화에 사용할 6자리 PIN 번호를 입력해 주세요.'
+        }
+        maxWidthClass="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={isExportingBackup}
+              onClick={() => setIsExportModalOpen(false)}
+              className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 transition-colors"
+            >
+              취소
+            </button>
+            <button
+              type="submit"
+              form={exportPinFormId}
+              disabled={isExportingBackup || exportPin.length !== 6}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              <Download className="w-4 h-4" />
+              {isExportingBackup ? '암호화 중...' : '확인 후 백업 다운로드'}
+            </button>
+          </div>
+        }
+      >
+        <form id={exportPinFormId} onSubmit={handleExportSubmit} className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex items-start gap-2.5 text-xs text-indigo-200 leading-relaxed">
+            <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-semibold text-indigo-300">
+                백업 파일도 6자리 PIN으로 암호화됩니다.
+              </div>
+              <p className="text-[11px] text-indigo-200/80 mt-0.5">
+                내보내는 JSON 파일은 입력한 6자리 PIN으로 암호화되며, 추후 복구 시에도 동일한 PIN
+                확인이 필요합니다.
+              </p>
+            </div>
+          </div>
+
+          {exportError && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium text-center">
+              {exportError}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              {isFirestoreMode ? '현재 6자리 보안 PIN 입력' : '암호화용 6자리 PIN 입력'}
+            </label>
+            <input
+              ref={exportPinInputRef}
+              type="password"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              autoComplete="off"
+              placeholder="••••••"
+              value={exportPin}
+              disabled={isExportingBackup}
+              onChange={(e) => {
+                setExportError('');
+                setExportPin(e.target.value.replace(/\D/g, '').slice(0, 6));
+              }}
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-600 px-4 py-2.5 text-center text-lg font-mono tracking-[0.55em] focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+            />
+          </div>
+        </form>
+      </Modal>
+
+      {/* 데이터 복구 시 PIN 확인 및 복호화 모달 */}
+      <Modal
+        isOpen={pendingBackupRestore !== null}
+        onClose={() => {
+          if (!isRestoringBackup) {
+            onCancelRestoreBackup();
+          }
+        }}
+        title="백업 데이터 복원 확인"
+        subtitle="데이터를 덮어쓰기 전에 6자리 PIN 번호 확인을 진행합니다."
+        maxWidthClass="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={isRestoringBackup}
+              onClick={onCancelRestoreBackup}
+              className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 transition-colors"
+            >
+              취소
+            </button>
+            <button
+              type="submit"
+              form={restorePinFormId}
+              disabled={
+                isRestoringBackup ||
+                restorePin.length !== 6 ||
+                (needsSeparateBackupPin && restoreBackupFilePin.length !== 6)
+              }
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              <Upload className="w-4 h-4" />
+              {isRestoringBackup ? '복원 중...' : 'PIN 확인 후 복원'}
+            </button>
+          </div>
+        }
+      >
+        <form id={restorePinFormId} onSubmit={handleRestoreSubmit} className="space-y-4">
+          {pendingBackupRestore && (
+            <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/25 flex items-start gap-2.5 text-xs text-sky-200 leading-relaxed">
+              <Database className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="font-semibold text-sky-300 truncate">
+                  {pendingBackupRestore.fileName}
+                </div>
+                <p className="text-[11px] text-sky-200/80 mt-0.5">
+                  {pendingBackupRestore.isEncrypted
+                    ? 'PIN으로 암호화된 백업 파일입니다. 복원 시 현재 회선 데이터가 백업 내용으로 대체됩니다.'
+                    : '기존 JSON 백업 파일입니다. PIN 확인 후 현재 회선 데이터가 백업 내용으로 대체됩니다.'}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {restoreError && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium text-center leading-relaxed">
+              {restoreError}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              {isFirestoreMode
+                ? '현재 계정 6자리 보안 PIN 입력'
+                : '백업 파일 복호화용 6자리 PIN 입력'}
+            </label>
+            <input
+              ref={restorePinInputRef}
+              type="password"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              autoComplete="off"
+              placeholder="••••••"
+              value={restorePin}
+              disabled={isRestoringBackup}
+              onChange={(e) => {
+                setRestoreError('');
+                setRestorePin(e.target.value.replace(/\D/g, '').slice(0, 6));
+              }}
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-600 px-4 py-2.5 text-center text-lg font-mono tracking-[0.55em] focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+            />
+          </div>
+
+          {needsSeparateBackupPin && (
+            <div>
+              <label className="block text-xs font-medium text-amber-300 mb-1.5">
+                백업 파일 암호화 당시의 6자리 PIN 입력
+              </label>
+              <input
+                ref={restoreBackupPinInputRef}
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                autoComplete="off"
+                placeholder="••••••"
+                value={restoreBackupFilePin}
+                disabled={isRestoringBackup}
+                onChange={(e) => {
+                  setRestoreError('');
+                  setRestoreBackupFilePin(e.target.value.replace(/\D/g, '').slice(0, 6));
+                }}
+                className="w-full rounded-xl border border-amber-500/40 bg-slate-950 text-slate-100 placeholder:text-slate-600 px-4 py-2.5 text-center text-lg font-mono tracking-[0.55em] focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:opacity-60"
+              />
+            </div>
+          )}
         </form>
       </Modal>
     </div>

@@ -1,5 +1,7 @@
 const PBKDF2_ITERATIONS = 150_000;
 const PIN_CHECK_MAGIC = 'PHONE_MANAGE_E2EE_V1';
+const ENCRYPTED_BACKUP_FORMAT = 'phone-manage-encrypted-backup';
+const ENCRYPTED_BACKUP_MAGIC = 'PHONE_MANAGE_BACKUP_V2';
 const SESSION_STORAGE_PREFIX = 'phone_manage_e2ee_jwk_v1_';
 const SESSION_ACTIVITY_PREFIX = 'phone_manage_e2ee_activity_v1_';
 const AUTO_PIN_LOCK_PREFIX = 'phone_manage_auto_pin_lock_v1_';
@@ -249,4 +251,74 @@ export function saveLocalAutoPinLockEnabled(
   } catch {
     // ignore
   }
+}
+
+export interface EncryptedBackupPayload {
+  format: typeof ENCRYPTED_BACKUP_FORMAT;
+  version: 2;
+  encrypted: true;
+  kdf: 'PBKDF2-SHA256';
+  iterations: number;
+  salt: string;
+  iv: string;
+  ct: string;
+  exportedAt: string;
+}
+
+export function isEncryptedBackupPayload(value: unknown): value is EncryptedBackupPayload {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as Record<string, unknown>;
+  return (
+    r.format === ENCRYPTED_BACKUP_FORMAT &&
+    r.version === 2 &&
+    r.encrypted === true &&
+    typeof r.salt === 'string' &&
+    typeof r.iv === 'string' &&
+    typeof r.ct === 'string'
+  );
+}
+
+export async function encryptBackupPayload<T>(
+  payload: T,
+  pin: string
+): Promise<EncryptedBackupPayload> {
+  if (!isValidSixDigitPin(pin)) {
+    throw new Error('숫자 6자리 PIN 번호를 입력해 주세요.');
+  }
+  const salt = generateSaltBase64();
+  const key = await deriveKeyFromPin(pin, salt);
+  const { iv, ct } = await encryptJsonWithKey(
+    { magic: ENCRYPTED_BACKUP_MAGIC, payload },
+    key
+  );
+  return {
+    format: ENCRYPTED_BACKUP_FORMAT,
+    version: 2,
+    encrypted: true,
+    kdf: 'PBKDF2-SHA256',
+    iterations: PBKDF2_ITERATIONS,
+    salt,
+    iv,
+    ct,
+    exportedAt: new Date().toISOString(),
+  };
+}
+
+export async function decryptBackupPayload<T>(
+  encrypted: EncryptedBackupPayload,
+  pin: string
+): Promise<T> {
+  if (!isValidSixDigitPin(pin)) {
+    throw new Error('숫자 6자리 PIN 번호를 입력해 주세요.');
+  }
+  const key = await deriveKeyFromPin(pin, encrypted.salt);
+  const parsed = await decryptJsonWithKey<{ magic?: string; payload?: T }>(
+    encrypted.iv,
+    encrypted.ct,
+    key
+  );
+  if (parsed?.magic !== ENCRYPTED_BACKUP_MAGIC || !parsed.payload) {
+    throw new Error('백업 파일 복호화 검증에 실패했습니다.');
+  }
+  return parsed.payload;
 }

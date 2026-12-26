@@ -43,9 +43,14 @@ import {
   InfoContentType,
 } from './types/infoContent';
 import {
+  EncryptedBackupPayload,
   PIN_IDLE_TIMEOUT_MS,
   clearSessionCryptoKey,
+  decryptBackupPayload,
+  encryptBackupPayload,
+  isEncryptedBackupPayload,
   isSessionActivityExpired,
+  isValidSixDigitPin,
   loadLocalAutoPinLockEnabled,
   saveLocalAutoPinLockEnabled,
   touchSessionActivity,
@@ -94,7 +99,7 @@ import { ActiveTab, DashboardView } from './components/DashboardView';
 import { CarrierLinesView } from './components/CarrierLinesView';
 import { MvnoLinesView } from './components/MvnoLinesView';
 import { AdminMembersView } from './components/AdminMembersView';
-import { MyPageView } from './components/MyPageView';
+import { MyPageView, PendingBackupRestore } from './components/MyPageView';
 import { PinLockScreen } from './components/PinLockScreen';
 import { ChangePinModal } from './components/ChangePinModal';
 import { FeedbackView } from './components/FeedbackModal';
@@ -213,6 +218,8 @@ export function App() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [startupUpdateChecked, setStartupUpdateChecked] = useState<boolean>(() => import.meta.env.DEV);
   const [toast, setToast] = useState<string | null>(null);
+  const [pendingBackupRestore, setPendingBackupRestore] =
+    useState<PendingBackupRestore | null>(null);
   const [mobileHeaderHeight, setMobileHeaderHeight] = useState<number>(106);
   const [showScrollToTop, setShowScrollToTop] = useState(false);
 
@@ -1353,6 +1360,7 @@ export function App() {
     setIsMobileMenuOpen(false);
     setIsChangePinModalOpen(false);
     setIsNotificationOpen(false);
+    setPendingBackupRestore(null);
     await signOutUser();
     showToast('로그아웃되었습니다.');
   };
@@ -1373,6 +1381,7 @@ export function App() {
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
       setIsNotificationOpen(false);
+      setPendingBackupRestore(null);
       showToast('잠금 상태입니다. 생체 인증 또는 PIN으로 해제하세요.');
       return;
     }
@@ -1385,6 +1394,7 @@ export function App() {
     setIsMobileMenuOpen(false);
     setIsChangePinModalOpen(false);
     setIsNotificationOpen(false);
+    setPendingBackupRestore(null);
     showToast('6자리 보안 PIN으로 잠겼습니다.');
   };
 
@@ -1411,6 +1421,7 @@ export function App() {
       setPinGate('none');
       setActiveTab('dashboard');
       setIsMobileMenuOpen(false);
+      setPendingBackupRestore(null);
     } catch (err) {
       cancelAccountDeletion();
       if (handleStorageError(err)) {
@@ -1693,10 +1704,24 @@ export function App() {
     }
   };
 
-  const handleExportJSON = async () => {
+  const handleExportJSON = async (pin: string) => {
+    if (!isValidSixDigitPin(pin)) {
+      throw new Error('숫자 6자리 PIN 번호를 입력해 주세요.');
+    }
+
+    if (storageService instanceof FirestoreStorageService) {
+      try {
+        await storageService.verifyCurrentPin(pin);
+      } catch (err) {
+        if (handleStorageError(err)) return;
+        throw err;
+      }
+    }
+
     try {
       const payload = await storageService.exportBackup();
-      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      const encryptedPayload = await encryptBackupPayload(payload, pin);
+      const blob = new Blob([JSON.stringify(encryptedPayload, null, 2)], {
         type: 'application/json',
       });
       const url = URL.createObjectURL(blob);
@@ -1705,11 +1730,10 @@ export function App() {
       a.download = `phone-manage-backup-${getTodayISO()}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('JSON 백업 파일을 다운로드했습니다.');
+      showToast('PIN으로 암호화된 JSON 백업 파일을 다운로드했습니다.');
     } catch (err) {
-      if (!handleStorageError(err)) {
-        showToast(err instanceof Error ? err.message : '내보내기 중 오류가 발생했습니다.');
-      }
+      if (handleStorageError(err)) return;
+      throw err instanceof Error ? err : new Error('내보내기 중 오류가 발생했습니다.');
     }
   };
 
@@ -1722,22 +1746,102 @@ export function App() {
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as BackupPayload;
-      if (!Array.isArray(parsed.carrierLines) || !Array.isArray(parsed.mvnoLines)) {
+      const parsed = JSON.parse(text) as unknown;
+      if (isEncryptedBackupPayload(parsed)) {
+        setPendingBackupRestore({
+          fileName: file.name,
+          isEncrypted: true,
+          rawPayload: parsed,
+        });
+        return;
+      }
+      const legacy = parsed as Partial<BackupPayload> | null;
+      if (
+        !legacy ||
+        !Array.isArray(legacy.carrierLines) ||
+        !Array.isArray(legacy.mvnoLines)
+      ) {
         throw new Error('올바른 백업 JSON 형식이 아닙니다.');
       }
-      const { carrierLines: c, mvnoLines: m } = await storageService.importBackup(parsed);
-      setCarrierLines(c);
-      setMvnoLines(m);
-      showToast(
-        `백업 복원 완료 (일반 ${c.length}건, 쌀먹 ${m.length}건)`
-      );
+      setPendingBackupRestore({
+        fileName: file.name,
+        isEncrypted: false,
+        rawPayload: legacy as BackupPayload,
+      });
     } catch (err) {
       if (!handleStorageError(err)) {
-        alert(err instanceof Error ? err.message : 'JSON 파일을 불러오는 데 실패했습니다.');
+        showToast(
+          err instanceof Error ? err.message : 'JSON 파일을 불러오는 데 실패했습니다.'
+        );
       }
     } finally {
       e.target.value = '';
+    }
+  };
+
+  const handleConfirmRestoreBackup = async (
+    currentPin: string,
+    backupFilePin?: string
+  ) => {
+    if (!pendingBackupRestore) return;
+    if (!isValidSixDigitPin(currentPin)) {
+      throw new Error('숫자 6자리 PIN 번호를 입력해 주세요.');
+    }
+
+    if (storageService instanceof FirestoreStorageService) {
+      try {
+        await storageService.verifyCurrentPin(currentPin);
+      } catch (err) {
+        if (handleStorageError(err)) return;
+        throw err;
+      }
+    }
+
+    let payloadToRestore: BackupPayload;
+    if (pendingBackupRestore.isEncrypted) {
+      const decryptPin = backupFilePin?.trim() || currentPin;
+      if (!isValidSixDigitPin(decryptPin)) {
+        throw new Error('백업 파일 복호화용 숫자 6자리 PIN 번호를 입력해 주세요.');
+      }
+      try {
+        payloadToRestore = await decryptBackupPayload<BackupPayload>(
+          pendingBackupRestore.rawPayload as EncryptedBackupPayload,
+          decryptPin
+        );
+      } catch {
+        if (!backupFilePin && storageService instanceof FirestoreStorageService) {
+          throw new Error(
+            'SEPARATE_BACKUP_PIN_REQUIRED:현재 계정 PIN은 확인되었으나 백업 파일 암호화에 사용된 PIN과 다릅니다. 백업 당시 사용한 6자리 PIN을 추가로 입력해 주세요.'
+          );
+        }
+        throw new Error(
+          '백업 파일 복호화에 실패했습니다. 6자리 PIN 번호가 올바른지 확인해 주세요.'
+        );
+      }
+    } else {
+      payloadToRestore = pendingBackupRestore.rawPayload as BackupPayload;
+    }
+
+    if (
+      !Array.isArray(payloadToRestore.carrierLines) ||
+      !Array.isArray(payloadToRestore.mvnoLines)
+    ) {
+      throw new Error('복호화된 백업 데이터 형식이 올바르지 않습니다.');
+    }
+
+    try {
+      const { carrierLines: c, mvnoLines: m } =
+        await storageService.importBackup(payloadToRestore);
+      setCarrierLines(c);
+      setMvnoLines(m);
+      setPendingBackupRestore(null);
+      showToast(`백업 복원 완료 (일반 ${c.length}건, 쌀먹 ${m.length}건)`);
+    } catch (err) {
+      if (handleStorageError(err)) {
+        setPendingBackupRestore(null);
+        return;
+      }
+      throw err instanceof Error ? err : new Error('백업 복원 중 오류가 발생했습니다.');
     }
   };
 
@@ -2543,6 +2647,9 @@ export function App() {
                   onToggleBiometric={handleToggleBiometric}
                   onExportJSON={handleExportJSON}
                   onImportClick={handleImportClick}
+                  pendingBackupRestore={pendingBackupRestore}
+                  onConfirmRestoreBackup={handleConfirmRestoreBackup}
+                  onCancelRestoreBackup={() => setPendingBackupRestore(null)}
                   onClearAll={handleClearAll}
                   onSignOut={handleSignOutClick}
                   onWithdrawAccount={handleWithdrawAccount}
