@@ -1831,9 +1831,7 @@ export function App() {
     try {
       const reg = await registerDeviceFcmToken({ requestPermission: true });
       if (reg.status !== 'success') {
-        if (reg.status === 'denied') {
-          setPushStatusHint(reg.message);
-        }
+        setPushStatusHint(reg.message);
         showToast(reg.message);
         return;
       }

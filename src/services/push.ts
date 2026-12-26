@@ -81,13 +81,48 @@ export function isIosDevice(): boolean {
   return /iphone|ipad|ipod/i.test(navigator.userAgent);
 }
 
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(message));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 async function getAppServiceWorkerRegistration(): Promise<ServiceWorkerRegistration> {
-  const existing = await navigator.serviceWorker.getRegistration('./');
-  if (existing) {
-    return await navigator.serviceWorker.ready;
+  let reg = await navigator.serviceWorker.getRegistration('./');
+  if (!reg) {
+    reg = await withTimeout(
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }),
+      8000,
+      '서비스 워커 등록 시간이 초과되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.'
+    );
   }
-  await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
-  return await navigator.serviceWorker.ready;
+
+  if (reg.active) {
+    return reg;
+  }
+
+  if (reg.waiting) {
+    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+  }
+
+  const readyReg = await withTimeout(
+    navigator.serviceWorker.ready,
+    8000,
+    '서비스 워커 활성화 대기 시간이 초과되었습니다. 앱을 새로고침한 뒤 다시 시도해 주세요.'
+  );
+  return readyReg;
 }
 
 export type RegisterPushTokenResult =
@@ -150,10 +185,14 @@ export async function registerDeviceFcmToken(
   try {
     const registration = await getAppServiceWorkerRegistration();
     const messaging = getMessaging(app);
-    const token = await getToken(messaging, {
-      vapidKey,
-      serviceWorkerRegistration: registration,
-    });
+    const token = await withTimeout(
+      getToken(messaging, {
+        vapidKey,
+        serviceWorkerRegistration: registration,
+      }),
+      12000,
+      '푸시 토큰 발급 응답이 지연되고 있습니다. 네트워크 상태를 확인하거나 Chrome 브라우저에서 다시 시도해 주세요.'
+    );
     if (!token) {
       return {
         status: 'error',
@@ -162,12 +201,33 @@ export async function registerDeviceFcmToken(
     }
     return { status: 'success', token };
   } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : '';
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: string }).code)
+        : '';
+    if (
+      code === 'messaging/permission-blocked' ||
+      rawMsg.toLowerCase().includes('permission')
+    ) {
+      return {
+        status: 'denied',
+        message:
+          '브라우저 알림 권한이 차단되어 있습니다. 주소창 설정에서 알림을 허용한 뒤 다시 시도해 주세요.',
+      };
+    }
+    if (rawMsg.toLowerCase().includes('push service error')) {
+      return {
+        status: 'error',
+        message:
+          '기기 푸시 서비스 연결에 실패했습니다. Chrome/삼성 인터넷 알림 설정 및 Google Play 서비스 상태를 확인해 주세요.',
+      };
+    }
     return {
       status: 'error',
-      message:
-        err instanceof Error
-          ? `푸시 알림 등록 실패: ${err.message}`
-          : '푸시 알림 등록 중 오류가 발생했습니다.',
+      message: rawMsg
+        ? `푸시 알림 등록 실패: ${rawMsg}`
+        : '푸시 알림 등록 중 오류가 발생했습니다.',
     };
   }
 }
