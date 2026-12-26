@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import {
+  Bell,
   CalendarRange,
   Calculator,
   CheckCircle2,
@@ -116,6 +117,7 @@ function createDefaultForm(): MvnoLine {
     paybackExpectedMonth: expectedMonth,
     isPaybackReceived: false,
     memo: '',
+    scheduleAlertEnabled: true,
     createdAt: nowISO,
     updatedAt: nowISO,
   };
@@ -162,6 +164,7 @@ export function MvnoLineModal({
         updatedAt: nowISO,
         eventCode: initialLine.eventCode ?? '',
         previousCarrierFee: initialLine.previousCarrierFee ?? 0,
+        scheduleAlertEnabled: initialLine.scheduleAlertEnabled ?? true,
         paybacks: copiedPaybacks,
       });
       setEmptyAmountIds({});
@@ -367,6 +370,7 @@ export function MvnoLineModal({
       eventCode: (form.eventCode || '').trim(),
       paybacks: cleanedPaybacks,
       memo: (form.memo || '').trim(),
+      scheduleAlertEnabled: form.scheduleAlertEnabled !== false,
       updatedAt: new Date().toISOString(),
     };
 
@@ -1327,6 +1331,32 @@ export function MvnoLineModal({
             </div>
           )}
         </div>
+
+        {/* 일정 당일 오전 10시 알림 설정 */}
+        <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-emerald-500/35 cursor-pointer select-none transition-colors">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="p-2 rounded-lg bg-emerald-500/15 text-emerald-400 shrink-0">
+              <Bell className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-semibold text-slate-100">
+                일정 당일 오전 10시 앱 알림 등록
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                회선 유지일(해지 가능일)과 미수령 페이백 지급 당일 오전 10시에 앱 뱃지·배너 및
+                알림 목록으로 알려줍니다.
+              </p>
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={form.scheduleAlertEnabled !== false}
+            onChange={(e) =>
+              setForm({ ...form, scheduleAlertEnabled: e.target.checked })
+            }
+            className="w-4 h-4 mt-1 rounded border-slate-600 bg-slate-900 accent-emerald-500 shrink-0 cursor-pointer"
+          />
+        </label>
       </form>
     </Modal>
   );

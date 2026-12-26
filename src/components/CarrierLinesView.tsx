@@ -49,6 +49,7 @@ interface CarrierLinesViewProps {
   customOrder?: string[];
   onSortModeChange?: (mode: CarrierSortMode) => void;
   onCustomOrderChange?: (order: string[]) => void;
+  focusDetailRequest?: { lineId: string; nonce: number } | null;
 }
 
 type LifecycleFilter = 'active' | 'terminated' | 'all';
@@ -61,6 +62,7 @@ export function CarrierLinesView({
   customOrder = [],
   onSortModeChange,
   onCustomOrderChange,
+  focusDetailRequest = null,
 }: CarrierLinesViewProps) {
   const [initialUiState] = useState(() => loadCarrierUiState());
   const [search, setSearch] = useState(initialUiState.search);
@@ -225,6 +227,13 @@ export function CarrierLinesView({
     () => (detailLineId ? lines.find((l) => l.id === detailLineId) ?? null : null),
     [lines, detailLineId]
   );
+
+  useEffect(() => {
+    if (!focusDetailRequest?.lineId) return;
+    if (lines.some((l) => l.id === focusDetailRequest.lineId)) {
+      setDetailLineId(focusDetailRequest.lineId);
+    }
+  }, [focusDetailRequest, lines]);
 
   const handleSortModeSelect = (nextMode: CarrierSortMode) => {
     if (nextMode === 'custom' && customOrder.length === 0 && lines.length > 0) {

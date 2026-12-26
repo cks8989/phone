@@ -3,6 +3,7 @@ import {
   ArrowUp,
   Bell,
   BookOpen,
+  CalendarClock,
   Cloud,
   Coins,
   Fingerprint,
@@ -80,6 +81,7 @@ import {
   setNotificationSoundEnabled,
   unlockNotificationAudio,
 } from './utils/sound';
+import { buildLineScheduleAlerts } from './utils/scheduleAlerts';
 import {
   APP_VERSION,
   fetchServerAppVersion,
@@ -193,6 +195,18 @@ export function App() {
     isNotificationSoundEnabled()
   );
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [scheduleClockTick, setScheduleClockTick] = useState<number>(() => Date.now());
+  const [bannerDismissedForKey, setBannerDismissedForKey] = useState<string | null>(null);
+  const [selectedScheduleAlert, setSelectedScheduleAlert] =
+    useState<AppNotificationItem | null>(null);
+  const [focusCarrierDetail, setFocusCarrierDetail] = useState<{
+    lineId: string;
+    nonce: number;
+  } | null>(null);
+  const [focusMvnoDetail, setFocusMvnoDetail] = useState<{
+    lineId: string;
+    nonce: number;
+  } | null>(null);
   const knownUnreadKeysRef = useRef<Set<string> | null>(null);
   const pendingChimeRef = useRef(false);
   const [focusFeedbackId, setFocusFeedbackId] = useState<string | null>(null);
@@ -859,6 +873,44 @@ export function App() {
   }, [firebaseReady]);
 
   useEffect(() => {
+    if (!isPinUnlocked) return;
+    const refreshClock = () => setScheduleClockTick(Date.now());
+    const intervalId = window.setInterval(refreshClock, 30_000);
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        refreshClock();
+      }
+    };
+    window.addEventListener('focus', handleResume);
+    document.addEventListener('visibilitychange', handleResume);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleResume);
+      document.removeEventListener('visibilitychange', handleResume);
+    };
+  }, [isPinUnlocked]);
+
+  useEffect(() => {
+    if (!firebaseReady) {
+      try {
+        const raw = window.localStorage.getItem('phone_manage_local_seen_notifications_v1');
+        const parsed = raw ? JSON.parse(raw) : [];
+        setSeenNotificationKeys(
+          Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []
+        );
+      } catch {
+        setSeenNotificationKeys([]);
+      }
+      setFeedbackReports([]);
+      setSeenKeysLoaded(true);
+      setReportsLoaded(true);
+      knownUnreadKeysRef.current = null;
+      pendingChimeRef.current = false;
+      setPendingFeedbackCount(0);
+      setIsNotificationOpen(false);
+      return;
+    }
+
     if (!user || !isPinUnlocked || !(storageService instanceof FirestoreStorageService)) {
       setFeedbackReports([]);
       setSeenNotificationKeys([]);
@@ -940,9 +992,37 @@ export function App() {
     };
   }, [isAdmin, isPinUnlocked, storageService, carrierLines.length, mvnoLines.length]);
 
+  const scheduleAlertSummary = useMemo(() => {
+    if (!isPinUnlocked) {
+      return { arrivedAlerts: [], upcomingCount: 0 };
+    }
+    return buildLineScheduleAlerts({
+      carrierLines,
+      mvnoLines,
+      now: new Date(scheduleClockTick),
+    });
+  }, [isPinUnlocked, carrierLines, mvnoLines, scheduleClockTick]);
+
   const notifications: AppNotificationItem[] = useMemo(() => {
-    if (!user || !isPinUnlocked) return [];
+    if (!isPinUnlocked) return [];
+    if (firebaseReady && !user) return [];
     const seenSet = new Set(seenNotificationKeys);
+
+    const scheduleNotifications: AppNotificationItem[] = scheduleAlertSummary.arrivedAlerts.map(
+      (alert) => ({
+        key: alert.key,
+        lineType: alert.lineType,
+        lineId: alert.lineId,
+        scheduleDate: alert.scheduleDate,
+        category: 'schedule_alert' as const,
+        badgeLabel: alert.badgeLabel,
+        title: alert.title,
+        content: alert.content,
+        timestamp: alert.timestamp,
+        isRead: seenSet.has(alert.key),
+      })
+    );
+
     const contentNotifications: AppNotificationItem[] = managedContent
       .filter((item) => item.notifyUsers && item.notificationAt)
       .map((item) => {
@@ -975,9 +1055,9 @@ export function App() {
           isRead: seenSet.has(key) || r.status !== '접수대기',
         };
       });
-      return [...contentNotifications, ...reportNotifications]
+      return [...scheduleNotifications, ...contentNotifications, ...reportNotifications]
         .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
-        .slice(0, 30);
+        .slice(0, 40);
     }
 
     const replyNotifications = feedbackReports
@@ -999,13 +1079,15 @@ export function App() {
           isRead: seenSet.has(key),
         };
       });
-    return [...contentNotifications, ...replyNotifications]
+    return [...scheduleNotifications, ...contentNotifications, ...replyNotifications]
       .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
-      .slice(0, 30);
+      .slice(0, 40);
   }, [
+    firebaseReady,
     user,
     isPinUnlocked,
     isAdmin,
+    scheduleAlertSummary,
     feedbackReports,
     managedContent,
     seenNotificationKeys,
@@ -1016,14 +1098,38 @@ export function App() {
     [notifications]
   );
 
+  const unreadScheduleNotifications = useMemo(
+    () => notifications.filter((n) => n.category === 'schedule_alert' && !n.isRead),
+    [notifications]
+  );
+
+  const latestUnreadScheduleKey = unreadScheduleNotifications[0]?.key ?? null;
+
   useEffect(() => {
-    if (!user || !isPinUnlocked || !seenKeysLoaded || !reportsLoaded) {
+    if (typeof navigator === 'undefined') return;
+    const nav = navigator as Navigator & {
+      setAppBadge?: (contents?: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    if (!isPinUnlocked || (firebaseReady && !user)) {
+      nav.clearAppBadge?.().catch(() => {});
+      return;
+    }
+    if (unreadNotificationCount > 0) {
+      nav.setAppBadge?.(unreadNotificationCount).catch(() => {});
+    } else {
+      nav.clearAppBadge?.().catch(() => {});
+    }
+  }, [unreadNotificationCount, isPinUnlocked, firebaseReady, user]);
+
+  useEffect(() => {
+    if ((firebaseReady && !user) || !isPinUnlocked || !seenKeysLoaded || !reportsLoaded) {
       return;
     }
 
     const unreadKeys = notifications.filter((n) => !n.isRead).map((n) => n.key);
     const prevSet = knownUnreadKeysRef.current;
-    const sessionChimeKey = `phone_manage_chimed_keys_${user.uid}`;
+    const sessionChimeKey = `phone_manage_chimed_keys_${user?.uid || 'local'}`;
 
     const readSessionChimed = (): Set<string> => {
       try {
@@ -1075,18 +1181,18 @@ export function App() {
   }, [user, isPinUnlocked, seenKeysLoaded, reportsLoaded, notifications, notificationSoundEnabled]);
 
   useEffect(() => {
-    if (!user || !isPinUnlocked) return;
+    if ((firebaseReady && !user) || !isPinUnlocked) return;
 
     const handleUserGesture = () => {
       void unlockNotificationAudio().then((unlocked) => {
         if (unlocked && pendingChimeRef.current && notificationSoundEnabled) {
           pendingChimeRef.current = false;
           void playNotificationSound().then((played) => {
-            if (played && user) {
+            if (played) {
               try {
                 const unreadKeys = notifications.filter((n) => !n.isRead).map((n) => n.key);
                 window.sessionStorage.setItem(
-                  `phone_manage_chimed_keys_${user.uid}`,
+                  `phone_manage_chimed_keys_${user?.uid || 'local'}`,
                   JSON.stringify(unreadKeys.slice(-100))
                 );
               } catch {
@@ -1104,7 +1210,28 @@ export function App() {
       window.removeEventListener('pointerdown', handleUserGesture);
       window.removeEventListener('keydown', handleUserGesture);
     };
-  }, [user, isPinUnlocked, notificationSoundEnabled]);
+  }, [firebaseReady, user, isPinUnlocked, notificationSoundEnabled, notifications]);
+
+  const markKeysAsSeen = (keys: string[]) => {
+    if (keys.length === 0) return;
+    setSeenNotificationKeys((prev) => {
+      const next = Array.from(new Set([...prev, ...keys]));
+      if (!(storageService instanceof FirestoreStorageService)) {
+        try {
+          window.localStorage.setItem(
+            'phone_manage_local_seen_notifications_v1',
+            JSON.stringify(next.slice(-200))
+          );
+        } catch {
+          // ignore
+        }
+      }
+      return next;
+    });
+    if (storageService instanceof FirestoreStorageService) {
+      storageService.markNotificationsSeen(keys).catch(() => {});
+    }
+  };
 
   const handleToggleNotificationSound = () => {
     const next = !notificationSoundEnabled;
@@ -1119,25 +1246,35 @@ export function App() {
   const handleSelectNotification = (item: AppNotificationItem) => {
     setIsNotificationOpen(false);
     setIsMobileMenuOpen(false);
-    if (item.category === 'info_content' && item.contentType) {
+    if (item.category === 'schedule_alert') {
+      setSelectedScheduleAlert(item);
+    } else if (item.category === 'info_content' && item.contentType) {
       handleSelectTab(item.contentType === 'notice' ? 'notices' : 'guide');
     } else if (item.reportId) {
       setFocusFeedbackId(item.reportId);
       handleSelectTab('feedback');
     }
 
-    if (!item.isRead && storageService instanceof FirestoreStorageService) {
-      setSeenNotificationKeys((prev) => Array.from(new Set([...prev, item.key])));
-      storageService.markNotificationsSeen([item.key]).catch(() => {});
+    if (!item.isRead) {
+      markKeysAsSeen([item.key]);
     }
   };
 
   const handleMarkAllNotificationsRead = () => {
     const unreadKeys = notifications.filter((n) => !n.isRead).map((n) => n.key);
-    if (unreadKeys.length === 0) return;
-    setSeenNotificationKeys((prev) => Array.from(new Set([...prev, ...unreadKeys])));
-    if (storageService instanceof FirestoreStorageService) {
-      storageService.markNotificationsSeen(unreadKeys).catch(() => {});
+    markKeysAsSeen(unreadKeys);
+  };
+
+  const handleOpenLineFromScheduleAlert = (item: AppNotificationItem) => {
+    setSelectedScheduleAlert(null);
+    if (!item.lineId || !item.lineType) return;
+    const nonce = Date.now();
+    if (item.lineType === 'carrier') {
+      handleSelectTab('carrier');
+      setFocusCarrierDetail({ lineId: item.lineId, nonce });
+    } else {
+      handleSelectTab('mvno');
+      setFocusMvnoDetail({ lineId: item.lineId, nonce });
     }
   };
 
@@ -1450,6 +1587,10 @@ export function App() {
     setPendingBackupRestore(null);
     setPinUnlockNotice(null);
     setIsBiometricReregisterModalOpen(false);
+    setSelectedScheduleAlert(null);
+    setFocusCarrierDetail(null);
+    setFocusMvnoDetail(null);
+    setBannerDismissedForKey(null);
     await signOutUser();
     showToast('로그아웃되었습니다.');
   };
@@ -1524,6 +1665,7 @@ export function App() {
       setIsChangePinModalOpen(false);
       setIsNotificationOpen(false);
       setPendingBackupRestore(null);
+      setSelectedScheduleAlert(null);
       showToast('잠금 상태입니다. 생체 인증 또는 PIN으로 해제하세요.');
       return;
     }
@@ -1538,6 +1680,7 @@ export function App() {
     setIsChangePinModalOpen(false);
     setIsNotificationOpen(false);
     setPendingBackupRestore(null);
+    setSelectedScheduleAlert(null);
     showToast('6자리 보안 PIN으로 잠겼습니다.');
   };
 
@@ -2194,7 +2337,7 @@ export function App() {
                 <Moon className="w-4 h-4 text-indigo-400" />
               )}
             </button>
-            {user && isPinUnlocked && storageService instanceof FirestoreStorageService && (
+            {(!firebaseReady || (user && isPinUnlocked)) && (
               <NotificationBellButton
                 unreadCount={unreadNotificationCount}
                 isOpen={isNotificationOpen}
@@ -2515,7 +2658,7 @@ export function App() {
                 <LogOut className="w-4 h-4" />
               </button>
             )}
-            {user && isPinUnlocked && storageService instanceof FirestoreStorageService && (
+            {(!firebaseReady || (user && isPinUnlocked)) && (
               <NotificationBellButton
                 unreadCount={unreadNotificationCount}
                 isOpen={isNotificationOpen}
@@ -2823,6 +2966,60 @@ export function App() {
             />
           ) : (
             <>
+              {unreadScheduleNotifications.length > 0 &&
+                latestUnreadScheduleKey !== bannerDismissedForKey && (
+                  <div className="mb-4 rounded-2xl border border-emerald-500/35 bg-gradient-to-r from-emerald-500/15 via-indigo-500/10 to-slate-900 p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-300 shrink-0">
+                        <CalendarClock className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            오전 10시 일정 알림 · {unreadScheduleNotifications.length}건
+                          </span>
+                          <span className="text-xs sm:text-sm font-bold text-slate-100 truncate">
+                            {unreadScheduleNotifications[0].title}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-300 mt-1 leading-relaxed line-clamp-2">
+                          {unreadScheduleNotifications[0].content}
+                          {unreadScheduleNotifications.length > 1
+                            ? ` 외 ${unreadScheduleNotifications.length - 1}건의 오늘 일정이 있습니다.`
+                            : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (unreadScheduleNotifications.length === 1) {
+                            handleSelectNotification(unreadScheduleNotifications[0]);
+                          } else {
+                            setIsNotificationOpen(true);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+                      >
+                        {unreadScheduleNotifications.length === 1
+                          ? '알림 내용 보기'
+                          : `알림 ${unreadScheduleNotifications.length}건 보기`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          markKeysAsSeen(unreadScheduleNotifications.map((n) => n.key));
+                          setBannerDismissedForKey(latestUnreadScheduleKey);
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                      >
+                        확인
+                      </button>
+                    </div>
+                  </div>
+                )}
+
               {activeTab === 'dashboard' && (
                 <DashboardView
                   carrierLines={carrierLines}
@@ -2838,6 +3035,7 @@ export function App() {
                   onDelete={handleDeleteCarrierLine}
                   sortMode={displaySortPrefs.carrierSortMode}
                   customOrder={displaySortPrefs.carrierCustomOrder}
+                  focusDetailRequest={focusCarrierDetail}
                   onSortModeChange={(mode: CarrierSortMode) =>
                     updateDisplaySortPrefs((prev) => ({ ...prev, carrierSortMode: mode }))
                   }
@@ -2854,6 +3052,7 @@ export function App() {
                   onTogglePayback={handleToggleMvnoPayback}
                   sortMode={displaySortPrefs.mvnoSortMode}
                   customOrder={displaySortPrefs.mvnoCustomOrder}
+                  focusDetailRequest={focusMvnoDetail}
                   onSortModeChange={(mode: MvnoSortMode) =>
                     updateDisplaySortPrefs((prev) => ({ ...prev, mvnoSortMode: mode }))
                   }
@@ -3185,11 +3384,12 @@ export function App() {
         </div>
       )}
 
-      {user && isPinUnlocked && storageService instanceof FirestoreStorageService && (
+      {(!firebaseReady || (user && isPinUnlocked)) && (
         <NotificationPanel
           isOpen={isNotificationOpen}
           notifications={notifications}
           unreadCount={unreadNotificationCount}
+          upcomingScheduleCount={scheduleAlertSummary.upcomingCount}
           soundEnabled={notificationSoundEnabled}
           onToggleSound={handleToggleNotificationSound}
           onClose={() => setIsNotificationOpen(false)}
@@ -3197,6 +3397,60 @@ export function App() {
           onMarkAllRead={handleMarkAllNotificationsRead}
         />
       )}
+
+      <Modal
+        isOpen={selectedScheduleAlert !== null}
+        onClose={() => setSelectedScheduleAlert(null)}
+        title={selectedScheduleAlert?.title || '일정 알림'}
+        subtitle={
+          selectedScheduleAlert?.scheduleDate
+            ? `${selectedScheduleAlert.scheduleDate} 오전 10:00 예정 알림`
+            : undefined
+        }
+        maxWidthClass="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedScheduleAlert(null)}
+              className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors"
+            >
+              닫기
+            </button>
+            {selectedScheduleAlert?.lineId && selectedScheduleAlert?.lineType && (
+              <button
+                type="button"
+                onClick={() =>
+                  selectedScheduleAlert &&
+                  handleOpenLineFromScheduleAlert(selectedScheduleAlert)
+                }
+                className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shadow-sm"
+              >
+                해당 회선 상세보기
+              </button>
+            )}
+          </div>
+        }
+      >
+        {selectedScheduleAlert && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                <CalendarClock className="w-3.5 h-3.5" />
+                {selectedScheduleAlert.badgeLabel}
+              </span>
+              {selectedScheduleAlert.scheduleDate && (
+                <span className="text-xs font-mono text-slate-400">
+                  {selectedScheduleAlert.scheduleDate} 10:00
+                </span>
+              )}
+            </div>
+            <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+              {selectedScheduleAlert.content}
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {user && storageService instanceof FirestoreStorageService && (
         <InfoContentModal

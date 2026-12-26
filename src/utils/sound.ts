@@ -52,7 +52,7 @@ export async function unlockNotificationAudio(): Promise<boolean> {
 }
 
 /**
- * Web Audio API로 짧은 2음 차임벨 알림음을 재생합니다.
+ * Web Audio API로 또렷하고 여운이 있는 4음 상승 차임벨 알림음(~1.3초)을 재생합니다.
  * 브라우저 자동재생 정책으로 차단된 경우 false를 반환합니다.
  */
 export async function playNotificationSound(): Promise<boolean> {
@@ -74,26 +74,51 @@ export async function playNotificationSound(): Promise<boolean> {
   try {
     const now = ctx.currentTime;
     const notes = [
-      { freq: 880, start: 0, duration: 0.16 }, // A5
-      { freq: 1174.66, start: 0.11, duration: 0.24 }, // D6
+      { freq: 783.99, start: 0.0, duration: 0.36, peak: 0.2 }, // G5
+      { freq: 987.77, start: 0.14, duration: 0.38, peak: 0.21 }, // B5
+      { freq: 1174.66, start: 0.28, duration: 0.42, peak: 0.22 }, // D6
+      { freq: 1567.98, start: 0.44, duration: 0.8, peak: 0.24 }, // G6 (여운)
     ];
 
     for (const note of notes) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      const mainOsc = ctx.createOscillator();
+      const overtoneOsc = ctx.createOscillator();
+      const mainGain = ctx.createGain();
+      const overtoneGain = ctx.createGain();
 
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(note.freq, now + note.start);
+      mainOsc.type = 'sine';
+      mainOsc.frequency.setValueAtTime(note.freq, now + note.start);
 
-      gain.gain.setValueAtTime(0.0001, now + note.start);
-      gain.gain.exponentialRampToValueAtTime(0.14, now + note.start + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.duration);
+      overtoneOsc.type = 'triangle';
+      overtoneOsc.frequency.setValueAtTime(note.freq * 2, now + note.start);
 
-      osc.connect(gain);
-      gain.connect(ctx.destination);
+      mainGain.gain.setValueAtTime(0.0001, now + note.start);
+      mainGain.gain.exponentialRampToValueAtTime(note.peak, now + note.start + 0.02);
+      mainGain.gain.exponentialRampToValueAtTime(
+        note.peak * 0.45,
+        now + note.start + note.duration * 0.35
+      );
+      mainGain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.duration);
 
-      osc.start(now + note.start);
-      osc.stop(now + note.start + note.duration + 0.02);
+      overtoneGain.gain.setValueAtTime(0.0001, now + note.start);
+      overtoneGain.gain.exponentialRampToValueAtTime(
+        note.peak * 0.22,
+        now + note.start + 0.015
+      );
+      overtoneGain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        now + note.start + note.duration * 0.65
+      );
+
+      mainOsc.connect(mainGain);
+      overtoneOsc.connect(overtoneGain);
+      mainGain.connect(ctx.destination);
+      overtoneGain.connect(ctx.destination);
+
+      mainOsc.start(now + note.start);
+      overtoneOsc.start(now + note.start);
+      mainOsc.stop(now + note.start + note.duration + 0.03);
+      overtoneOsc.stop(now + note.start + note.duration + 0.03);
     }
 
     return true;

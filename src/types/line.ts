@@ -89,6 +89,9 @@ export interface CarrierLine {
   // 주의사항 및 메모
   cautionMemo?: string;
 
+  // 당일 오전 10시 앱 내 일정 알림 활성화 여부 (기본 true)
+  scheduleAlertEnabled?: boolean;
+
   createdAt: string;
   updatedAt: string;
 }
@@ -161,6 +164,9 @@ export interface MvnoLine {
   paybackExpectedMonth: string; // YYYY-MM
   isPaybackReceived: boolean; // 실제 지급 여부 체크
   memo?: string;
+
+  // 당일 오전 10시 앱 내 일정 알림 활성화 여부 (기본 true)
+  scheduleAlertEnabled?: boolean;
 
   createdAt: string;
   updatedAt: string;

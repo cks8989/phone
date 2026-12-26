@@ -63,6 +63,7 @@ interface MvnoLinesViewProps {
   customOrder?: string[];
   onSortModeChange?: (mode: MvnoSortMode) => void;
   onCustomOrderChange?: (order: string[]) => void;
+  focusDetailRequest?: { lineId: string; nonce: number } | null;
 }
 
 type ProfitViewMode = 'cashflow' | 'cohort';
@@ -77,6 +78,7 @@ export function MvnoLinesView({
   customOrder = [],
   onSortModeChange,
   onCustomOrderChange,
+  focusDetailRequest = null,
 }: MvnoLinesViewProps) {
   const [initialUiState] = useState(() => loadMvnoUiState());
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentYearMonth);
@@ -220,6 +222,13 @@ export function MvnoLinesView({
     () => (detailLineId ? lines.find((l) => l.id === detailLineId) ?? null : null),
     [lines, detailLineId]
   );
+
+  useEffect(() => {
+    if (!focusDetailRequest?.lineId) return;
+    if (lines.some((l) => l.id === focusDetailRequest.lineId)) {
+      setDetailLineId(focusDetailRequest.lineId);
+    }
+  }, [focusDetailRequest, lines]);
 
   const handleSortModeSelect = (nextMode: MvnoSortMode) => {
     if (nextMode === 'custom' && customOrder.length === 0 && lines.length > 0) {

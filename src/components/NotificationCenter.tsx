@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import {
   Bell,
   Bug,
+  CalendarClock,
   CheckCheck,
   MessageSquare,
   Sparkles,
@@ -14,7 +15,10 @@ export interface AppNotificationItem {
   key: string;
   reportId?: string;
   contentType?: 'notice' | 'guide';
-  category: 'new_report' | 'admin_reply' | 'info_content';
+  lineType?: 'carrier' | 'mvno';
+  lineId?: string;
+  scheduleDate?: string;
+  category: 'new_report' | 'admin_reply' | 'info_content' | 'schedule_alert';
   badgeLabel: string;
   title: string;
   content: string;
@@ -86,6 +90,7 @@ interface NotificationPanelProps {
   isOpen: boolean;
   notifications: AppNotificationItem[];
   unreadCount: number;
+  upcomingScheduleCount?: number;
   soundEnabled: boolean;
   onToggleSound: () => void;
   onClose: () => void;
@@ -97,6 +102,7 @@ export function NotificationPanel({
   isOpen,
   notifications,
   unreadCount,
+  upcomingScheduleCount = 0,
   soundEnabled,
   onToggleSound,
   onClose,
@@ -174,7 +180,12 @@ export function NotificationPanel({
             )}
             {soundEnabled ? '알림 소리 켜짐' : '알림 소리 꺼짐'}
           </button>
-
+          {upcomingScheduleCount > 0 && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/25">
+              <CalendarClock className="w-3 h-3 shrink-0" />
+              오전 10시 예약 {upcomingScheduleCount}건
+            </span>
+          )}
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -187,6 +198,7 @@ export function NotificationPanel({
               {notifications.map((item) => {
                 const isBug = item.badgeLabel === '버그 제보';
                 const isReply = item.category === 'admin_reply';
+                const isSchedule = item.category === 'schedule_alert';
                 return (
                   <li key={item.key}>
                     <button
@@ -195,26 +207,36 @@ export function NotificationPanel({
                       className={`w-full text-left px-4 py-3 transition-colors flex items-start gap-2.5 ${
                         item.isRead
                           ? 'bg-slate-900/40 hover:bg-slate-800/50 opacity-75'
-                          : 'bg-indigo-500/5 hover:bg-indigo-500/15'
+                          : isSchedule
+                            ? 'bg-emerald-500/5 hover:bg-emerald-500/15'
+                            : 'bg-indigo-500/5 hover:bg-indigo-500/15'
                       }`}
                     >
                       <span
                         className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
-                          item.isRead ? 'bg-slate-700' : 'bg-rose-400'
+                          item.isRead
+                            ? 'bg-slate-700'
+                            : isSchedule
+                              ? 'bg-emerald-400'
+                              : 'bg-rose-400'
                         }`}
                       />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <span
                             className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
-                              isReply
-                                ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
-                                : isBug
-                                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                                  : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                              isSchedule
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                : isReply
+                                  ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                                  : isBug
+                                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                    : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
                             }`}
                           >
-                            {isReply ? (
+                            {isSchedule ? (
+                              <CalendarClock className="w-2.5 h-2.5" />
+                            ) : isReply ? (
                               <MessageSquare className="w-2.5 h-2.5" />
                             ) : isBug ? (
                               <Bug className="w-2.5 h-2.5" />
