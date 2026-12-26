@@ -85,7 +85,6 @@ import {
   ADMIN_SAMPLE_CARRIER_ID,
   ADMIN_SAMPLE_MVNO_ID,
   buildLineScheduleAlerts,
-  buildSampleAlertLines,
 } from './utils/scheduleAlerts';
 import {
   APP_VERSION,
@@ -1047,40 +1046,6 @@ export function App() {
     };
   }, [user, isAdmin, isPinUnlocked, storageService]);
 
-  const seedAdminSampleAlerts = async (showNotice = true) => {
-    if (!isAdmin || !isPinUnlocked || !(storageService instanceof FirestoreStorageService)) {
-      return;
-    }
-    const today = getTodayISO();
-    const { carrierLine, mvnoLine } = buildSampleAlertLines(today, '15:00');
-    const [nextCarriers, nextMvnos] = await Promise.all([
-      storageService.saveCarrierLine(carrierLine),
-      storageService.saveMvnoLine(mvnoLine),
-    ]);
-    setCarrierLines(nextCarriers);
-    setMvnoLines(nextMvnos);
-    if (showNotice) {
-      showToast(`${today} 15:00 일정 알림 테스트용 샘플 2건(알림 6종)을 생성했습니다.`);
-    }
-  };
-
-  const removeAdminSampleAlerts = async () => {
-    if (!isAdmin || !isPinUnlocked || !(storageService instanceof FirestoreStorageService)) {
-      return;
-    }
-    let nextCarriers = carrierLines;
-    let nextMvnos = mvnoLines;
-    if (carrierLines.some((l) => l.id === ADMIN_SAMPLE_CARRIER_ID)) {
-      nextCarriers = await storageService.deleteCarrierLine(ADMIN_SAMPLE_CARRIER_ID);
-    }
-    if (mvnoLines.some((l) => l.id === ADMIN_SAMPLE_MVNO_ID)) {
-      nextMvnos = await storageService.deleteMvnoLine(ADMIN_SAMPLE_MVNO_ID);
-    }
-    setCarrierLines(nextCarriers);
-    setMvnoLines(nextMvnos);
-    showToast('15시 알림 테스트용 샘플 회선을 삭제했습니다.');
-  };
-
   useEffect(() => {
     if (
       !isLoaded ||
@@ -1091,23 +1056,44 @@ export function App() {
     ) {
       return;
     }
-    const today = getTodayISO();
-    if (today !== '2026-12-26') return;
-    const seedKey = `phone_manage_admin_sample_1500_20261226_${user.uid}`;
+
     try {
-      if (window.localStorage.getItem(seedKey) === 'true') return;
-      window.localStorage.setItem(seedKey, 'true');
+      window.localStorage.removeItem(
+        `phone_manage_admin_sample_1500_20261226_${user.uid}`
+      );
     } catch {
-      return;
+      // ignore
     }
-    void seedAdminSampleAlerts(true).catch(() => {
+
+    const hasSampleCarrier = carrierLines.some((l) => l.id === ADMIN_SAMPLE_CARRIER_ID);
+    const hasSampleMvno = mvnoLines.some((l) => l.id === ADMIN_SAMPLE_MVNO_ID);
+    if (!hasSampleCarrier && !hasSampleMvno) return;
+
+    let cancelled = false;
+    void (async () => {
       try {
-        window.localStorage.removeItem(seedKey);
-      } catch {
-        // ignore
+        let nextCarriers = carrierLines;
+        let nextMvnos = mvnoLines;
+        if (hasSampleCarrier) {
+          nextCarriers = await storageService.deleteCarrierLine(ADMIN_SAMPLE_CARRIER_ID);
+        }
+        if (hasSampleMvno) {
+          nextMvnos = await storageService.deleteMvnoLine(ADMIN_SAMPLE_MVNO_ID);
+        }
+        if (!cancelled) {
+          setCarrierLines(nextCarriers);
+          setMvnoLines(nextMvnos);
+          showToast('알림 테스트용 샘플 데이터가 삭제되었습니다.');
+        }
+      } catch (err) {
+        console.warn('Failed to clean up sample alert lines:', err);
       }
-    });
-  }, [isLoaded, isAdmin, isPinUnlocked, storageService, user?.uid]);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, isAdmin, isPinUnlocked, storageService, user?.uid, carrierLines, mvnoLines]);
 
   const syncAdminMemberSummary = (list: MemberProfile[]) => {
     setMemberCount(list.filter((member) => !member.withdrawn).length);
@@ -3275,15 +3261,9 @@ export function App() {
                   onExportJSON={handleExportJSON}
                   onImportClick={handleImportClick}
                   pendingBackupRestore={pendingBackupRestore}
-                  hasAdminSampleAlerts={
-                    carrierLines.some((l) => l.id === ADMIN_SAMPLE_CARRIER_ID) ||
-                    mvnoLines.some((l) => l.id === ADMIN_SAMPLE_MVNO_ID)
-                  }
                   onConfirmRestoreBackup={handleConfirmRestoreBackup}
                   onCancelRestoreBackup={() => setPendingBackupRestore(null)}
                   onClearAll={handleClearAll}
-                  onCreateAdminSampleAlerts={() => seedAdminSampleAlerts(true)}
-                  onRemoveAdminSampleAlerts={removeAdminSampleAlerts}
                   onSignOut={handleSignOutClick}
                   onWithdrawAccount={handleWithdrawAccount}
                   onCheckUpdate={() =>

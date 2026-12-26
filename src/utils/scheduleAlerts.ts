@@ -7,7 +7,7 @@ import {
   getPayoutDateSortKeyForMonth,
   isNonCashPaybackItem,
 } from './calculations';
-import { addMonthsISO, formatDateISO, toYearMonth } from './date';
+import { formatDateISO } from './date';
 
 export const SCHEDULE_ALERT_HOUR = 10;
 export const SCHEDULE_ALERT_MINUTE = 0;
@@ -245,106 +245,4 @@ export function buildLineScheduleAlerts(params: {
   }
 
   return { arrivedAlerts, upcomingCount };
-}
-
-/**
- * 지정 날짜/시각에 모든 종류의 일정 알림(요금제 하향, 의무유지, 약정 만료, 부가서비스 종료,
- * 알뜰폰 유지일, 페이백 지급일)이 발생하도록 샘플 일반·쌀먹 회선 데이터를 생성합니다.
- */
-export function buildSampleAlertLines(
-  targetDateISO: string,
-  alertTime: string = '15:00'
-): { carrierLine: CarrierLine; mvnoLine: MvnoLine } {
-  const nowISO = new Date().toISOString();
-  const openDate = addMonthsISO(targetDateISO, -6);
-  const joinDate = addMonthsISO(targetDateISO, -3);
-  const targetYM = toYearMonth(targetDateISO);
-  const dayNum = Number(targetDateISO.split('-')[2]) || 26;
-
-  const carrierLine: CarrierLine = {
-    id: ADMIN_SAMPLE_CARRIER_ID,
-    carrier: 'SKT',
-    phoneNumber: '010-0000-1501',
-    deviceModel: '샘플 테스트폰',
-    holderMemo: '알림 테스트 샘플',
-    openDate,
-    joinType: '번호이동',
-    planName: '5GX 프리미엄 (샘플)',
-    monthlyFee: 89000,
-    previousCarrierFee: 0,
-    status: '유지중',
-    planChanges: [],
-    addonServices: [
-      {
-        id: 'sample-addon-1500',
-        name: '[샘플] 우주패스 부가서비스',
-        monthlyFee: 9900,
-        periodPreset: '직접입력',
-        startDate: openDate,
-        endDate: targetDateISO,
-      },
-    ],
-    supportType: '공시지원금',
-    publicSubsidyAmount: 500000,
-    contractDiscountRate: 25,
-    extraSupportAmount: 100000,
-    devicePurchaseCost: 0,
-    usimFee: 0,
-    deviceSaleAmount: 0,
-    paybackAmount: 0,
-    extraSupportMemo: '15시 알림 테스트용 샘플 일반 회선',
-    mandatoryPreset: '직접입력',
-    mandatoryEndDate: targetDateISO,
-    planChangePreset: '직접입력',
-    planChangeDate: targetDateISO,
-    planChangeMinFee: 45000,
-    contractPreset: '직접입력',
-    contractEndDate: targetDateISO,
-    manualPenalty: null,
-    cautionMemo: `${targetDateISO} ${alertTime} 일정 알림 테스트용 샘플입니다. 확인 후 삭제해도 됩니다.`,
-    scheduleAlertEnabled: true,
-    scheduleAlertTime: alertTime,
-    createdAt: nowISO,
-    updatedAt: nowISO,
-  };
-
-  const mvnoLine: MvnoLine = {
-    id: ADMIN_SAMPLE_MVNO_ID,
-    mvnoName: '유모바일',
-    phoneNumber: '010-0000-1502',
-    joinDate,
-    joinType: '번호이동',
-    planName: '[샘플] 유모바일 7GB+',
-    eventCode: '샘플알림',
-    status: '유지중',
-    monthlyFee: 5400,
-    previousCarrierFee: 0,
-    usimFee: 0,
-    maintenanceMonths: 3,
-    cancellableDate: targetDateISO,
-    paybacks: [
-      {
-        id: 'sample-payback-1500',
-        title: '[샘플] 네이버페이 페이백',
-        paybackType: '네이버페이',
-        amount: 30000,
-        periodMode: 'specific_months',
-        specificMonths: [targetYM],
-        payoutDayMode: 'specific_day',
-        dayOfMonth: dayNum,
-        receivedMonths: [],
-      },
-    ],
-    paybackType: '네이버페이',
-    paybackAmount: 30000,
-    paybackExpectedMonth: targetYM,
-    isPaybackReceived: false,
-    memo: `${targetDateISO} ${alertTime} 알뜰폰 유지일·페이백 알림 테스트용 샘플입니다. 확인 후 삭제해도 됩니다.`,
-    scheduleAlertEnabled: true,
-    scheduleAlertTime: alertTime,
-    createdAt: nowISO,
-    updatedAt: nowISO,
-  };
-
-  return { carrierLine, mvnoLine };
 }
