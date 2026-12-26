@@ -116,6 +116,7 @@ self.addEventListener('push', (event) => {
     payload = { notification: { title: '회선 매니저', body: event.data.text() } };
   }
 
+  const notif = payload.notification || {};
   const data = payload.data || {};
   const badgeCount = Number(data.count || 0);
   const badgePromise =
@@ -123,23 +124,22 @@ self.addEventListener('push', (event) => {
       ? self.navigator.setAppBadge(badgeCount).catch(() => {})
       : Promise.resolve();
 
-  // FCM payload에 notification 블록이 포함된 경우 브라우저/iOS OS가 자동 표시하므로 중복 생성 방지
-  if (payload.notification) {
-    event.waitUntil(badgePromise);
-    return;
-  }
+  const title = notif.title || data.title || '회선 매니저 · 오늘의 일정 알림';
+  const body = notif.body || data.body || '오늘 확인할 회선/페이백 일정이 있습니다.';
+  const icon = notif.icon || './icon-192.png';
+  const badge = notif.badge || './icon-192.png';
+  const tag = notif.tag || (data.date ? `phone-manage-${data.date}` : 'phone-manage-daily');
+  const url = (payload.fcmOptions && payload.fcmOptions.link) || data.url || './';
 
-  const title = data.title || '회선 매니저 · 오늘의 일정 알림';
-  const body = data.body || '오늘 확인할 회선/페이백 일정이 있습니다.';
   event.waitUntil(
     Promise.all([
       badgePromise,
       self.registration.showNotification(title, {
         body,
-        icon: './icon-192.png',
-        badge: './icon-192.png',
-        tag: data.date ? `phone-manage-${data.date}` : 'phone-manage-daily',
-        data: { url: data.url || './' },
+        icon,
+        badge,
+        tag,
+        data: { url },
       }),
     ])
   );

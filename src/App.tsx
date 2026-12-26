@@ -1503,8 +1503,11 @@ export function App() {
     let unsubscribe = () => {};
     void subscribeForegroundFcmMessages((payload) => {
       setScheduleClockTick(Date.now());
+      if (notificationSoundEnabled) {
+        void playNotificationSound();
+      }
       if (payload.body) {
-        showToast(payload.body);
+        showToast(payload.title ? `${payload.title}: ${payload.body}` : payload.body);
       }
     }).then((fn) => {
       unsubscribe = fn;
