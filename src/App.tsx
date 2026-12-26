@@ -1913,19 +1913,27 @@ export function App() {
     }
   };
 
-  const handleClearAll = async () => {
-    if (!window.confirm('모든 회선 데이터를 삭제하고 빈 상태로 만들까요? 이 작업은 되돌릴 수 없습니다.')) {
-      return;
+  const handleClearAll = async (pin?: string) => {
+    if (storageService instanceof FirestoreStorageService) {
+      if (!isValidSixDigitPin(pin || '')) {
+        throw new Error('숫자 6자리 PIN 번호를 입력해 주세요.');
+      }
+      try {
+        await storageService.verifyCurrentPin(pin || '');
+      } catch (err) {
+        if (handleStorageError(err)) return;
+        throw err;
+      }
     }
+
     try {
       const { carrierLines: c, mvnoLines: m } = await storageService.clearAllData();
       setCarrierLines(c);
       setMvnoLines(m);
       showToast('모든 회선 데이터가 삭제되었습니다.');
     } catch (err) {
-      if (!handleStorageError(err)) {
-        showToast(err instanceof Error ? err.message : '삭제 중 오류가 발생했습니다.');
-      }
+      if (handleStorageError(err)) return;
+      throw err instanceof Error ? err : new Error('삭제 중 오류가 발생했습니다.');
     }
   };
 

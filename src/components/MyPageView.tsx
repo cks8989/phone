@@ -48,7 +48,7 @@ interface MyPageViewProps {
   onImportClick: () => void;
   onConfirmRestoreBackup: (currentPin: string, backupFilePin?: string) => Promise<void>;
   onCancelRestoreBackup: () => void;
-  onClearAll: () => Promise<void>;
+  onClearAll: (pin?: string) => Promise<void>;
   onSignOut: () => void;
   onWithdrawAccount: (pin: string) => Promise<void>;
   onCheckUpdate: () => void;
@@ -85,10 +85,12 @@ export function MyPageView({
   const securityConfirmFormId = useId();
   const exportPinFormId = useId();
   const restorePinFormId = useId();
+  const clearAllFormId = useId();
   const securityPinInputRef = useRef<HTMLInputElement>(null);
   const exportPinInputRef = useRef<HTMLInputElement>(null);
   const restorePinInputRef = useRef<HTMLInputElement>(null);
   const restoreBackupPinInputRef = useRef<HTMLInputElement>(null);
+  const clearAllPinInputRef = useRef<HTMLInputElement>(null);
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [withdrawAgreed, setWithdrawAgreed] = useState(false);
   const [withdrawPin, setWithdrawPin] = useState('');
@@ -108,6 +110,10 @@ export function MyPageView({
   const [needsSeparateBackupPin, setNeedsSeparateBackupPin] = useState(false);
   const [restoreError, setRestoreError] = useState('');
   const [isRestoringBackup, setIsRestoringBackup] = useState(false);
+  const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false);
+  const [clearAllPin, setClearAllPin] = useState('');
+  const [clearAllError, setClearAllError] = useState('');
+  const [isClearingAll, setIsClearingAll] = useState(false);
 
   useEffect(() => {
     if (!isWithdrawModalOpen) return;
@@ -147,6 +153,44 @@ export function MyPageView({
     }, 60);
     return () => window.clearTimeout(timer);
   }, [pendingBackupRestore]);
+
+  useEffect(() => {
+    if (!isClearAllModalOpen) return;
+    setClearAllPin('');
+    setClearAllError('');
+    if (!isFirestoreMode) return;
+    const timer = window.setTimeout(() => {
+      clearAllPinInputRef.current?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [isClearAllModalOpen, isFirestoreMode]);
+
+  const handleClearAllSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isClearingAll) return;
+    setClearAllError('');
+
+    if (isFirestoreMode && !isValidSixDigitPin(clearAllPin)) {
+      setClearAllError('현재 사용 중인 6자리 PIN 번호를 입력해 주세요.');
+      return;
+    }
+
+    setIsClearingAll(true);
+    try {
+      await onClearAll(isFirestoreMode ? clearAllPin : undefined);
+      setIsClearAllModalOpen(false);
+    } catch (err) {
+      setClearAllPin('');
+      setClearAllError(
+        err instanceof Error ? err.message : '전체 데이터 삭제 중 오류가 발생했습니다.'
+      );
+      window.setTimeout(() => {
+        clearAllPinInputRef.current?.focus();
+      }, 30);
+    } finally {
+      setIsClearingAll(false);
+    }
+  };
 
   const handleExportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -576,7 +620,7 @@ export function MyPageView({
 
               <button
                 type="button"
-                onClick={() => void onClearAll()}
+                onClick={() => setIsClearAllModalOpen(true)}
                 className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 hover:bg-rose-500/20 transition-colors text-left"
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -588,7 +632,9 @@ export function MyPageView({
                       전체 회선 데이터 삭제
                     </div>
                     <div className="text-[11px] text-rose-300/75 mt-0.5">
-                      등록된 모든 일반·쌀먹 회선 데이터를 삭제합니다. (복구 불가)
+                      {isFirestoreMode
+                        ? '6자리 PIN 확인 후 등록된 모든 일반·쌀먹 회선 데이터를 삭제합니다. (복구 불가)'
+                        : '등록된 모든 일반·쌀먹 회선 데이터를 삭제합니다. (복구 불가)'}
                     </div>
                   </div>
                 </div>
@@ -976,6 +1022,89 @@ export function MyPageView({
                   setRestoreBackupFilePin(e.target.value.replace(/\D/g, '').slice(0, 6));
                 }}
                 className="w-full rounded-xl border border-amber-500/40 bg-slate-950 text-slate-100 placeholder:text-slate-600 px-4 py-2.5 text-center text-lg font-mono tracking-[0.55em] focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:opacity-60"
+              />
+            </div>
+          )}
+        </form>
+      </Modal>
+
+      {/* 전체 회선 데이터 삭제 시 PIN 확인 모달 */}
+      <Modal
+        isOpen={isClearAllModalOpen}
+        onClose={() => {
+          if (!isClearingAll) {
+            setIsClearAllModalOpen(false);
+          }
+        }}
+        title="전체 회선 데이터 삭제 확인"
+        subtitle={
+          isFirestoreMode
+            ? '모든 회선 데이터를 삭제하려면 현재 6자리 보안 PIN을 입력해 주세요.'
+            : '등록된 모든 일반·쌀먹 회선 데이터를 삭제하고 빈 상태로 만듭니다.'
+        }
+        maxWidthClass="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={isClearingAll}
+              onClick={() => setIsClearAllModalOpen(false)}
+              className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 transition-colors"
+            >
+              취소
+            </button>
+            <button
+              type="submit"
+              form={clearAllFormId}
+              disabled={isClearingAll || (isFirestoreMode && clearAllPin.length !== 6)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              <Trash2 className="w-4 h-4" />
+              {isClearingAll ? '삭제 중...' : '확인 후 전체 삭제'}
+            </button>
+          </div>
+        }
+      >
+        <form id={clearAllFormId} onSubmit={handleClearAllSubmit} className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-2.5 text-xs text-rose-200 leading-relaxed">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-semibold text-rose-300">
+                모든 일반·쌀먹 회선 데이터가 삭제됩니다.
+              </div>
+              <p className="text-[11px] text-rose-200/80 mt-0.5">
+                현재 저장된 일반 약정 회선 {carrierCount}건과 쌀먹 회선 {mvnoCount}건이 모두
+                삭제되며 되돌릴 수 없습니다. 필요하면 먼저 암호화 백업을 저장해 주세요.
+              </p>
+            </div>
+          </div>
+
+          {clearAllError && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium text-center">
+              {clearAllError}
+            </div>
+          )}
+
+          {isFirestoreMode && (
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                현재 6자리 보안 PIN 입력
+              </label>
+              <input
+                ref={clearAllPinInputRef}
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                autoComplete="off"
+                placeholder="••••••"
+                value={clearAllPin}
+                disabled={isClearingAll}
+                onChange={(e) => {
+                  setClearAllError('');
+                  setClearAllPin(e.target.value.replace(/\D/g, '').slice(0, 6));
+                }}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-600 px-4 py-2.5 text-center text-lg font-mono tracking-[0.55em] focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:opacity-60"
               />
             </div>
           )}
