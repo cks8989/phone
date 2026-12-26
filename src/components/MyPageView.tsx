@@ -579,9 +579,7 @@ export function MyPageView({
                     </div>
                     <div className="min-w-0">
                       <div className="text-xs sm:text-sm font-semibold text-slate-100">
-                        {isAndroidDevice()
-                          ? '백그라운드 푸시 알림'
-                          : '오전 10시 백그라운드 푸시 알림'}
+                        백그라운드 푸시 알림
                       </div>
                       <div className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
                         {pushStatusHint
@@ -590,7 +588,7 @@ export function MyPageView({
                             ? '푸시 알림 설정 적용 중...'
                             : pushEnabled
                               ? '앱이 닫혀 있어도 비식별 일정 요약 푸시 수신 (켜짐)'
-                              : '개인정보 없이 일정 건수만 오전 10시대 백그라운드 푸시 받기 (꺼짐)'}
+                              : '개인정보 없이 일정 요약 및 안내 백그라운드 푸시 받기 (꺼짐)'}
                       </div>
                     </div>
                   </div>

@@ -392,14 +392,25 @@ export interface PushInboxRecord {
 const PUSH_INBOX_STORAGE_PREFIX = 'phone_manage_push_inbox_v1_';
 const PUSH_INBOX_CACHE_NAME = 'phone-manage-push-inbox-v1';
 const PUSH_INBOX_CACHE_KEY = './__push_inbox.json';
+const TEST_PUSH_CUTOFF_ISO = '2026-12-26T09:42:00.000Z';
+
+function isPurgedTestPushRecord(item: PushInboxRecord): boolean {
+  return Boolean(item?.isTest && (item.timestamp || '') < TEST_PUSH_CUTOFF_ISO);
+}
 
 export function loadLocalPushInbox(uid?: string | null): PushInboxRecord[] {
   if (typeof window === 'undefined' || !uid) return [];
   try {
-    const raw = window.localStorage.getItem(`${PUSH_INBOX_STORAGE_PREFIX}${uid}`);
+    const key = `${PUSH_INBOX_STORAGE_PREFIX}${uid}`;
+    const raw = window.localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const filtered = parsed.filter((item) => item && !isPurgedTestPushRecord(item));
+    if (filtered.length !== parsed.length) {
+      window.localStorage.setItem(key, JSON.stringify(filtered.slice(0, 20)));
+    }
+    return filtered;
   } catch {
     return [];
   }
@@ -411,9 +422,10 @@ export function saveLocalPushInbox(
 ): void {
   if (typeof window === 'undefined' || !uid) return;
   try {
+    const filtered = items.filter((item) => item && !isPurgedTestPushRecord(item));
     window.localStorage.setItem(
       `${PUSH_INBOX_STORAGE_PREFIX}${uid}`,
-      JSON.stringify(items.slice(0, 20))
+      JSON.stringify(filtered.slice(0, 20))
     );
   } catch {
     // ignore
@@ -426,7 +438,7 @@ export function mergePushInboxRecords(
 ): PushInboxRecord[] {
   const map = new Map<string, PushInboxRecord>();
   for (const item of [...incoming, ...existing]) {
-    if (!item || !item.id) continue;
+    if (!item || !item.id || isPurgedTestPushRecord(item)) continue;
     const prev = map.get(item.id);
     if (!prev || (item.timestamp || '') > (prev.timestamp || '')) {
       map.set(item.id, item);
@@ -445,7 +457,9 @@ export async function consumeSwPushInbox(): Promise<PushInboxRecord[]> {
     if (!res) return [];
     const parsed = await res.json();
     await cache.delete(PUSH_INBOX_CACHE_KEY);
-    return Array.isArray(parsed) ? (parsed as PushInboxRecord[]) : [];
+    return Array.isArray(parsed)
+      ? (parsed as PushInboxRecord[]).filter((item) => item && !isPurgedTestPushRecord(item))
+      : [];
   } catch {
     return [];
   }

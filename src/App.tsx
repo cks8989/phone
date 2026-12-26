@@ -2140,7 +2140,7 @@ export function App() {
       setPushStatusHint(null);
       const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
       await storageService.syncScheduledPushAlerts(dateMap, true);
-      showToast('백그라운드 푸시 알림이 등록되었습니다. 일정 당일 오전 10시대에 비식별 요약을 보내드립니다.');
+      showToast('백그라운드 푸시 알림이 등록되었습니다.');
     } catch (err) {
       if (isAndroidDevice()) {
         setLocalPushEnabled(user.uid, true);
