@@ -2079,8 +2079,6 @@ export function App() {
         await unregisterDeviceFcmToken().catch(() => {});
         if (storedToken) {
           await storageService.removePushToken(storedToken).catch(() => {});
-        } else {
-          await storageService.removePushToken().catch(() => {});
         }
         setStoredPushToken(user.uid, null);
         setLocalPushEnabled(user.uid, false);
