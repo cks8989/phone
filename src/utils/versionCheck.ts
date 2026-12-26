@@ -74,10 +74,13 @@ export function syncRecordedAppVersion(): SyncVersionResult {
 /**
  * 서버에 배포된 최신 version.json을 캐시 없이 조회합니다.
  */
-export async function fetchServerAppVersion(): Promise<string | null> {
+export async function fetchServerAppVersion(timeoutMs = 5000): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`./version.json?_ts=${Date.now()}`, {
       cache: 'no-store',
+      signal: controller.signal,
       headers: {
         'Cache-Control': 'no-cache, no-store, must-revalidate',
         Pragma: 'no-cache',
@@ -90,41 +93,50 @@ export async function fetchServerAppVersion(): Promise<string | null> {
       : null;
   } catch {
     return null;
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
 /**
- * iOS Safari / 홈화면 바로가기 등에서 index.html HTTP 캐시를 네트워크 최신본으로 강제 갱신합니다.
+ * 서비스 워커 캐시/버전을 최신화하고 index.html HTTP 캐시를 네트워크 최신본으로 갱신합니다.
  */
-async function warmFreshHtmlCache(timeoutMs = 1500): Promise<void> {
+async function warmFreshHtmlCache(targetVersion: string, timeoutMs = 2500): Promise<void> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   const ts = Date.now();
   try {
-    if ('serviceWorker' in navigator) {
-      void navigator.serviceWorker
-        .getRegistration()
-        .then((reg) => reg?.update())
+    if ('caches' in window) {
+      await caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((k) => k.startsWith('phone-manage-pwa-shell'))
+              .map((k) => caches.delete(k))
+          )
+        )
         .catch(() => {});
     }
-    await Promise.allSettled([
-      fetch(`./?_ts=${ts}`, {
-        cache: 'reload',
-        signal: controller.signal,
-        headers: {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          Pragma: 'no-cache',
-        },
-      }),
-      fetch(`./index.html?_ts=${ts}`, {
-        cache: 'reload',
-        signal: controller.signal,
-        headers: {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          Pragma: 'no-cache',
-        },
-      }),
-    ]);
+
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+      if (reg) {
+        await reg.update().catch(() => {});
+        if (reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+      }
+    }
+
+    await fetch(`./index.html?_v=${encodeURIComponent(targetVersion)}&_ts=${ts}`, {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: {
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        Pragma: 'no-cache',
+      },
+    }).catch(() => {});
   } catch {
     // 네트워크 지연/오프라인 시에도 페이지 이동 진행
   } finally {
@@ -175,7 +187,7 @@ export async function reloadWithCacheBust(
     }
   }
 
-  await warmFreshHtmlCache();
+  await warmFreshHtmlCache(targetVersion);
 
   try {
     const url = new URL(window.location.href);

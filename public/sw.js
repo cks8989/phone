@@ -61,10 +61,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML 문서 네비게이션은 항상 네트워크 우선(오프라인일 때만 캐시 폴백)
+  // HTML 문서 네비게이션은 항상 네트워크 직접 요청(no-store, 오프라인일 때만 캐시 폴백)
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request, { cache: 'no-cache' })
+      fetch(request.url, { cache: 'no-store', credentials: 'same-origin' })
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();

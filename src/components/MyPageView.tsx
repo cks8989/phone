@@ -588,13 +588,9 @@ export function MyPageView({
                           ? pushStatusHint
                           : pushToggling
                             ? '푸시 알림 설정 적용 중...'
-                            : isAndroidDevice()
-                              ? pushEnabled
-                                ? '알림을 받으려면 Chrome 브라우저에서 설치한 앱을 사용하고 설치한 회선 매니저 앱의 푸시를 허용해 주세요 (켜짐)'
-                                : '알림을 받으려면 Chrome 브라우저에서 설치한 앱을 사용하고 설치한 회선 매니저 앱의 푸시를 허용해 주세요 (꺼짐)'
-                              : pushEnabled
-                                ? '앱이 닫혀 있어도 비식별 일정 요약 푸시 수신 (켜짐)'
-                                : '개인정보 없이 일정 건수만 오전 10시대 백그라운드 푸시 받기 (꺼짐)'}
+                            : pushEnabled
+                              ? '앱이 닫혀 있어도 비식별 일정 요약 푸시 수신 (켜짐)'
+                              : '개인정보 없이 일정 건수만 오전 10시대 백그라운드 푸시 받기 (꺼짐)'}
                       </div>
                     </div>
                   </div>

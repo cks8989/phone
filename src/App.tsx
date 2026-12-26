@@ -348,6 +348,7 @@ export function App() {
   const lastActivitySyncRef = useRef<number>(0);
   const lastVersionCheckRef = useRef<number>(0);
   const versionCheckInFlightRef = useRef<boolean>(false);
+  const versionCheckSeqRef = useRef<number>(0);
   const versionRetryTimerRef = useRef<number | null>(null);
   const lastScrollYRef = useRef<number>(0);
   const scrollAnchorYRef = useRef<number>(0);
@@ -418,6 +419,7 @@ export function App() {
       return;
     }
 
+    const checkSeq = ++versionCheckSeqRef.current;
     versionCheckInFlightRef.current = true;
     if (options?.manual) {
       setCheckingUpdate(true);
@@ -456,6 +458,10 @@ export function App() {
           return;
         }
 
+        if (options?.manual) {
+          showToast(`새 버전(v${serverVersion})으로 업데이트를 적용합니다...`);
+        }
+
         if ((!hasBlockingModal && !signingInRef.current) || options?.manual) {
           const reloaded = await reloadWithCacheBust(serverVersion, {
             bypassGuard: Boolean(options?.manual),
@@ -470,7 +476,9 @@ export function App() {
         showToast(`현재 최신 버전(v${APP_VERSION})입니다.`);
       }
     } finally {
-      versionCheckInFlightRef.current = false;
+      if (versionCheckSeqRef.current === checkSeq || options?.manual) {
+        versionCheckInFlightRef.current = false;
+      }
       if (options?.manual) {
         setCheckingUpdate(false);
       }
@@ -4034,7 +4042,10 @@ export function App() {
                 <button
                   type="button"
                   disabled={checkingUpdate}
-                  onClick={() => void checkForAppUpdate({ force: true, manual: true })}
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    void checkForAppUpdate({ force: true, manual: true });
+                  }}
                   className="inline-flex items-center gap-1 font-mono text-slate-400 hover:text-indigo-300 shrink-0 disabled:opacity-50"
                   title="업데이트 확인"
                 >
