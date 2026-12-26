@@ -31,14 +31,11 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install firebase-admin in temp runner
-        run: |
-          mkdir -p /tmp/fcm-runner
-          npm install --prefix /tmp/fcm-runner firebase-admin --no-audit --no-fund
+      - name: Install firebase-admin
+        run: npm install --no-save firebase-admin --no-audit --no-fund
 
       - name: Send daily FCM push notifications
         env:
-          NODE_PATH: /tmp/fcm-runner/node_modules
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           TARGET_DATE: ${{ github.event.inputs.target_date }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
