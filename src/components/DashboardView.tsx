@@ -338,17 +338,17 @@ export function DashboardView({
 
         {/* 7일 내 쌀먹 회선 페이백 지급 임박 일정 */}
         <section className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
               <Gift className="w-4 h-4 text-emerald-400 shrink-0" />
-              <h3 className="font-semibold text-slate-100 text-sm sm:text-base truncate">
-                쌀먹 회선 페이백 지급 임박 일정
+              <h3 className="font-semibold text-slate-100 text-[13.5px] sm:text-base whitespace-nowrap">
+                페이백 임박 일정
               </h3>
-              <span className="text-[11px] text-slate-400 shrink-0">(7일 이내)</span>
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">(7일 이내)</span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {upcomingMvnoPaybackTotal > 0 && (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                <span className="text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
                   +{formatCurrency(upcomingMvnoPaybackTotal)}
                 </span>
               )}
@@ -390,8 +390,7 @@ export function DashboardView({
                     </div>
                     <p className="text-xs text-slate-400 mt-1 truncate">
                       {item.title} ·{' '}
-                      {item.isNonCash ? '비현금성 (금액 제외)' : formatCurrency(item.amount)} ·{' '}
-                      {item.planName}
+                      {item.isNonCash ? '비현금성 (금액 제외)' : formatCurrency(item.amount)}
                     </p>
                   </div>
                   <div className="shrink-0 flex items-center gap-2.5 text-right">
