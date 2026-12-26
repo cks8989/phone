@@ -1476,23 +1476,43 @@ export function App() {
       return;
     }
 
+    const syncPermissionState = () => {
+      if (cancelled || typeof Notification === 'undefined') return;
+      if (Notification.permission === 'denied') {
+        setPushEnabled(false);
+        if (userUid) setLocalPushEnabled(userUid, false);
+        setPushStatusHint(
+          '브라우저 사이트 알림 권한이 차단되어 있습니다. Chrome 주소창 설정(사이트 설정 → 알림)에서 허용해 주세요.'
+        );
+      } else if (Notification.permission === 'granted') {
+        setPushStatusHint((prev) =>
+          prev && (prev.includes('권한') || prev.includes('지연')) ? null : prev
+        );
+      }
+    };
+
     void isWebPushSupported().then((supported) => {
       if (cancelled) return;
       setPushSupported(supported);
       if (!supported) {
         setPushStatusHint('이 기기 또는 브라우저에서는 웹 푸시 알림을 지원하지 않습니다.');
-      } else if (
-        typeof Notification !== 'undefined' &&
-        Notification.permission === 'denied'
-      ) {
-        setPushEnabled(false);
-        if (userUid) setLocalPushEnabled(userUid, false);
-        setPushStatusHint('브라우저 알림 권한이 차단되어 있습니다. 설정에서 허용해 주세요.');
+      } else {
+        syncPermissionState();
       }
     });
 
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        syncPermissionState();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
     };
   }, [userUid]);
 

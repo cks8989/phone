@@ -100,7 +100,9 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string)
 }
 
 async function getAppServiceWorkerRegistration(): Promise<ServiceWorkerRegistration> {
-  let reg = await navigator.serviceWorker.getRegistration('./');
+  let reg =
+    (await navigator.serviceWorker.getRegistration('./')) ||
+    (await navigator.serviceWorker.getRegistration());
   if (!reg) {
     reg = await withTimeout(
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }),
@@ -137,23 +139,46 @@ async function requestNotificationPermissionSafely(): Promise<NotificationPermis
   if (Notification.permission !== 'default') return Notification.permission;
 
   const permPromise = new Promise<NotificationPermission>((resolve, reject) => {
-    try {
-      const maybePromise = Notification.requestPermission((cbResult) => {
-        resolve(cbResult);
-      });
-      if (maybePromise && typeof maybePromise.then === 'function') {
-        maybePromise.then(resolve, reject);
+    let settled = false;
+    const finish = (perm: NotificationPermission) => {
+      if (!settled) {
+        settled = true;
+        resolve(perm);
       }
-    } catch (err) {
-      reject(err);
+    };
+
+    try {
+      const maybePromise = Notification.requestPermission();
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        maybePromise.then(finish, reject);
+      } else {
+        Notification.requestPermission(finish);
+      }
+    } catch {
+      try {
+        Notification.requestPermission(finish);
+      } catch (err) {
+        reject(err);
+      }
     }
   });
 
-  return withTimeout(
-    permPromise,
-    25000,
-    '알림 권한 요청 응답이 지연되었습니다. 브라우저 설정에서 알림 권한을 확인해 주세요.'
-  );
+  try {
+    return await withTimeout(
+      permPromise,
+      12000,
+      '알림 권한 팝업 응답이 지연되었습니다. Chrome 브라우저로 https://phone.ckeis.com 을 열어 주소창 자물쇠 → 알림을 허용한 뒤 앱에서 다시 켜 주세요.'
+    );
+  } catch (err) {
+    const latestPermission =
+      typeof Notification !== 'undefined'
+        ? (Notification.permission as NotificationPermission)
+        : 'denied';
+    if (latestPermission === 'granted') {
+      return 'granted';
+    }
+    throw err;
+  }
 }
 
 export async function registerDeviceFcmToken(
@@ -167,8 +192,12 @@ export async function registerDeviceFcmToken(
     };
   }
 
-  const supported = await isWebPushSupported();
-  if (!supported) {
+  if (
+    typeof window === 'undefined' ||
+    !('Notification' in window) ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window)
+  ) {
     return {
       status: 'unsupported',
       message: '이 브라우저 또는 기기에서는 웹 푸시 알림을 지원하지 않습니다.',
@@ -191,6 +220,7 @@ export async function registerDeviceFcmToken(
     };
   }
 
+  // Android Chrome / WebAPK / Samsung Internet에서는 click 직후 비동기 await 전에 호출해야 권한 팝업이 차단되지 않습니다.
   let permission: NotificationPermission = Notification.permission;
   if (permission === 'default' && options?.requestPermission !== false) {
     try {
@@ -211,8 +241,16 @@ export async function registerDeviceFcmToken(
       status: 'denied',
       message:
         permission === 'denied'
-          ? '브라우저 알림 권한이 차단되어 있습니다. 기기/브라우저 설정에서 알림을 허용해 주세요.'
+          ? '브라우저 사이트 알림 권한이 차단되어 있습니다. Chrome 주소창 설정(사이트 설정 → 알림)에서 허용해 주세요.'
           : '알림 권한 승인이 필요합니다.',
+    };
+  }
+
+  const supported = await isWebPushSupported();
+  if (!supported) {
+    return {
+      status: 'unsupported',
+      message: '이 브라우저 또는 기기에서는 웹 푸시 알림을 지원하지 않습니다.',
     };
   }
 
