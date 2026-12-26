@@ -5,6 +5,7 @@ import {
   BookOpen,
   Cloud,
   Coins,
+  Fingerprint,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -57,9 +58,14 @@ import {
 } from './utils/crypto';
 import {
   clearBiometricCredential,
+  getStoredBiometricPinVersion,
   hasBiometricCredential,
+  hasPendingBiometricReregister,
+  isBiometricPinVersionMismatch,
   isBiometricSupported,
   registerBiometric,
+  saveBiometricPinVersion,
+  setPendingBiometricReregister,
   verifyBiometric,
 } from './utils/biometric';
 import {
@@ -208,6 +214,10 @@ export function App() {
   const [biometricToggling, setBiometricToggling] = useState(false);
   const [canBiometricUnlock, setCanBiometricUnlock] = useState(false);
   const [autoPromptBiometric, setAutoPromptBiometric] = useState(false);
+  const [isCheckingBiometricVersion, setIsCheckingBiometricVersion] = useState(false);
+  const [pinUnlockNotice, setPinUnlockNotice] = useState<string | null>(null);
+  const [isBiometricReregisterModalOpen, setIsBiometricReregisterModalOpen] = useState(false);
+  const [isReregisteringBiometric, setIsReregisteringBiometric] = useState(false);
   const isBiometricCeremonyRef = useRef(false);
   const [isMobileHeaderVisible, setIsMobileHeaderVisible] = useState(true);
   const [theme, setTheme] = useState<AppTheme>(() => getSavedTheme());
@@ -707,6 +717,17 @@ export function App() {
     let cancelled = false;
     setIsLoaded(false);
 
+    const invalidateStaleBiometric = (uid: string) => {
+      clearBiometricCredential(uid);
+      setPendingBiometricReregister(uid, true);
+      setBiometricEnabled(false);
+      setCanBiometricUnlock(false);
+      setAutoPromptBiometric(false);
+      setPinUnlockNotice(
+        '다른 기기에서 PIN 번호가 변경되었습니다. 새 PIN 번호로 잠금을 해제한 뒤 Face ID/지문을 다시 등록해 주세요.'
+      );
+    };
+
     if (userUid && storageService instanceof FirestoreStorageService) {
       (async () => {
         try {
@@ -718,7 +739,23 @@ export function App() {
           });
           if (cancelled) return;
           if (autoUnlocked === 'biometric_pending') {
+            const serverVer = storageService.getCurrentPinVersion();
+            const localBioVer = getStoredBiometricPinVersion(userUid);
+            if (isBiometricPinVersionMismatch(serverVer, localBioVer)) {
+              storageService.lockSession();
+              invalidateStaleBiometric(userUid);
+              initializedAuthKeyRef.current = authKey;
+              setCarrierLines([]);
+              setMvnoLines([]);
+              setPinGate('unlock');
+              setIsLoaded(true);
+              return;
+            }
+            if (!localBioVer && serverVer !== null) {
+              saveBiometricPinVersion(userUid, serverVer);
+            }
             initializedAuthKeyRef.current = authKey;
+            setPinUnlockNotice(null);
             setCarrierLines([]);
             setMvnoLines([]);
             setCanBiometricUnlock(true);
@@ -728,7 +765,16 @@ export function App() {
             return;
           }
           if (autoUnlocked) {
+            if (
+              hasBioCred &&
+              !getStoredBiometricPinVersion(userUid) &&
+              autoUnlocked.pinVersion !== undefined &&
+              autoUnlocked.pinVersion !== null
+            ) {
+              saveBiometricPinVersion(userUid, autoUnlocked.pinVersion);
+            }
             initializedAuthKeyRef.current = authKey;
+            setPinUnlockNotice(null);
             setCarrierLines(autoUnlocked.carrierLines);
             setMvnoLines(autoUnlocked.mvnoLines);
             setCanBiometricUnlock(false);
@@ -740,6 +786,17 @@ export function App() {
 
           const status = await storageService.getPinStatus();
           if (cancelled) return;
+          const staleCachedKey = storageService.consumeStaleCachedKeyDetected();
+          const localBioVer = getStoredBiometricPinVersion(userUid);
+          if (
+            hasBioCred &&
+            (staleCachedKey ||
+              isBiometricPinVersionMismatch(status.pinVersion ?? null, localBioVer))
+          ) {
+            invalidateStaleBiometric(userUid);
+          } else {
+            setPinUnlockNotice(null);
+          }
           initializedAuthKeyRef.current = authKey;
           setCarrierLines([]);
           setMvnoLines([]);
@@ -1141,8 +1198,32 @@ export function App() {
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
       setIsNotificationOpen(false);
+      setPinUnlockNotice(null);
       setCanBiometricUnlock(Boolean(canBio));
       setAutoPromptBiometric(Boolean(canBio));
+      if (canBio) {
+        setIsCheckingBiometricVersion(true);
+        void storageService
+          .fetchServerPinVersion()
+          .then((serverVer) => {
+            if (serverVer === null) return;
+            const localBioVer = getStoredBiometricPinVersion(user.uid);
+            if (isBiometricPinVersionMismatch(serverVer, localBioVer)) {
+              storageService.lockSession();
+              clearBiometricCredential(user.uid);
+              setPendingBiometricReregister(user.uid, true);
+              setBiometricEnabled(false);
+              setCanBiometricUnlock(false);
+              setAutoPromptBiometric(false);
+              setPinUnlockNotice(
+                '다른 기기에서 PIN 번호가 변경되었습니다. 새 PIN 번호로 잠금을 해제한 뒤 Face ID/지문을 다시 등록해 주세요.'
+              );
+            }
+          })
+          .finally(() => {
+            setIsCheckingBiometricVersion(false);
+          });
+      }
       setPinGate('unlock');
       showToast(
         canBio
@@ -1287,10 +1368,16 @@ export function App() {
     setBiometricToggling(true);
     isBiometricCeremonyRef.current = true;
     try {
+      const currentPinVersion =
+        storageService instanceof FirestoreStorageService
+          ? storageService.getCurrentPinVersion() ??
+            (await storageService.fetchServerPinVersion())
+          : null;
       const result = await registerBiometric({
         uid: user.uid,
         email: user.email,
         displayName: user.displayName,
+        pinVersion: currentPinVersion,
       });
       if (result.status === 'success') {
         setBiometricEnabled(true);
@@ -1361,9 +1448,62 @@ export function App() {
     setIsChangePinModalOpen(false);
     setIsNotificationOpen(false);
     setPendingBackupRestore(null);
+    setPinUnlockNotice(null);
+    setIsBiometricReregisterModalOpen(false);
     await signOutUser();
     showToast('로그아웃되었습니다.');
   };
+
+  useEffect(() => {
+    if (
+      !user ||
+      pinGate !== 'unlock' ||
+      !canBiometricUnlock ||
+      !(storageService instanceof FirestoreStorageService)
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const validatePinVersion = async () => {
+      setIsCheckingBiometricVersion(true);
+      try {
+        const serverVer = await storageService.fetchServerPinVersion();
+        if (cancelled || serverVer === null) return;
+        const localBioVer = getStoredBiometricPinVersion(user.uid);
+        if (isBiometricPinVersionMismatch(serverVer, localBioVer)) {
+          storageService.lockSession();
+          clearBiometricCredential(user.uid);
+          setPendingBiometricReregister(user.uid, true);
+          setBiometricEnabled(false);
+          setCanBiometricUnlock(false);
+          setAutoPromptBiometric(false);
+          setPinUnlockNotice(
+            '다른 기기에서 PIN 번호가 변경되었습니다. 새 PIN 번호로 잠금을 해제한 뒤 Face ID/지문을 다시 등록해 주세요.'
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsCheckingBiometricVersion(false);
+        }
+      }
+    };
+
+    void validatePinVersion();
+
+    const handleResumeCheck = () => {
+      if (document.visibilityState === 'visible') {
+        void validatePinVersion();
+      }
+    };
+    window.addEventListener('focus', handleResumeCheck);
+    document.addEventListener('visibilitychange', handleResumeCheck);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', handleResumeCheck);
+      document.removeEventListener('visibilitychange', handleResumeCheck);
+    };
+  }, [user, pinGate, canBiometricUnlock, storageService]);
 
   const handleLockSession = () => {
     if (!(storageService instanceof FirestoreStorageService)) return;
@@ -1377,6 +1517,8 @@ export function App() {
       setMvnoLines([]);
       setCanBiometricUnlock(true);
       setAutoPromptBiometric(false);
+      setIsCheckingBiometricVersion(true);
+      setPinUnlockNotice(null);
       setPinGate('unlock');
       setIsMobileMenuOpen(false);
       setIsChangePinModalOpen(false);
@@ -1390,6 +1532,7 @@ export function App() {
     setMvnoLines([]);
     setCanBiometricUnlock(false);
     setAutoPromptBiometric(false);
+    setPinUnlockNotice(null);
     setPinGate('unlock');
     setIsMobileMenuOpen(false);
     setIsChangePinModalOpen(false);
@@ -1470,6 +1613,19 @@ export function App() {
         const reloaded = await reloadWithCacheBust(pendingVersion);
         if (reloaded) return;
       }
+      if (user?.uid && hasBiometricCredential(user.uid)) {
+        if (!getStoredBiometricPinVersion(user.uid) && result.pinVersion !== undefined) {
+          saveBiometricPinVersion(user.uid, result.pinVersion);
+        }
+        setPendingBiometricReregister(user.uid, false);
+      } else if (
+        user?.uid &&
+        hasPendingBiometricReregister(user.uid) &&
+        biometricSupported
+      ) {
+        setIsBiometricReregisterModalOpen(true);
+      }
+      setPinUnlockNotice(null);
       setCarrierLines(result.carrierLines);
       setMvnoLines(result.mvnoLines);
       setCanBiometricUnlock(false);
@@ -1507,6 +1663,15 @@ export function App() {
         const reloaded = await reloadWithCacheBust(pendingVersion);
         if (reloaded) return;
       }
+      if (
+        user?.uid &&
+        hasBiometricCredential(user.uid) &&
+        !getStoredBiometricPinVersion(user.uid) &&
+        result.pinVersion !== undefined
+      ) {
+        saveBiometricPinVersion(user.uid, result.pinVersion);
+      }
+      setPinUnlockNotice(null);
       setCarrierLines(result.carrierLines);
       setMvnoLines(result.mvnoLines);
       setCanBiometricUnlock(false);
@@ -1514,9 +1679,18 @@ export function App() {
       setPinGate('none');
     } catch (err) {
       if (err instanceof PinSessionStaleError) {
+        if (user?.uid) {
+          clearBiometricCredential(user.uid);
+          setPendingBiometricReregister(user.uid, true);
+        }
         setCarrierLines([]);
         setMvnoLines([]);
+        setBiometricEnabled(false);
         setCanBiometricUnlock(false);
+        setAutoPromptBiometric(false);
+        setPinUnlockNotice(
+          '다른 기기에서 PIN 번호가 변경되었습니다. 새 PIN 번호로 잠금을 해제한 뒤 Face ID/지문을 다시 등록해 주세요.'
+        );
         setPinGate('unlock');
         showToast(err.message);
         return;
@@ -1552,12 +1726,63 @@ export function App() {
 
   const handleChangePin = async (currentPin: string, newPin: string) => {
     if (!(storageService instanceof FirestoreStorageService)) return;
-    await storageService.changePin(currentPin, newPin);
+    const newPinVersion = await storageService.changePin(currentPin, newPin);
+    if (user?.uid && biometricEnabled && hasBiometricCredential(user.uid)) {
+      saveBiometricPinVersion(user.uid, newPinVersion);
+      setPendingBiometricReregister(user.uid, false);
+    }
     showToast('보안 PIN이 변경되었으며 모든 회선 데이터가 재암호화되었습니다.');
+  };
+
+  const handleReregisterBiometricNow = async () => {
+    if (!user?.uid || isReregisteringBiometric) return;
+    setIsReregisteringBiometric(true);
+    isBiometricCeremonyRef.current = true;
+    try {
+      const currentPinVersion =
+        storageService instanceof FirestoreStorageService
+          ? storageService.getCurrentPinVersion() ??
+            (await storageService.fetchServerPinVersion())
+          : null;
+      const result = await registerBiometric({
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName,
+        pinVersion: currentPinVersion,
+      });
+      if (result.status === 'success') {
+        setBiometricEnabled(true);
+        setPendingBiometricReregister(user.uid, false);
+        setIsBiometricReregisterModalOpen(false);
+        showToast('생체 인증(Face ID / 지문)이 새 PIN 기준으로 다시 등록되었습니다.');
+      } else if (result.message) {
+        showToast(result.message);
+      }
+    } finally {
+      setIsReregisteringBiometric(false);
+      window.setTimeout(() => {
+        isBiometricCeremonyRef.current = false;
+      }, 300);
+    }
+  };
+
+  const handleDismissBiometricReregister = () => {
+    if (user?.uid) {
+      setPendingBiometricReregister(user.uid, false);
+    }
+    setIsBiometricReregisterModalOpen(false);
   };
 
   const handleStorageError = (err: unknown): boolean => {
     if (err instanceof PinSessionStaleError) {
+      if (user?.uid && hasBiometricCredential(user.uid)) {
+        clearBiometricCredential(user.uid);
+        setPendingBiometricReregister(user.uid, true);
+        setBiometricEnabled(false);
+        setPinUnlockNotice(
+          '다른 기기에서 PIN 번호가 변경되었습니다. 새 PIN 번호로 잠금을 해제한 뒤 Face ID/지문을 다시 등록해 주세요.'
+        );
+      }
       setCarrierLines([]);
       setMvnoLines([]);
       setCanBiometricUnlock(false);
@@ -1911,6 +2136,8 @@ export function App() {
           isSubmitting={pinSubmitting}
           canBiometricUnlock={canBiometricUnlock}
           autoPromptBiometric={autoPromptBiometric}
+          isCheckingBiometric={isCheckingBiometricVersion}
+          noticeMessage={pinUnlockNotice}
           onBiometricUnlock={handleBiometricUnlock}
           onSetupPin={handleSetupPin}
           onUnlockPin={handleUnlockPin}
@@ -2997,6 +3224,52 @@ export function App() {
         isOpen={isConfigModalOpen}
         onClose={() => setIsConfigModalOpen(false)}
       />
+
+      <Modal
+        isOpen={isBiometricReregisterModalOpen}
+        onClose={() => {
+          if (!isReregisteringBiometric) {
+            handleDismissBiometricReregister();
+          }
+        }}
+        title="생체 인증 다시 등록"
+        subtitle="다른 기기에서 PIN이 변경되어 기존 생체 인증 등록이 해제되었습니다."
+        maxWidthClass="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={isReregisteringBiometric}
+              onClick={handleDismissBiometricReregister}
+              className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 transition-colors"
+            >
+              나중에
+            </button>
+            <button
+              type="button"
+              disabled={isReregisteringBiometric}
+              onClick={() => void handleReregisterBiometricNow()}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 transition-colors shadow-sm"
+            >
+              <Fingerprint className="w-4 h-4" />
+              {isReregisteringBiometric ? '등록 중...' : 'Face ID / 지문 다시 등록'}
+            </button>
+          </div>
+        }
+      >
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-start gap-2.5 text-xs text-slate-200 leading-relaxed">
+          <Fingerprint className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="font-semibold text-emerald-300">
+              새 PIN 번호로 잠금이 해제되었습니다.
+            </div>
+            <p className="text-[11px] text-slate-300/90">
+              이 기기에서도 Face ID 또는 지문으로 간편하게 잠금을 해제하려면 지금 생체 인증을
+              다시 등록해 주세요. 나중에 마이페이지 → 보안 관리에서도 언제든 설정할 수 있습니다.
+            </p>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         isOpen={isIosInstallGuideOpen}

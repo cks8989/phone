@@ -81,11 +81,14 @@ export interface PinStatusInfo {
   pinConfigured: boolean;
   existingCarrierCount: number;
   existingMvnoCount: number;
+  pinVersion?: string | number | null;
+  pinUpdatedAt?: string | null;
 }
 
 export interface InitializeStorageResult {
   carrierLines: CarrierLine[];
   mvnoLines: MvnoLine[];
+  pinVersion?: string | number | null;
   migratedFromLocal?: {
     carrierCount: number;
     mvnoCount: number;
@@ -333,6 +336,32 @@ function getLatestLineCreatedAt(
   return latest;
 }
 
+function normalizePinVersion(raw: unknown): string | number | null {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return raw;
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    return raw.trim();
+  }
+  return null;
+}
+
+function computeNextPinVersion(currentRaw: unknown): number {
+  if (typeof currentRaw === 'number' && Number.isFinite(currentRaw) && currentRaw >= 1) {
+    return Math.floor(currentRaw) + 1;
+  }
+  if (typeof currentRaw === 'string') {
+    const trimmed = currentRaw.trim();
+    if (/^\d+$/.test(trimmed)) {
+      return Number(trimmed) + 1;
+    }
+    if (trimmed.length > 0) {
+      return 2;
+    }
+  }
+  return 1;
+}
+
 export class FirestoreStorageService implements StorageService {
   private db: Firestore;
   private uid: string;
@@ -341,7 +370,8 @@ export class FirestoreStorageService implements StorageService {
   private photoURL: string | null;
   private cryptoKey: CryptoKey | null = null;
   private lockedMemoryKey: CryptoKey | null = null;
-  private pinVersion: string | null = null;
+  private pinVersion: string | number | null = null;
+  private staleCachedKeyDetected = false;
 
   constructor(
     db: Firestore,
@@ -382,6 +412,31 @@ export class FirestoreStorageService implements StorageService {
 
   hasLockedMemoryKey(): boolean {
     return Boolean(this.lockedMemoryKey);
+  }
+
+  getCurrentPinVersion(): string | number | null {
+    return this.pinVersion;
+  }
+
+  consumeStaleCachedKeyDetected(): boolean {
+    const detected = this.staleCachedKeyDetected;
+    this.staleCachedKeyDetected = false;
+    return detected;
+  }
+
+  /**
+   * 서버(Firestore)의 최신 pinVersion을 안전하게 조회합니다.
+   * 오프라인이나 일시적 네트워크 오류 시에는 null을 반환해 로컬 생체인증이 강제 초기화되지 않게 합니다.
+   */
+  async fetchServerPinVersion(): Promise<string | number | null> {
+    try {
+      const metaSnap = await getDoc(this.metaDoc());
+      if (!metaSnap.exists()) return null;
+      const meta = metaSnap.data() as { pinVersion?: unknown };
+      return normalizePinVersion(meta.pinVersion);
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -436,8 +491,13 @@ export class FirestoreStorageService implements StorageService {
       this.lockSession();
       throw new PinSessionStaleError();
     }
-    const meta = metaSnap.data() as { pinVersion?: string; pinCheck?: PinCheckData };
-    if (this.pinVersion && meta.pinVersion && meta.pinVersion !== this.pinVersion) {
+    const meta = metaSnap.data() as { pinVersion?: unknown; pinCheck?: PinCheckData };
+    const serverPinVersion = normalizePinVersion(meta.pinVersion);
+    if (
+      this.pinVersion !== null &&
+      serverPinVersion !== null &&
+      String(serverPinVersion) !== String(this.pinVersion)
+    ) {
       this.lockSession();
       throw new PinSessionStaleError();
     }
@@ -552,7 +612,12 @@ export class FirestoreStorageService implements StorageService {
   private async replaceAllLines(
     carrierLines: CarrierLine[],
     mvnoLines: MvnoLine[],
-    pinMeta?: { pinSalt: string; pinCheck: PinCheckData; pinVersion: string },
+    pinMeta?: {
+      pinSalt: string;
+      pinCheck: PinCheckData;
+      pinVersion: string | number;
+      pinUpdatedAt?: string;
+    },
     touchLineActivity = false
   ): Promise<void> {
     const [carrierSnap, mvnoSnap] = await Promise.all([
@@ -593,6 +658,7 @@ export class FirestoreStorageService implements StorageService {
                 pinSalt: pinMeta.pinSalt,
                 pinCheck: pinMeta.pinCheck,
                 pinVersion: pinMeta.pinVersion,
+                ...(pinMeta.pinUpdatedAt ? { pinUpdatedAt: pinMeta.pinUpdatedAt } : {}),
               }
             : {}),
         }),
@@ -680,7 +746,12 @@ export class FirestoreStorageService implements StorageService {
     ]);
 
     const meta = metaSnap.exists()
-      ? (metaSnap.data() as { pinSalt?: string; pinCheck?: PinCheckData })
+      ? (metaSnap.data() as {
+          pinSalt?: string;
+          pinCheck?: PinCheckData;
+          pinVersion?: unknown;
+          pinUpdatedAt?: unknown;
+        })
       : {};
 
     await this.recordMemberDirectory(
@@ -696,6 +767,8 @@ export class FirestoreStorageService implements StorageService {
       pinConfigured: Boolean(meta.pinSalt && meta.pinCheck),
       existingCarrierCount: carrierSnap.size,
       existingMvnoCount: mvnoSnap.size,
+      pinVersion: normalizePinVersion(meta.pinVersion),
+      pinUpdatedAt: typeof meta.pinUpdatedAt === 'string' ? meta.pinUpdatedAt : null,
     };
   }
 
@@ -714,8 +787,9 @@ export class FirestoreStorageService implements StorageService {
     const meta = metaSnap.data() as {
       pinSalt?: string;
       pinCheck?: PinCheckData;
-      pinVersion?: string;
+      pinVersion?: unknown;
     };
+    const serverPinVersion = normalizePinVersion(meta.pinVersion);
 
     if (!meta.pinSalt || !meta.pinCheck) {
       clearSessionCryptoKey(this.uid);
@@ -724,15 +798,17 @@ export class FirestoreStorageService implements StorageService {
 
     const valid = await verifyPinCheck(this.uid, meta.pinCheck, cachedKey);
     if (!valid) {
+      this.staleCachedKeyDetected = true;
       clearSessionCryptoKey(this.uid);
       return null;
     }
+    this.staleCachedKeyDetected = false;
 
     const effectiveAutoLock = loadLocalAutoPinLockEnabled(this.uid);
     if (effectiveAutoLock && isSessionActivityExpired(this.uid)) {
       clearSessionCryptoKey(this.uid);
       if (options?.allowBiometricOnExpiry) {
-        this.pinVersion = meta.pinVersion || null;
+        this.pinVersion = serverPinVersion;
         this.lockedMemoryKey = cachedKey;
         this.cryptoKey = null;
         return 'biometric_pending';
@@ -740,7 +816,7 @@ export class FirestoreStorageService implements StorageService {
       return null;
     }
 
-    this.pinVersion = meta.pinVersion || null;
+    this.pinVersion = serverPinVersion;
     this.cryptoKey = cachedKey;
     this.lockedMemoryKey = null;
     touchSessionActivity(this.uid);
@@ -752,7 +828,8 @@ export class FirestoreStorageService implements StorageService {
     const pinSalt = generateSaltBase64();
     const key = await deriveKeyFromPin(pin, pinSalt);
     const pinCheck = await createPinCheck(this.uid, key);
-    const pinVersion = crypto.randomUUID();
+    const pinVersion = 1;
+    const pinUpdatedAt = new Date().toISOString();
 
     this.cryptoKey = key;
     this.lockedMemoryKey = null;
@@ -763,6 +840,7 @@ export class FirestoreStorageService implements StorageService {
       pinSalt,
       pinCheck,
       pinVersion,
+      pinUpdatedAt,
     });
     await this.recordMemberDirectory(
       {
@@ -774,7 +852,7 @@ export class FirestoreStorageService implements StorageService {
       Boolean(existing.migratedFromLocal)
     );
 
-    return existing;
+    return { ...existing, pinVersion };
   }
 
   async unlockWithPin(pin: string): Promise<InitializeStorageResult> {
@@ -785,7 +863,7 @@ export class FirestoreStorageService implements StorageService {
     const meta = metaSnap.data() as {
       pinSalt?: string;
       pinCheck?: PinCheckData;
-      pinVersion?: string;
+      pinVersion?: unknown;
     };
     if (!meta.pinSalt || !meta.pinCheck) {
       throw new Error('PIN 설정이 되어 있지 않습니다.');
@@ -799,7 +877,7 @@ export class FirestoreStorageService implements StorageService {
 
     this.cryptoKey = key;
     this.lockedMemoryKey = null;
-    this.pinVersion = meta.pinVersion || null;
+    this.pinVersion = normalizePinVersion(meta.pinVersion);
     await cacheSessionCryptoKey(this.uid, key);
     touchSessionActivity(this.uid);
     return this.loadUnlockedAndMigrateIfNeeded();
@@ -827,7 +905,7 @@ export class FirestoreStorageService implements StorageService {
     }
   }
 
-  async changePin(currentPin: string, newPin: string): Promise<void> {
+  async changePin(currentPin: string, newPin: string): Promise<number> {
     const metaSnap = await getDoc(this.metaDoc());
     if (!metaSnap.exists()) {
       throw new Error('PIN 설정 정보를 찾을 수 없습니다.');
@@ -835,7 +913,7 @@ export class FirestoreStorageService implements StorageService {
     const meta = metaSnap.data() as {
       pinSalt?: string;
       pinCheck?: PinCheckData;
-      pinVersion?: string;
+      pinVersion?: unknown;
     };
     if (!meta.pinSalt || !meta.pinCheck) {
       throw new Error('PIN 설정이 되어 있지 않습니다.');
@@ -859,7 +937,8 @@ export class FirestoreStorageService implements StorageService {
     const newSalt = generateSaltBase64();
     const newKey = await deriveKeyFromPin(newPin, newSalt);
     const newCheck = await createPinCheck(this.uid, newKey);
-    const newPinVersion = crypto.randomUUID();
+    const newPinVersion = computeNextPinVersion(meta.pinVersion);
+    const pinUpdatedAt = new Date().toISOString();
 
     this.cryptoKey = newKey;
     this.lockedMemoryKey = null;
@@ -869,7 +948,9 @@ export class FirestoreStorageService implements StorageService {
       pinSalt: newSalt,
       pinCheck: newCheck,
       pinVersion: newPinVersion,
+      pinUpdatedAt,
     });
+    return newPinVersion;
   }
 
   async resetPinAndClearAllData(): Promise<void> {
@@ -968,7 +1049,12 @@ export class FirestoreStorageService implements StorageService {
       );
     }
 
-    return { carrierLines, mvnoLines, migratedFromLocal };
+    return {
+      carrierLines,
+      mvnoLines,
+      pinVersion: this.pinVersion,
+      migratedFromLocal,
+    };
   }
 
   async initializeIfNeeded(): Promise<InitializeStorageResult> {

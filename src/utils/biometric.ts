@@ -1,4 +1,6 @@
 const BIOMETRIC_CREDENTIAL_KEY_PREFIX = 'biometric_credential_id';
+const BIOMETRIC_PIN_VERSION_KEY_PREFIX = 'biometric_pin_version';
+const BIOMETRIC_REREGISTER_PENDING_PREFIX = 'biometric_reregister_pending';
 
 export interface BiometricRegisterResult {
   status: 'success' | 'cancelled' | 'unsupported' | 'error';
@@ -13,6 +15,16 @@ export interface BiometricVerifyResult {
 
 function getBiometricStorageKey(uid?: string | null): string {
   return uid ? `${BIOMETRIC_CREDENTIAL_KEY_PREFIX}_${uid}` : BIOMETRIC_CREDENTIAL_KEY_PREFIX;
+}
+
+function getBiometricPinVersionKey(uid?: string | null): string {
+  return uid ? `${BIOMETRIC_PIN_VERSION_KEY_PREFIX}_${uid}` : BIOMETRIC_PIN_VERSION_KEY_PREFIX;
+}
+
+function getBiometricReregisterPendingKey(uid?: string | null): string {
+  return uid
+    ? `${BIOMETRIC_REREGISTER_PENDING_PREFIX}_${uid}`
+    : BIOMETRIC_REREGISTER_PENDING_PREFIX;
 }
 
 function bufferToBase64Url(buffer: ArrayBuffer): string {
@@ -87,10 +99,83 @@ export function hasBiometricCredential(uid?: string | null): boolean {
   return Boolean(getStoredBiometricCredentialId(uid));
 }
 
+export function getStoredBiometricPinVersion(uid?: string | null): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(getBiometricPinVersionKey(uid));
+    return raw && raw.trim() ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBiometricPinVersion(
+  uid: string | null | undefined,
+  pinVersion: string | number | null | undefined
+): void {
+  if (typeof window === 'undefined' || !uid) return;
+  if (pinVersion === null || pinVersion === undefined) return;
+  const normalized = String(pinVersion).trim();
+  if (!normalized) return;
+  try {
+    window.localStorage.setItem(getBiometricPinVersionKey(uid), normalized);
+  } catch {
+    // ignore
+  }
+}
+
+export function isBiometricPinVersionMismatch(
+  serverPinVersion: string | number | null | undefined,
+  localPinVersion: string | null | undefined
+): boolean {
+  if (
+    serverPinVersion === null ||
+    serverPinVersion === undefined ||
+    localPinVersion === null ||
+    localPinVersion === undefined
+  ) {
+    return false;
+  }
+  const serverStr = String(serverPinVersion).trim();
+  const localStr = String(localPinVersion).trim();
+  if (!serverStr || !localStr) return false;
+
+  if (/^\d+$/.test(serverStr) && /^\d+$/.test(localStr)) {
+    return Number(serverStr) !== Number(localStr);
+  }
+  return serverStr !== localStr;
+}
+
+export function hasPendingBiometricReregister(uid?: string | null): boolean {
+  if (typeof window === 'undefined' || !uid) return false;
+  try {
+    return window.localStorage.getItem(getBiometricReregisterPendingKey(uid)) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setPendingBiometricReregister(
+  uid: string | null | undefined,
+  pending: boolean
+): void {
+  if (typeof window === 'undefined' || !uid) return;
+  try {
+    if (pending) {
+      window.localStorage.setItem(getBiometricReregisterPendingKey(uid), 'true');
+    } else {
+      window.localStorage.removeItem(getBiometricReregisterPendingKey(uid));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export function clearBiometricCredential(uid?: string | null): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(getBiometricStorageKey(uid));
+    window.localStorage.removeItem(getBiometricPinVersionKey(uid));
   } catch {
     // ignore
   }
@@ -100,6 +185,7 @@ export async function registerBiometric(params: {
   uid: string;
   email?: string | null;
   displayName?: string | null;
+  pinVersion?: string | number | null;
 }): Promise<BiometricRegisterResult> {
   const supported = await isBiometricSupported();
   if (!supported) {
@@ -145,6 +231,8 @@ export async function registerBiometric(params: {
 
     const credentialId = bufferToBase64Url(credential.rawId);
     window.localStorage.setItem(getBiometricStorageKey(params.uid), credentialId);
+    saveBiometricPinVersion(params.uid, params.pinVersion);
+    setPendingBiometricReregister(params.uid, false);
     return {
       status: 'success',
       credentialId,

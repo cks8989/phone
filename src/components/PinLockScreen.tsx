@@ -18,6 +18,8 @@ interface PinLockScreenProps {
   isSubmitting: boolean;
   canBiometricUnlock?: boolean;
   autoPromptBiometric?: boolean;
+  isCheckingBiometric?: boolean;
+  noticeMessage?: string | null;
   onBiometricUnlock?: () => Promise<void>;
   onSetupPin: (pin: string) => Promise<void>;
   onUnlockPin: (pin: string) => Promise<void>;
@@ -33,6 +35,8 @@ export function PinLockScreen({
   isSubmitting,
   canBiometricUnlock = false,
   autoPromptBiometric = false,
+  isCheckingBiometric = false,
+  noticeMessage = null,
   onBiometricUnlock,
   onSetupPin,
   onUnlockPin,
@@ -94,10 +98,12 @@ export function PinLockScreen({
     setUnlockMethod(canBio ? 'biometric' : 'pin');
     autoAttemptedRef.current = false;
 
-    if (!canBio || !autoPromptBiometric) return;
+    if (!canBio || !autoPromptBiometric || isCheckingBiometric) return;
 
     const timerId = window.setTimeout(() => {
-      if (autoAttemptedRef.current || submittingRef.current || isSubmitting) return;
+      if (autoAttemptedRef.current || submittingRef.current || isSubmitting || isCheckingBiometric) {
+        return;
+      }
       autoAttemptedRef.current = true;
       void runBiometricUnlock(true);
     }, 30);
@@ -105,7 +111,7 @@ export function PinLockScreen({
     return () => {
       window.clearTimeout(timerId);
     };
-  }, [mode, canBiometricUnlock, autoPromptBiometric]);
+  }, [mode, canBiometricUnlock, autoPromptBiometric, isCheckingBiometric]);
 
   useEffect(() => {
     if (showBiometricPrompt) return;
@@ -124,7 +130,7 @@ export function PinLockScreen({
   }, [mode, showBiometricPrompt]);
 
   const handleBiometricClick = async () => {
-    if (isSubmitting) return;
+    if (isSubmitting || isCheckingBiometric) return;
     await runBiometricUnlock(false);
   };
 
@@ -237,6 +243,13 @@ export function PinLockScreen({
           </div>
         )}
 
+        {mode === 'unlock' && noticeMessage && (
+          <div className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-start gap-2.5 text-xs text-amber-200 leading-relaxed">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>{noticeMessage}</span>
+          </div>
+        )}
+
         {error && (
           <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium text-center">
             {error}
@@ -247,16 +260,20 @@ export function PinLockScreen({
           <div className="space-y-2.5">
             <button
               type="button"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isCheckingBiometric}
               onClick={() => void handleBiometricClick()}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
             >
               <Fingerprint className="w-4 h-4" />
-              {isSubmitting ? '생체 인증 확인 중...' : '생체 인증으로 해제'}
+              {isCheckingBiometric
+                ? '보안 상태 확인 중...'
+                : isSubmitting
+                  ? '생체 인증 확인 중...'
+                  : '생체 인증으로 해제'}
             </button>
             <button
               type="button"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isCheckingBiometric}
               onClick={() => {
                 setError('');
                 setUnlockMethod('pin');
