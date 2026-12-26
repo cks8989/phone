@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sun,
+  Trash2,
   User as UserIcon,
   Users,
   X,
@@ -1512,6 +1513,18 @@ export function App() {
   const handleMarkAllNotificationsRead = () => {
     const unreadKeys = notifications.filter((n) => !n.isRead).map((n) => n.key);
     markKeysAsSeen(unreadKeys);
+  };
+
+  const handleDeletePushNotification = (item: AppNotificationItem) => {
+    if (item.category !== 'push_alert') return;
+    const targetId = item.key.startsWith('push_') ? item.key.slice(5) : item.key;
+    setPushInboxItems((prev) => {
+      const next = prev.filter((record) => record.id !== targetId);
+      saveLocalPushInbox(userUid, next);
+      return next;
+    });
+    setSelectedScheduleAlert(null);
+    showToast('알림이 삭제되었습니다.');
   };
 
   const handleOpenLineFromScheduleAlert = (item: AppNotificationItem) => {
@@ -4090,6 +4103,18 @@ export function App() {
         maxWidthClass="max-w-md"
         footer={
           <div className="flex items-center justify-end gap-2">
+            {selectedScheduleAlert?.category === 'push_alert' && (
+              <button
+                type="button"
+                onClick={() =>
+                  selectedScheduleAlert && handleDeletePushNotification(selectedScheduleAlert)
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl text-sm font-semibold text-rose-200 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+                삭제
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSelectedScheduleAlert(null)}

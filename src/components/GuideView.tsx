@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   ArrowLeft,
+  Bell,
   BookOpen,
   CalendarClock,
   CheckCircle2,
@@ -186,6 +187,136 @@ export function GuideView({
               )}
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Bell className="h-4 w-4 text-sky-400" />
+          <h3 className="text-base font-bold text-slate-100">백그라운드 푸시 알림 이용 방법</h3>
+        </div>
+        <p className="text-xs leading-5 text-slate-400">
+          앱이 닫혀 있어도 회선 만료·페이백 일정 요약, 공지사항, 버그 제보·답변 알림을 기기로
+          바로 받을 수 있습니다. 기기 환경에 맞춰 아래 순서대로 설정해 주세요.
+        </p>
+        <div className="grid gap-3 lg:grid-cols-3">
+          <article className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-slate-100">PC (Chrome · Edge)</h4>
+              <span className="rounded-full bg-indigo-500/15 px-2 py-1 text-[10px] font-semibold text-indigo-300">
+                데스크톱
+              </span>
+            </div>
+            <ol className="mt-3 space-y-2.5 text-xs leading-5 text-slate-400">
+              <li className="flex gap-2">
+                <strong className="text-indigo-300">1</strong>
+                <span>
+                  Chrome 또는 Edge 브라우저에서 로그인 및 PIN 해제 후{' '}
+                  <strong className="text-slate-200">마이페이지 → 보안 관리</strong>로 이동합니다.
+                </span>
+              </li>
+              <li className="flex gap-2">
+                <strong className="text-indigo-300">2</strong>
+                <span>
+                  <strong className="text-slate-200">백그라운드 푸시 알림</strong> 스위치를 켜고,
+                  브라우저 상단의 알림 권한 팝업에서 <strong className="text-slate-200">허용</strong>을
+                  선택합니다.
+                </span>
+              </li>
+              <li className="flex gap-2">
+                <strong className="text-indigo-300">3</strong>
+                <span>
+                  권한이 차단된 경우 주소창 왼쪽 사이트 설정 아이콘에서{' '}
+                  <strong className="text-slate-200">알림 → 허용</strong>으로 변경 후 다시 켭니다.
+                </span>
+              </li>
+            </ol>
+            <p className="mt-3 border-t border-slate-800 pt-3 text-[11px] leading-4 text-slate-500">
+              OS 설정에서 브라우저(Chrome/Edge) 알림이 켜져 있어야 바탕화면 배너가 표시됩니다.
+            </p>
+          </article>
+
+          <article className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-slate-100">iPhone (Safari 홈 화면 앱)</h4>
+              <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-[10px] font-semibold text-emerald-300">
+                iOS
+              </span>
+            </div>
+            <ol className="mt-3 space-y-2.5 text-xs leading-5 text-slate-400">
+              <li className="flex gap-2">
+                <strong className="text-emerald-300">1</strong>
+                <span>
+                  Safari로 접속한 뒤 하단 <strong className="text-slate-200">공유 버튼 → 홈 화면에 추가</strong>로
+                  앱을 설치하고 홈 화면의 <strong className="text-slate-200">회선 매니저</strong> 앱을
+                  실행합니다.
+                </span>
+              </li>
+              <li className="flex gap-2">
+                <strong className="text-emerald-300">2</strong>
+                <span>
+                  앱 오른쪽 위 <strong className="text-slate-200">메뉴(≡) → 마이페이지 → 보안 관리</strong>에서{' '}
+                  <strong className="text-slate-200">백그라운드 푸시 알림</strong> 스위치를 켭니다.
+                </span>
+              </li>
+              <li className="flex gap-2">
+                <strong className="text-emerald-300">3</strong>
+                <span>
+                  iOS 알림 요청 팝업에서 <strong className="text-slate-200">허용</strong>을 누르면 앱이
+                  종료된 상태에서도 배지·배너 푸시를 받을 수 있습니다.
+                </span>
+              </li>
+            </ol>
+            <p className="mt-3 border-t border-slate-800 pt-3 text-[11px] leading-4 text-slate-500">
+              iPhone에서는 Safari 일반 탭이 아닌 홈 화면에 추가한 앱에서만 푸시 설정이 활성화됩니다.
+            </p>
+          </article>
+
+          <article className="rounded-2xl border border-amber-500/35 bg-slate-900 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-slate-100">안드로이드폰 (갤럭시)</h4>
+              <span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] font-semibold text-amber-300">
+                Chrome 필수
+              </span>
+            </div>
+            <ol className="mt-3 space-y-2.5 text-xs leading-5 text-slate-400">
+              <li className="flex gap-2">
+                <strong className="text-amber-300">1</strong>
+                <span>
+                  <strong className="text-slate-200">Chrome 브라우저</strong>로 접속한 뒤 오른쪽 위{' '}
+                  <strong className="text-slate-200">⋮ → 홈 화면에 추가 → 설치(앱 설치)</strong>로
+                  회선 매니저 앱을 설치합니다.
+                </span>
+              </li>
+              <li className="flex gap-2">
+                <strong className="text-amber-300">2</strong>
+                <span>
+                  설치한 <strong className="text-slate-200">회선 매니저 앱</strong>에서{' '}
+                  <strong className="text-slate-200">마이페이지 → 보안 관리 → 백그라운드 푸시 알림</strong>{' '}
+                  스위치를 켜고 안내 팝업에서 <strong className="text-slate-200">확인하고 켜기</strong>를
+                  누릅니다.
+                </span>
+              </li>
+              <li className="flex gap-2">
+                <strong className="text-amber-300">3</strong>
+                <span>
+                  스마트폰 <strong className="text-slate-200">설정 → 애플리케이션 → 회선 관리자 → 알림</strong>을{' '}
+                  <strong className="text-slate-200">허용</strong>으로 설정합니다. (Chrome 자체 알림은 꺼져
+                  있어도 회선 관리자 앱 알림이 허용되어 있으면 수신됩니다.)
+                </span>
+              </li>
+            </ol>
+            <p className="mt-3 border-t border-slate-800 pt-3 text-[11px] leading-4 text-amber-300/90">
+              * 삼성 인터넷으로 설치한 앱이나 카카오톡·네이버 인앱 브라우저에서는 푸시가 동작하지 않으니
+              반드시 Chrome에서 설치한 앱을 이용해 주세요.
+            </p>
+          </article>
+        </div>
+        <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-3 text-xs leading-5 text-sky-100/90">
+          푸시 알림 배너를 클릭하면 앱 내 <strong className="text-white">알림 목록</strong>과 상세
+          내용 확인 창이 바로 열리며, 상세 창 하단의 <strong className="text-white">삭제</strong> 버튼으로
+          확인한 푸시 기록을 지울 수 있습니다. (같은 계정을 여러 기기에서 사용 시 기기마다 개별 on/off
+          관리가 가능합니다.)
         </div>
       </section>
 
