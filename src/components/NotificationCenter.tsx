@@ -18,6 +18,7 @@ export interface AppNotificationItem {
   lineType?: 'carrier' | 'mvno';
   lineId?: string;
   scheduleDate?: string;
+  alertTime?: string;
   category: 'new_report' | 'admin_reply' | 'info_content' | 'schedule_alert';
   badgeLabel: string;
   title: string;
@@ -183,7 +184,7 @@ export function NotificationPanel({
           {upcomingScheduleCount > 0 && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/25">
               <CalendarClock className="w-3 h-3 shrink-0" />
-              오전 10시 예약 {upcomingScheduleCount}건
+              예약 알림 {upcomingScheduleCount}건
             </span>
           )}
         </div>

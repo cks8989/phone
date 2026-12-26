@@ -41,6 +41,7 @@ interface MyPageViewProps {
   biometricToggling: boolean;
   isSubmittingPinAction: boolean;
   pendingBackupRestore: PendingBackupRestore | null;
+  hasAdminSampleAlerts?: boolean;
   onOpenChangePin: () => void;
   onToggleAutoPinLock: (pin?: string) => Promise<void>;
   onToggleBiometric: (pin?: string) => Promise<void>;
@@ -49,6 +50,8 @@ interface MyPageViewProps {
   onConfirmRestoreBackup: (currentPin: string, backupFilePin?: string) => Promise<void>;
   onCancelRestoreBackup: () => void;
   onClearAll: (pin?: string) => Promise<void>;
+  onCreateAdminSampleAlerts?: () => Promise<void>;
+  onRemoveAdminSampleAlerts?: () => Promise<void>;
   onSignOut: () => void;
   onWithdrawAccount: (pin: string) => Promise<void>;
   onCheckUpdate: () => void;
@@ -69,6 +72,7 @@ export function MyPageView({
   biometricToggling,
   isSubmittingPinAction,
   pendingBackupRestore,
+  hasAdminSampleAlerts = false,
   onOpenChangePin,
   onToggleAutoPinLock,
   onToggleBiometric,
@@ -77,6 +81,8 @@ export function MyPageView({
   onConfirmRestoreBackup,
   onCancelRestoreBackup,
   onClearAll,
+  onCreateAdminSampleAlerts,
+  onRemoveAdminSampleAlerts,
   onSignOut,
   onWithdrawAccount,
   onCheckUpdate,
@@ -639,6 +645,34 @@ export function MyPageView({
                   </div>
                 </div>
               </button>
+
+              {isAdmin && (onCreateAdminSampleAlerts || onRemoveAdminSampleAlerts) && (
+                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] text-slate-400">
+                    관리자 테스트: 오늘 15:00 알림 샘플 (6종)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {onCreateAdminSampleAlerts && (
+                      <button
+                        type="button"
+                        onClick={() => void onCreateAdminSampleAlerts()}
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors"
+                      >
+                        {hasAdminSampleAlerts ? '15시 샘플 재생성' : '15시 샘플 생성'}
+                      </button>
+                    )}
+                    {hasAdminSampleAlerts && onRemoveAdminSampleAlerts && (
+                      <button
+                        type="button"
+                        onClick={() => void onRemoveAdminSampleAlerts()}
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition-colors"
+                      >
+                        샘플 삭제
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </section>

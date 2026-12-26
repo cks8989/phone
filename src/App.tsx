@@ -81,7 +81,12 @@ import {
   setNotificationSoundEnabled,
   unlockNotificationAudio,
 } from './utils/sound';
-import { buildLineScheduleAlerts } from './utils/scheduleAlerts';
+import {
+  ADMIN_SAMPLE_CARRIER_ID,
+  ADMIN_SAMPLE_MVNO_ID,
+  buildLineScheduleAlerts,
+  buildSampleAlertLines,
+} from './utils/scheduleAlerts';
 import {
   APP_VERSION,
   fetchServerAppVersion,
@@ -875,7 +880,7 @@ export function App() {
   useEffect(() => {
     if (!isPinUnlocked) return;
     const refreshClock = () => setScheduleClockTick(Date.now());
-    const intervalId = window.setInterval(refreshClock, 30_000);
+    const intervalId = window.setInterval(refreshClock, 5_000);
     const handleResume = () => {
       if (document.visibilityState === 'visible') {
         refreshClock();
@@ -963,6 +968,68 @@ export function App() {
     };
   }, [user, isAdmin, isPinUnlocked, storageService]);
 
+  const seedAdminSampleAlerts = async (showNotice = true) => {
+    if (!isAdmin || !isPinUnlocked || !(storageService instanceof FirestoreStorageService)) {
+      return;
+    }
+    const today = getTodayISO();
+    const { carrierLine, mvnoLine } = buildSampleAlertLines(today, '15:00');
+    const [nextCarriers, nextMvnos] = await Promise.all([
+      storageService.saveCarrierLine(carrierLine),
+      storageService.saveMvnoLine(mvnoLine),
+    ]);
+    setCarrierLines(nextCarriers);
+    setMvnoLines(nextMvnos);
+    if (showNotice) {
+      showToast(`${today} 15:00 일정 알림 테스트용 샘플 2건(알림 6종)을 생성했습니다.`);
+    }
+  };
+
+  const removeAdminSampleAlerts = async () => {
+    if (!isAdmin || !isPinUnlocked || !(storageService instanceof FirestoreStorageService)) {
+      return;
+    }
+    let nextCarriers = carrierLines;
+    let nextMvnos = mvnoLines;
+    if (carrierLines.some((l) => l.id === ADMIN_SAMPLE_CARRIER_ID)) {
+      nextCarriers = await storageService.deleteCarrierLine(ADMIN_SAMPLE_CARRIER_ID);
+    }
+    if (mvnoLines.some((l) => l.id === ADMIN_SAMPLE_MVNO_ID)) {
+      nextMvnos = await storageService.deleteMvnoLine(ADMIN_SAMPLE_MVNO_ID);
+    }
+    setCarrierLines(nextCarriers);
+    setMvnoLines(nextMvnos);
+    showToast('15시 알림 테스트용 샘플 회선을 삭제했습니다.');
+  };
+
+  useEffect(() => {
+    if (
+      !isLoaded ||
+      !isAdmin ||
+      !isPinUnlocked ||
+      !(storageService instanceof FirestoreStorageService) ||
+      !user?.uid
+    ) {
+      return;
+    }
+    const today = getTodayISO();
+    if (today !== '2026-12-26') return;
+    const seedKey = `phone_manage_admin_sample_1500_20261226_${user.uid}`;
+    try {
+      if (window.localStorage.getItem(seedKey) === 'true') return;
+      window.localStorage.setItem(seedKey, 'true');
+    } catch {
+      return;
+    }
+    void seedAdminSampleAlerts(true).catch(() => {
+      try {
+        window.localStorage.removeItem(seedKey);
+      } catch {
+        // ignore
+      }
+    });
+  }, [isLoaded, isAdmin, isPinUnlocked, storageService, user?.uid]);
+
   const syncAdminMemberSummary = (list: MemberProfile[]) => {
     setMemberCount(list.filter((member) => !member.withdrawn).length);
     setMemberWithLineCount(
@@ -1014,6 +1081,7 @@ export function App() {
         lineType: alert.lineType,
         lineId: alert.lineId,
         scheduleDate: alert.scheduleDate,
+        alertTime: alert.alertTime,
         category: 'schedule_alert' as const,
         badgeLabel: alert.badgeLabel,
         title: alert.title,
@@ -2976,7 +3044,8 @@ export function App() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                            오전 10시 일정 알림 · {unreadScheduleNotifications.length}건
+                            {unreadScheduleNotifications[0].alertTime || '10:00'} 일정 알림 ·{' '}
+                            {unreadScheduleNotifications.length}건
                           </span>
                           <span className="text-xs sm:text-sm font-bold text-slate-100 truncate">
                             {unreadScheduleNotifications[0].title}
@@ -3082,9 +3151,15 @@ export function App() {
                   onExportJSON={handleExportJSON}
                   onImportClick={handleImportClick}
                   pendingBackupRestore={pendingBackupRestore}
+                  hasAdminSampleAlerts={
+                    carrierLines.some((l) => l.id === ADMIN_SAMPLE_CARRIER_ID) ||
+                    mvnoLines.some((l) => l.id === ADMIN_SAMPLE_MVNO_ID)
+                  }
                   onConfirmRestoreBackup={handleConfirmRestoreBackup}
                   onCancelRestoreBackup={() => setPendingBackupRestore(null)}
                   onClearAll={handleClearAll}
+                  onCreateAdminSampleAlerts={() => seedAdminSampleAlerts(true)}
+                  onRemoveAdminSampleAlerts={removeAdminSampleAlerts}
                   onSignOut={handleSignOutClick}
                   onWithdrawAccount={handleWithdrawAccount}
                   onCheckUpdate={() =>
@@ -3404,7 +3479,9 @@ export function App() {
         title={selectedScheduleAlert?.title || '일정 알림'}
         subtitle={
           selectedScheduleAlert?.scheduleDate
-            ? `${selectedScheduleAlert.scheduleDate} 오전 10:00 예정 알림`
+            ? `${selectedScheduleAlert.scheduleDate} ${
+                selectedScheduleAlert.alertTime || '10:00'
+              } 예정 알림`
             : undefined
         }
         maxWidthClass="max-w-md"
@@ -3441,7 +3518,8 @@ export function App() {
               </span>
               {selectedScheduleAlert.scheduleDate && (
                 <span className="text-xs font-mono text-slate-400">
-                  {selectedScheduleAlert.scheduleDate} 10:00
+                  {selectedScheduleAlert.scheduleDate}{' '}
+                  {selectedScheduleAlert.alertTime || '10:00'}
                 </span>
               )}
             </div>
