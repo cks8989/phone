@@ -9,6 +9,34 @@ export function getPushVapidKey(): string | null {
   return key || null;
 }
 
+export function getGasPushWebhookUrl(): string | null {
+  const url = import.meta.env.VITE_GAS_PUSH_WEBHOOK_URL?.trim();
+  return url || null;
+}
+
+/**
+ * Google Apps Script 웹훅을 호출해 Firestore pushOutbox 이벤트를 즉시 FCM 발송합니다.
+ * 웹훅 URL 미설정 또는 일시 오류 시 false를 반환하며, GitHub Actions 대기열이 안전하게 폴백합니다.
+ */
+export async function triggerGasPushWebhook(eventId: string): Promise<boolean> {
+  const webhookUrl = getGasPushWebhookUrl();
+  if (!webhookUrl || !eventId) return false;
+  try {
+    await fetch(webhookUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify({ eventId }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function getLocalPushEnabled(uid?: string | null): boolean {
   if (typeof window === 'undefined' || !uid) return false;
   try {

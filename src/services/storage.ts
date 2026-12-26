@@ -45,7 +45,7 @@ import {
   getPaybackMonths,
   summarizeMvnoPaybacks,
 } from '../utils/calculations';
-import { hashPushToken } from './push';
+import { hashPushToken, triggerGasPushWebhook } from './push';
 import { getCurrentYearMonth } from '../utils/date';
 import {
   DEFAULT_DISPLAY_SORT_PREFERENCES,
@@ -443,6 +443,7 @@ export class FirestoreStorageService implements StorageService {
         createdAt: new Date().toISOString(),
       })
     );
+    void triggerGasPushWebhook(id);
   }
 
   lockSession(): void {
