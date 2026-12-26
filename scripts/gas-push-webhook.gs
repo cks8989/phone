@@ -293,6 +293,7 @@ function processOutboxEvent_(eventId) {
               tag: tag,
               title: title,
               body: body,
+              count: '1',
               eventType: eventType,
             },
           },

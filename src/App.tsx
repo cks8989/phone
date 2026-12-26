@@ -1358,8 +1358,11 @@ export function App() {
       setAppBadge?: (contents?: number) => Promise<void>;
       clearAppBadge?: () => Promise<void>;
     };
-    if (!isPinUnlocked || (firebaseReady && !user)) {
+    if (firebaseReady && !user) {
       nav.clearAppBadge?.().catch(() => {});
+      return;
+    }
+    if (!isPinUnlocked) {
       return;
     }
     if (unreadNotificationCount > 0) {

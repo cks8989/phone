@@ -113,6 +113,7 @@ async function main() {
             tag,
             title,
             body,
+            count: '1',
             eventType: String(data.type || ''),
           },
         });

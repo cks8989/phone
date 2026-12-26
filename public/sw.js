@@ -128,8 +128,9 @@ async function appendPushInboxRecord(record) {
         headers: { 'Content-Type': 'application/json' },
       })
     );
+    return next.length;
   } catch {
-    // ignore
+    return 1;
   }
 }
 
@@ -161,11 +162,7 @@ self.addEventListener('push', (event) => {
 
   const notif = payload.notification || {};
   const data = payload.data || {};
-  const badgeCount = Number(data.count || 0);
-  const badgePromise =
-    badgeCount > 0 && self.navigator && typeof self.navigator.setAppBadge === 'function'
-      ? self.navigator.setAppBadge(badgeCount).catch(() => {})
-      : Promise.resolve();
+  const explicitCount = Number(data.count || 0);
 
   const title = notif.title || data.title || '회선 매니저 · 오늘의 일정 알림';
   const body = notif.body || data.body || '오늘 확인할 회선/페이백 일정이 있습니다.';
@@ -188,15 +185,22 @@ self.addEventListener('push', (event) => {
     title,
     body,
     date: data.date || '',
-    count: badgeCount,
+    count: explicitCount > 0 ? explicitCount : 1,
     isTest,
     timestamp,
   };
 
+  const inboxAndBadgePromise = appendPushInboxRecord(record).then((inboxCount) => {
+    const badgeCount = explicitCount > 0 ? explicitCount : Math.max(1, inboxCount);
+    if (self.navigator && typeof self.navigator.setAppBadge === 'function') {
+      return self.navigator.setAppBadge(badgeCount).catch(() => {});
+    }
+    return undefined;
+  });
+
   event.waitUntil(
     Promise.all([
-      badgePromise,
-      appendPushInboxRecord(record),
+      inboxAndBadgePromise,
       broadcastClientMessage({ type: 'PUSH_RECEIVED', payload: record }),
       self.registration.showNotification(title, {
         body,
