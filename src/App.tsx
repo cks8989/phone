@@ -3454,8 +3454,8 @@ export function App() {
                   : storageService.getMyFeedbackReports()
               }
               createReport={(input) => storageService.createFeedbackReport(input)}
-              replyReport={(id, status, adminReply) =>
-                storageService.replyFeedbackReport(id, status, adminReply)
+              replyReport={(id, status, adminReply, options) =>
+                storageService.replyFeedbackReport(id, status, adminReply, options)
               }
               deleteReport={(id) => storageService.deleteFeedbackReport(id)}
               onPendingCountChange={setPendingFeedbackCount}

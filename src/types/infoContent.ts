@@ -18,4 +18,5 @@ export interface InfoContentDraft {
   title: string;
   content: string;
   notifyUsers: boolean;
+  sendPush?: boolean;
 }

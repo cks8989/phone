@@ -126,6 +126,7 @@ export function MyPageView({
   const [clearAllPin, setClearAllPin] = useState('');
   const [clearAllError, setClearAllError] = useState('');
   const [isClearingAll, setIsClearingAll] = useState(false);
+  const [isAndroidPushConfirmOpen, setIsAndroidPushConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (!isWithdrawModalOpen) return;
@@ -563,7 +564,13 @@ export function MyPageView({
                   role="switch"
                   aria-checked={pushEnabled && pushSupported}
                   disabled={!pushSupported || pushToggling}
-                  onClick={() => void onTogglePushNotifications()}
+                  onClick={() => {
+                    if (isAndroidDevice() && !pushEnabled) {
+                      setIsAndroidPushConfirmOpen(true);
+                      return;
+                    }
+                    void onTogglePushNotifications();
+                  }}
                   className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-left"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -572,16 +579,22 @@ export function MyPageView({
                     </div>
                     <div className="min-w-0">
                       <div className="text-xs sm:text-sm font-semibold text-slate-100">
-                        오전 10시 백그라운드 푸시 알림
+                        {isAndroidDevice()
+                          ? '백그라운드 푸시 알림'
+                          : '오전 10시 백그라운드 푸시 알림'}
                       </div>
                       <div className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
                         {pushStatusHint
                           ? pushStatusHint
                           : pushToggling
                             ? '푸시 알림 설정 적용 중...'
-                            : pushEnabled
-                              ? '앱이 닫혀 있어도 비식별 일정 요약 푸시 수신 (켜짐)'
-                              : '개인정보 없이 일정 건수만 오전 10시대 백그라운드 푸시 받기 (꺼짐)'}
+                            : isAndroidDevice()
+                              ? pushEnabled
+                                ? '알림을 받으려면 Chrome 브라우저에서 설치한 앱을 사용하고 설치한 회선 매니저 앱의 푸시를 허용해 주세요 (켜짐)'
+                                : '알림을 받으려면 Chrome 브라우저에서 설치한 앱을 사용하고 설치한 회선 매니저 앱의 푸시를 허용해 주세요 (꺼짐)'
+                              : pushEnabled
+                                ? '앱이 닫혀 있어도 비식별 일정 요약 푸시 수신 (켜짐)'
+                                : '개인정보 없이 일정 건수만 오전 10시대 백그라운드 푸시 받기 (꺼짐)'}
                       </div>
                     </div>
                   </div>
@@ -599,8 +612,9 @@ export function MyPageView({
                 </button>
 
                 {isAndroidDevice() && (
-                  <p className="px-1 text-[11px] text-slate-400 leading-relaxed">
-                    * 스마트폰 설정에서 회선 관리자 앱의 알림을 허용해야 합니다.
+                  <p className="px-1 text-[11px] text-amber-300/90 leading-relaxed">
+                    * 주의: Chrome 브라우저나 Chrome 브라우저로 설치한 앱만 가능하며, 설정에서
+                    Chrome 또는 회선 매니저 앱의 알림을 허용해야 합니다.
                   </p>
                 )}
 
@@ -1186,6 +1200,47 @@ export function MyPageView({
             </div>
           )}
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={isAndroidPushConfirmOpen}
+        onClose={() => setIsAndroidPushConfirmOpen(false)}
+        title="푸시 알림 이용 안내"
+        maxWidthClass="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsAndroidPushConfirmOpen(false)}
+              className="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              disabled={pushToggling}
+              onClick={() => {
+                setIsAndroidPushConfirmOpen(false);
+                void onTogglePushNotifications();
+              }}
+              className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 transition-colors"
+            >
+              확인하고 켜기
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <p>
+            • <strong className="text-slate-100">Chrome 브라우저</strong> 또는{' '}
+            <strong className="text-slate-100">Chrome에서 설치한 회선 매니저 앱</strong>에서만
+            푸시 알림이 동작합니다. (삼성 인터넷 설치 앱 불가)
+          </p>
+          <p>
+            • 스마트폰 설정에서 <strong className="text-slate-100">Chrome</strong> 또는{' '}
+            <strong className="text-slate-100">회선 관리자</strong> 앱의 알림을 허용해 주세요.
+          </p>
+        </div>
       </Modal>
     </div>
   );

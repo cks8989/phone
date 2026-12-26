@@ -19,6 +19,7 @@ const emptyDraft = (type: InfoContentType): InfoContentDraft => ({
   title: '',
   content: '',
   notifyUsers: false,
+  sendPush: false,
 });
 
 export function InfoContentModal({
@@ -57,6 +58,7 @@ export function InfoContentModal({
       title: item.title,
       content: item.content,
       notifyUsers: false,
+      sendPush: false,
     });
     window.requestAnimationFrame(() => {
       formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -74,11 +76,13 @@ export function InfoContentModal({
       setEditing(undefined);
       setDraft(emptyDraft(activeType));
       onShowToast(
-        draft.notifyUsers
-          ? '저장하고 사용자 알림을 전송했습니다.'
-          : editing
-            ? '수정했습니다.'
-            : '등록했습니다.'
+        draft.sendPush
+          ? '저장하고 푸시 알림을 발송 대기열에 등록했습니다.'
+          : draft.notifyUsers
+            ? '저장하고 사용자 알림을 전송했습니다.'
+            : editing
+              ? '수정했습니다.'
+              : '등록했습니다.'
       );
       onClose();
     } catch (error) {
@@ -185,7 +189,7 @@ export function InfoContentModal({
               className="mt-1.5 w-full resize-y rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm leading-6 text-slate-100 outline-none focus:border-indigo-500"
             />
           </div>
-          <label className="flex items-start gap-2.5 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-3 py-3">
+          <label className="flex items-start gap-2.5 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-3 py-3 cursor-pointer">
             <input
               type="checkbox"
               checked={draft.notifyUsers}
@@ -197,10 +201,29 @@ export function InfoContentModal({
             <span>
               <span className="flex items-center gap-1.5 text-xs font-semibold text-indigo-200">
                 <Bell className="h-3.5 w-3.5" />
-                모든 로그인 사용자에게 알림 전송
+                모든 로그인 사용자에게 앱 내 알림 전송
               </span>
               <span className="mt-0.5 block text-[11px] leading-4 text-slate-400">
-                저장 즉시 각 사용자의 알림 아이콘과 알림 목록에 표시됩니다.
+                저장 즉시 각 사용자의 앱 내 알림 아이콘과 알림 목록에 표시됩니다.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2.5 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(draft.sendPush)}
+              onChange={(event) =>
+                setDraft((prev) => ({ ...prev, sendPush: event.target.checked }))
+              }
+              className="mt-0.5 h-4 w-4 accent-sky-500"
+            />
+            <span>
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-sky-200">
+                <Bell className="h-3.5 w-3.5" />
+                푸시 알림 발송
+              </span>
+              <span className="mt-0.5 block text-[11px] leading-4 text-slate-400">
+                체크되어 있으면 푸시 알림을 켠 모든 회원의 기기로 푸시 알림을 발송합니다.
               </span>
             </span>
           </label>

@@ -1,0 +1,27 @@
+name: Event Push Notifications
+
+on:
+  schedule:
+    # 공지·이용가이드·버그제보/답변 대기열을 5분 주기로 확인해 FCM 푸시 발송
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  send-event-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install firebase-admin
+        run: npm install --no-save firebase-admin --no-audit --no-fund
+
+      - name: Send pending outbox push notifications
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/send-push-outbox.mjs

@@ -84,5 +84,33 @@ service cloud.firestore {
         && request.resource.data.count is number
         && request.resource.data.count >= 0;
     }
+
+    // 백그라운드 이벤트 푸시 큐 (공지/이용가이드/버그제보/관리자 답변)
+    match /pushOutbox/{eventId} {
+      allow read: if request.auth != null && (
+        resource.data.senderUid == request.auth.uid ||
+        (request.auth.token.email == 'byongchanjeon@gmail.com' && request.auth.token.email_verified == true)
+      );
+      allow create: if request.auth != null
+        && request.resource.data.status == 'pending'
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 300
+        && (
+          request.resource.data.type == 'feedback_submitted' ||
+          (
+            request.resource.data.type in ['info_broadcast', 'feedback_reply'] &&
+            request.auth.token.email == 'byongchanjeon@gmail.com' &&
+            request.auth.token.email_verified == true
+          )
+        );
+      allow update, delete: if request.auth != null
+        && request.auth.token.email == 'byongchanjeon@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
   }
 }

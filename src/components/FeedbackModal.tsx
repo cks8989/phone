@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Bell,
   Bug,
   CheckCircle2,
   Clock,
@@ -22,8 +23,18 @@ interface FeedbackViewProps {
     type: FeedbackType;
     title: string;
     content: string;
+    sendPush?: boolean;
   }) => Promise<FeedbackReport>;
-  replyReport: (id: string, status: FeedbackStatus, adminReply: string) => Promise<void>;
+  replyReport: (
+    id: string,
+    status: FeedbackStatus,
+    adminReply: string,
+    options?: {
+      sendPush?: boolean;
+      targetUid?: string;
+      reportTitle?: string;
+    }
+  ) => Promise<void>;
   deleteReport: (id: string) => Promise<void>;
   onPendingCountChange?: (count: number) => void;
   onShowToast?: (msg: string) => void;
@@ -103,13 +114,14 @@ export function FeedbackView({
   const [type, setType] = useState<FeedbackType>('버그 제보');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [sendPushOnCreate, setSendPushOnCreate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
   // 관리자 필터 & 답변 초안
   const [statusFilter, setStatusFilter] = useState<'전체' | FeedbackStatus>('전체');
   const [replyDrafts, setReplyDrafts] = useState<
-    Record<string, { status: FeedbackStatus; reply: string }>
+    Record<string, { status: FeedbackStatus; reply: string; sendPush?: boolean }>
   >({});
   const [savingId, setSavingId] = useState<string | null>(null);
 
@@ -119,11 +131,15 @@ export function FeedbackView({
     try {
       const list = await loadReports();
       setReports(list);
-      const nextDrafts: Record<string, { status: FeedbackStatus; reply: string }> = {};
+      const nextDrafts: Record<
+        string,
+        { status: FeedbackStatus; reply: string; sendPush?: boolean }
+      > = {};
       for (const item of list) {
         nextDrafts[item.id] = {
           status: item.status,
           reply: item.adminReply || '',
+          sendPush: false,
         };
       }
       setReplyDrafts(nextDrafts);
@@ -177,10 +193,22 @@ export function FeedbackView({
 
     setSubmitting(true);
     try {
-      await createReport({ type, title, content });
+      await createReport({
+        type,
+        title,
+        content,
+        sendPush: isAdmin ? sendPushOnCreate : true,
+      });
       setTitle('');
       setContent('');
-      onShowToast?.('버그 제보 / 수정 요청이 접수되었습니다.');
+      setSendPushOnCreate(false);
+      onShowToast?.(
+        !isAdmin
+          ? '버그 제보 / 수정 요청이 접수되었으며 관리자에게 알림을 전송했습니다.'
+          : sendPushOnCreate
+            ? '등록하고 푸시 알림을 발송 대기열에 추가했습니다.'
+            : '버그 제보 / 수정 요청이 접수되었습니다.'
+      );
       await fetchList();
       if (isAdmin) {
         setAdminTab('manage');
@@ -198,11 +226,20 @@ export function FeedbackView({
     const draft = replyDrafts[report.id] || {
       status: report.status,
       reply: report.adminReply || '',
+      sendPush: false,
     };
     setSavingId(report.id);
     try {
-      await replyReport(report.id, draft.status, draft.reply);
-      onShowToast?.('관리자 답변 및 상태가 저장되었습니다.');
+      await replyReport(report.id, draft.status, draft.reply, {
+        sendPush: Boolean(draft.sendPush),
+        targetUid: report.uid,
+        reportTitle: report.title,
+      });
+      onShowToast?.(
+        draft.sendPush
+          ? '관리자 답변을 저장하고 작성자에게 푸시 알림을 발송 대기열에 등록했습니다.'
+          : '관리자 답변 및 상태가 저장되었습니다.'
+      );
       await fetchList();
     } catch (err) {
       onShowToast?.(
@@ -368,6 +405,31 @@ export function FeedbackView({
                 className={`${inputClass} resize-y`}
               />
             </div>
+
+            {isAdmin ? (
+              <label className="flex items-start gap-2.5 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sendPushOnCreate}
+                  onChange={(e) => setSendPushOnCreate(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-sky-500"
+                />
+                <span>
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-sky-200">
+                    <Bell className="w-3.5 h-3.5" />
+                    푸시 알림 발송
+                  </span>
+                  <span className="block text-[11px] text-slate-400 mt-0.5">
+                    체크 시 푸시 알림을 켠 모든 회원에게 알림을 보냅니다.
+                  </span>
+                </span>
+              </label>
+            ) : (
+              <p className="text-[11px] text-sky-300/90 flex items-center gap-1.5">
+                <Bell className="w-3.5 h-3.5 shrink-0" />
+                등록 시 관리자에게 푸시 알림이 자동으로 발송됩니다.
+              </p>
+            )}
 
             <div className="flex justify-end">
               <button
@@ -539,11 +601,30 @@ export function FeedbackView({
                           />
 
                           <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="text-[11px] text-slate-500">
-                              {report.repliedAt
-                                ? `최근 답변: ${formatDateTime(report.repliedAt)}`
-                                : '아직 답변 없음'}
-                            </span>
+                            <div className="flex items-center gap-3 flex-wrap">
+                              <label className="inline-flex items-center gap-1.5 text-xs text-sky-300 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(draft.sendPush)}
+                                  onChange={(e) =>
+                                    setReplyDrafts((prev) => ({
+                                      ...prev,
+                                      [report.id]: {
+                                        ...draft,
+                                        sendPush: e.target.checked,
+                                      },
+                                    }))
+                                  }
+                                  className="h-3.5 w-3.5 accent-sky-500"
+                                />
+                                작성자에게 푸시 알림 발송
+                              </label>
+                              <span className="text-[11px] text-slate-500">
+                                {report.repliedAt
+                                  ? `최근 답변: ${formatDateTime(report.repliedAt)}`
+                                  : '아직 답변 없음'}
+                              </span>
+                            </div>
                             <button
                               type="button"
                               onClick={() => handleSaveReply(report)}

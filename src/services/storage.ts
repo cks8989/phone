@@ -412,6 +412,39 @@ export class FirestoreStorageService implements StorageService {
     return collection(this.db, 'scheduledPushAlerts');
   }
 
+  private pushOutboxCol() {
+    return collection(this.db, 'pushOutbox');
+  }
+
+  async enqueuePushOutboxEvent(input: {
+    type: 'info_broadcast' | 'feedback_submitted' | 'feedback_reply';
+    targetUid?: string;
+    title: string;
+    body: string;
+    tag?: string;
+  }): Promise<void> {
+    const id = crypto.randomUUID();
+    const cleanTitle = input.title.trim().slice(0, 120) || '회선 매니저 · 알림';
+    const cleanBody =
+      input.body.replace(/\s+/g, ' ').trim().slice(0, 280) ||
+      '앱에서 새 알림 내용을 확인해 주세요.';
+    await setDoc(
+      doc(this.pushOutboxCol(), id),
+      stripUndefined({
+        id,
+        type: input.type,
+        senderUid: this.uid,
+        targetUid: input.targetUid,
+        title: cleanTitle,
+        body: cleanBody,
+        url: 'https://phone.ckeis.com/',
+        tag: input.tag || `${input.type}-${id.slice(0, 8)}`,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      })
+    );
+  }
+
   lockSession(): void {
     this.cryptoKey = null;
     this.lockedMemoryKey = null;
@@ -1111,6 +1144,16 @@ export class FirestoreStorageService implements StorageService {
       throw new Error('말머리, 제목, 내용을 모두 입력해 주세요.');
     }
     await setDoc(doc(this.db, 'infoContents', item.id), stripUndefined(item));
+    if (draft.sendPush) {
+      await this.enqueuePushOutboxEvent({
+        type: 'info_broadcast',
+        title: `[${item.category}] ${item.title}`,
+        body: item.content,
+        tag: `info-${item.id}-${Date.now()}`,
+      }).catch((err) => {
+        console.warn('Failed to enqueue info push:', err);
+      });
+    }
     return item;
   }
 
@@ -1275,6 +1318,7 @@ export class FirestoreStorageService implements StorageService {
     type: FeedbackType;
     title: string;
     content: string;
+    sendPush?: boolean;
   }): Promise<FeedbackReport> {
     const nowISO = new Date().toISOString();
     const report: FeedbackReport = {
@@ -1290,13 +1334,40 @@ export class FirestoreStorageService implements StorageService {
       updatedAt: nowISO,
     };
     await setDoc(doc(this.feedbackCol(), report.id), stripUndefined(report));
+
+    const isSenderAdmin = this.email?.toLowerCase() === ADMIN_EMAIL;
+    if (!isSenderAdmin) {
+      await this.enqueuePushOutboxEvent({
+        type: 'feedback_submitted',
+        title: `새 ${report.type} 접수`,
+        body: `${report.displayName || report.email || '회원'}: ${report.title}`,
+        tag: `feedback-new-${report.id}`,
+      }).catch((err) => {
+        console.warn('Failed to enqueue admin feedback push:', err);
+      });
+    } else if (input.sendPush) {
+      await this.enqueuePushOutboxEvent({
+        type: 'info_broadcast',
+        title: `[${report.type}] ${report.title}`,
+        body: report.content,
+        tag: `feedback-admin-${report.id}`,
+      }).catch((err) => {
+        console.warn('Failed to enqueue feedback broadcast push:', err);
+      });
+    }
+
     return report;
   }
 
   async replyFeedbackReport(
     id: string,
     status: FeedbackStatus,
-    adminReply: string
+    adminReply: string,
+    options?: {
+      sendPush?: boolean;
+      targetUid?: string;
+      reportTitle?: string;
+    }
   ): Promise<void> {
     const nowISO = new Date().toISOString();
     const trimmedReply = adminReply.trim();
@@ -1310,6 +1381,22 @@ export class FirestoreStorageService implements StorageService {
       }),
       { merge: true }
     );
+
+    if (
+      options?.sendPush &&
+      options.targetUid &&
+      this.email?.toLowerCase() === ADMIN_EMAIL
+    ) {
+      await this.enqueuePushOutboxEvent({
+        type: 'feedback_reply',
+        targetUid: options.targetUid,
+        title: `문의하신 "${options.reportTitle || '제보'}" ${trimmedReply ? '답변 등록' : `상태: ${status}`}`,
+        body: trimmedReply || `처리 상태가 "${status}"(으)로 변경되었습니다.`,
+        tag: `feedback-reply-${id}-${Date.now()}`,
+      }).catch((err) => {
+        console.warn('Failed to enqueue feedback reply push:', err);
+      });
+    }
   }
 
   async deleteFeedbackReport(id: string): Promise<void> {
