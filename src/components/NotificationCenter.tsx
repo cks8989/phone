@@ -89,6 +89,7 @@ export function NotificationBellButton({
 
 interface NotificationPanelProps {
   isOpen: boolean;
+  suspendEscape?: boolean;
   notifications: AppNotificationItem[];
   unreadCount: number;
   upcomingScheduleCount?: number;
@@ -101,6 +102,7 @@ interface NotificationPanelProps {
 
 export function NotificationPanel({
   isOpen,
+  suspendEscape = false,
   notifications,
   unreadCount,
   upcomingScheduleCount = 0,
@@ -111,13 +113,13 @@ export function NotificationPanel({
   onMarkAllRead,
 }: NotificationPanelProps) {
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || suspendEscape) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, suspendEscape, onClose]);
 
   if (!isOpen) return null;
 

@@ -1312,15 +1312,18 @@ export function App() {
   };
 
   const handleSelectNotification = (item: AppNotificationItem) => {
-    setIsNotificationOpen(false);
     setIsMobileMenuOpen(false);
     if (item.category === 'schedule_alert') {
       setSelectedScheduleAlert(item);
     } else if (item.category === 'info_content' && item.contentType) {
+      setIsNotificationOpen(false);
       handleSelectTab(item.contentType === 'notice' ? 'notices' : 'guide');
     } else if (item.reportId) {
+      setIsNotificationOpen(false);
       setFocusFeedbackId(item.reportId);
       handleSelectTab('feedback');
+    } else {
+      setIsNotificationOpen(false);
     }
 
     if (!item.isRead) {
@@ -1335,6 +1338,7 @@ export function App() {
 
   const handleOpenLineFromScheduleAlert = (item: AppNotificationItem) => {
     setSelectedScheduleAlert(null);
+    setIsNotificationOpen(false);
     if (!item.lineId || !item.lineType) return;
     const nonce = Date.now();
     if (item.lineType === 'carrier') {
@@ -3462,6 +3466,7 @@ export function App() {
       {(!firebaseReady || (user && isPinUnlocked)) && (
         <NotificationPanel
           isOpen={isNotificationOpen}
+          suspendEscape={selectedScheduleAlert !== null}
           notifications={notifications}
           unreadCount={unreadNotificationCount}
           upcomingScheduleCount={scheduleAlertSummary.upcomingCount}
