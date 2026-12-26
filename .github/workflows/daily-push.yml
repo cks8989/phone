@@ -1,0 +1,41 @@
+name: Daily Schedule Push Notifications
+
+on:
+  schedule:
+    # 00:55 UTC = 09:55 KST (GitHub Actions 큐 지연 감안해 오전 10시대 수신)
+    - cron: '55 0 * * *'
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: '테스트 대상 날짜 (YYYY-MM-DD, 비워두면 오늘 KST)'
+        required: false
+        default: ''
+      dry_run:
+        description: '실제 발송 없이 대상만 조회 (true/false)'
+        required: false
+        default: 'false'
+
+jobs:
+  send-daily-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install firebase-admin in temp runner
+        run: |
+          mkdir -p /tmp/fcm-runner
+          npm install --prefix /tmp/fcm-runner firebase-admin --no-audit --no-fund
+
+      - name: Send daily FCM push notifications
+        env:
+          NODE_PATH: /tmp/fcm-runner/node_modules
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          TARGET_DATE: ${{ github.event.inputs.target_date }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: node scripts/send-daily-push.mjs

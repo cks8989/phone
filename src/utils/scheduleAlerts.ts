@@ -7,7 +7,7 @@ import {
   getPayoutDateSortKeyForMonth,
   isNonCashPaybackItem,
 } from './calculations';
-import { formatDateISO } from './date';
+import { addDaysISO, formatDateISO } from './date';
 
 export const SCHEDULE_ALERT_HOUR = 10;
 export const SCHEDULE_ALERT_MINUTE = 0;
@@ -245,4 +245,38 @@ export function buildLineScheduleAlerts(params: {
   }
 
   return { arrivedAlerts, upcomingCount };
+}
+
+/**
+ * GitHub Actions + FCM 백그라운드 푸시 발송용 비식별 날짜별 알림 건수 맵을 생성합니다.
+ * 전화번호·통신사·금액·메모 등 개인정보는 포함하지 않습니다.
+ */
+export function buildPushScheduleDateMap(params: {
+  carrierLines: CarrierLine[];
+  mvnoLines: MvnoLine[];
+  fromDateISO?: string;
+  maxDays?: number;
+  maxEntries?: number;
+}): Record<string, number> {
+  const fromDateISO = params.fromDateISO || formatDateISO(new Date());
+  const maxDateISO = addDaysISO(fromDateISO, params.maxDays ?? 365);
+  const maxEntries = params.maxEntries ?? 60;
+
+  const allEvents = [
+    ...collectCarrierEvents(params.carrierLines),
+    ...collectMvnoEvents(params.mvnoLines),
+  ];
+
+  const countsByDate = new Map<string, number>();
+  for (const evt of allEvents) {
+    if (evt.scheduleDate < fromDateISO || evt.scheduleDate > maxDateISO) continue;
+    countsByDate.set(evt.scheduleDate, (countsByDate.get(evt.scheduleDate) || 0) + 1);
+  }
+
+  const sortedDates = Array.from(countsByDate.keys()).sort().slice(0, maxEntries);
+  const result: Record<string, number> = {};
+  for (const date of sortedDates) {
+    result[date] = countsByDate.get(date) || 0;
+  }
+  return result;
 }

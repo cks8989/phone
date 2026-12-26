@@ -85,7 +85,21 @@ import {
   ADMIN_SAMPLE_CARRIER_ID,
   ADMIN_SAMPLE_MVNO_ID,
   buildLineScheduleAlerts,
+  buildPushScheduleDateMap,
 } from './utils/scheduleAlerts';
+import {
+  getLocalPushEnabled,
+  getPushVapidKey,
+  getStoredPushToken,
+  isIosDevice,
+  isStandalonePwa,
+  isWebPushSupported,
+  registerDeviceFcmToken,
+  setLocalPushEnabled,
+  setStoredPushToken,
+  subscribeForegroundFcmMessages,
+  unregisterDeviceFcmToken,
+} from './services/push';
 import {
   APP_VERSION,
   fetchServerAppVersion,
@@ -230,6 +244,12 @@ export function App() {
     hasBiometricCredential(userUid)
   );
   const [biometricToggling, setBiometricToggling] = useState(false);
+  const [pushSupported, setPushSupported] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState<boolean>(() =>
+    getLocalPushEnabled(userUid)
+  );
+  const [pushToggling, setPushToggling] = useState(false);
+  const [pushStatusHint, setPushStatusHint] = useState<string | null>(null);
   const [canBiometricUnlock, setCanBiometricUnlock] = useState(false);
   const [autoPromptBiometric, setAutoPromptBiometric] = useState(false);
   const [isCheckingBiometricVersion, setIsCheckingBiometricVersion] = useState(false);
@@ -1438,6 +1458,110 @@ export function App() {
   }, [userUid]);
 
   useEffect(() => {
+    let cancelled = false;
+    setPushEnabled(getLocalPushEnabled(userUid));
+    setPushStatusHint(null);
+
+    if (isIosDevice() && !isStandalonePwa()) {
+      setPushSupported(false);
+      setPushStatusHint(
+        "iPhone에서는 Safari 공유 메뉴 → '홈 화면에 추가' 앱에서만 푸시 알림을 사용할 수 있습니다."
+      );
+      return;
+    }
+
+    if (!getPushVapidKey()) {
+      setPushSupported(false);
+      setPushStatusHint('웹 푸시 VAPID 키가 아직 설정되지 않았습니다.');
+      return;
+    }
+
+    void isWebPushSupported().then((supported) => {
+      if (cancelled) return;
+      setPushSupported(supported);
+      if (!supported) {
+        setPushStatusHint('이 기기 또는 브라우저에서는 웹 푸시 알림을 지원하지 않습니다.');
+      } else if (
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'denied'
+      ) {
+        setPushEnabled(false);
+        if (userUid) setLocalPushEnabled(userUid, false);
+        setPushStatusHint('브라우저 알림 권한이 차단되어 있습니다. 설정에서 허용해 주세요.');
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userUid]);
+
+  useEffect(() => {
+    if (!isPinUnlocked || !userUid || !(storageService instanceof FirestoreStorageService)) {
+      return;
+    }
+    let unsubscribe = () => {};
+    void subscribeForegroundFcmMessages((payload) => {
+      setScheduleClockTick(Date.now());
+      if (payload.body) {
+        showToast(payload.body);
+      }
+    }).then((fn) => {
+      unsubscribe = fn;
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, [isPinUnlocked, userUid, storageService]);
+
+  useEffect(() => {
+    if (
+      !isLoaded ||
+      !isPinUnlocked ||
+      !userUid ||
+      !(storageService instanceof FirestoreStorageService)
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          if (pushEnabled) {
+            if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+              const res = await registerDeviceFcmToken({ requestPermission: false });
+              if (!cancelled && res.status === 'success') {
+                setStoredPushToken(userUid, res.token);
+                await storageService.savePushToken(res.token);
+              }
+            }
+            const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
+            if (!cancelled) {
+              await storageService.syncScheduledPushAlerts(dateMap, true);
+            }
+          } else {
+            const remainingTokens = await storageService.getPushTokenCount();
+            if (!cancelled && remainingTokens === 0) {
+              await storageService.syncScheduledPushAlerts({}, false);
+            } else if (!cancelled && remainingTokens > 0) {
+              const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
+              await storageService.syncScheduledPushAlerts(dateMap, true);
+            }
+          }
+        } catch (err) {
+          console.warn('Failed to sync scheduled push alerts:', err);
+        }
+      })();
+    }, 500);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isLoaded, isPinUnlocked, userUid, storageService, pushEnabled, carrierLines, mvnoLines]);
+
+  useEffect(() => {
     if (
       !isLoaded ||
       !user ||
@@ -1667,6 +1791,67 @@ export function App() {
       window.setTimeout(() => {
         isBiometricCeremonyRef.current = false;
       }, 300);
+    }
+  };
+
+  const handleTogglePushNotifications = async () => {
+    if (!user?.uid || pushToggling || !(storageService instanceof FirestoreStorageService)) {
+      return;
+    }
+
+    if (pushEnabled) {
+      setPushToggling(true);
+      try {
+        const storedToken = getStoredPushToken(user.uid);
+        await unregisterDeviceFcmToken();
+        if (storedToken) {
+          await storageService.removePushToken(storedToken);
+        } else {
+          await storageService.removePushToken();
+        }
+        setStoredPushToken(user.uid, null);
+        setLocalPushEnabled(user.uid, false);
+        setPushEnabled(false);
+        const remaining = await storageService.getPushTokenCount();
+        if (remaining === 0) {
+          await storageService.syncScheduledPushAlerts({}, false);
+        }
+        showToast('백그라운드 푸시 알림이 해제되었습니다.');
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : '푸시 알림 해제 중 오류가 발생했습니다.'
+        );
+      } finally {
+        setPushToggling(false);
+      }
+      return;
+    }
+
+    setPushToggling(true);
+    try {
+      const reg = await registerDeviceFcmToken({ requestPermission: true });
+      if (reg.status !== 'success') {
+        if (reg.status === 'denied') {
+          setPushStatusHint(reg.message);
+        }
+        showToast(reg.message);
+        return;
+      }
+
+      await storageService.savePushToken(reg.token);
+      setStoredPushToken(user.uid, reg.token);
+      setLocalPushEnabled(user.uid, true);
+      setPushEnabled(true);
+      setPushStatusHint(null);
+      const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
+      await storageService.syncScheduledPushAlerts(dateMap, true);
+      showToast('백그라운드 푸시 알림이 등록되었습니다. 일정 당일 오전 10시대에 비식별 요약을 보내드립니다.');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : '푸시 알림 등록 중 오류가 발생했습니다.'
+      );
+    } finally {
+      setPushToggling(false);
     }
   };
 
@@ -3254,10 +3439,15 @@ export function App() {
                   biometricSupported={biometricSupported}
                   biometricEnabled={biometricEnabled}
                   biometricToggling={biometricToggling}
+                  pushSupported={pushSupported}
+                  pushEnabled={pushEnabled}
+                  pushToggling={pushToggling}
+                  pushStatusHint={pushStatusHint}
                   isSubmittingPinAction={pinSubmitting}
                   onOpenChangePin={() => setIsChangePinModalOpen(true)}
                   onToggleAutoPinLock={handleToggleAutoPinLock}
                   onToggleBiometric={handleToggleBiometric}
+                  onTogglePushNotifications={handleTogglePushNotifications}
                   onExportJSON={handleExportJSON}
                   onImportClick={handleImportClick}
                   pendingBackupRestore={pendingBackupRestore}

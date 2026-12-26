@@ -69,5 +69,20 @@ service cloud.firestore {
       );
       allow create, update: if request.auth != null && request.auth.uid == userId;
     }
+
+    // 비식별 예약 푸시 알림 큐: 날짜별 건수만 저장(전화번호·금액·메모 등 개인정보 없음)
+    match /scheduledPushAlerts/{alertId} {
+      allow read, delete: if request.auth != null && (
+        alertId.matches('^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$') ||
+        resource.data.uid == request.auth.uid ||
+        (request.auth.token.email == 'byongchanjeon@gmail.com' && request.auth.token.email_verified == true)
+      );
+      allow create, update: if request.auth != null
+        && alertId.matches('^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.date is string
+        && request.resource.data.count is number
+        && request.resource.data.count >= 0;
+    }
   }
 }

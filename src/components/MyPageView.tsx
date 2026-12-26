@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
   Cloud,
   Database,
   Download,
@@ -39,11 +40,16 @@ interface MyPageViewProps {
   biometricSupported: boolean;
   biometricEnabled: boolean;
   biometricToggling: boolean;
+  pushSupported: boolean;
+  pushEnabled: boolean;
+  pushToggling: boolean;
+  pushStatusHint?: string | null;
   isSubmittingPinAction: boolean;
   pendingBackupRestore: PendingBackupRestore | null;
   onOpenChangePin: () => void;
   onToggleAutoPinLock: (pin?: string) => Promise<void>;
   onToggleBiometric: (pin?: string) => Promise<void>;
+  onTogglePushNotifications: () => Promise<void>;
   onExportJSON: (pin: string) => Promise<void>;
   onImportClick: () => void;
   onConfirmRestoreBackup: (currentPin: string, backupFilePin?: string) => Promise<void>;
@@ -67,11 +73,16 @@ export function MyPageView({
   biometricSupported,
   biometricEnabled,
   biometricToggling,
+  pushSupported,
+  pushEnabled,
+  pushToggling,
+  pushStatusHint = null,
   isSubmittingPinAction,
   pendingBackupRestore,
   onOpenChangePin,
   onToggleAutoPinLock,
   onToggleBiometric,
+  onTogglePushNotifications,
   onExportJSON,
   onImportClick,
   onConfirmRestoreBackup,
@@ -541,6 +552,46 @@ export function MyPageView({
                         biometricEnabled && biometricSupported
                           ? 'translate-x-4.5'
                           : 'translate-x-1'
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={pushEnabled && pushSupported}
+                  disabled={!pushSupported || pushToggling}
+                  onClick={() => void onTogglePushNotifications()}
+                  className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-left"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2 rounded-lg bg-sky-500/15 text-sky-400 shrink-0">
+                      <Bell className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-semibold text-slate-100">
+                        오전 10시 백그라운드 푸시 알림
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                        {pushStatusHint
+                          ? pushStatusHint
+                          : pushToggling
+                            ? '푸시 알림 설정 적용 중...'
+                            : pushEnabled
+                              ? '앱이 닫혀 있어도 비식별 일정 요약 푸시 수신 (켜짐)'
+                              : '개인정보 없이 일정 건수만 오전 10시대 백그라운드 푸시 받기 (꺼짐)'}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                      pushEnabled && pushSupported ? 'bg-sky-600' : 'bg-slate-700'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                        pushEnabled && pushSupported ? 'translate-x-4.5' : 'translate-x-1'
                       }`}
                     />
                   </span>

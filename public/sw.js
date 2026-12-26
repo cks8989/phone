@@ -105,3 +105,67 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+
+  let payload = {};
+  try {
+    payload = event.data.json();
+  } catch {
+    payload = { notification: { title: '회선 매니저', body: event.data.text() } };
+  }
+
+  const data = payload.data || {};
+  const badgeCount = Number(data.count || 0);
+  const badgePromise =
+    badgeCount > 0 && self.navigator && typeof self.navigator.setAppBadge === 'function'
+      ? self.navigator.setAppBadge(badgeCount).catch(() => {})
+      : Promise.resolve();
+
+  // FCM payload에 notification 블록이 포함된 경우 브라우저/iOS OS가 자동 표시하므로 중복 생성 방지
+  if (payload.notification) {
+    event.waitUntil(badgePromise);
+    return;
+  }
+
+  const title = data.title || '회선 매니저 · 오늘의 일정 알림';
+  const body = data.body || '오늘 확인할 회선/페이백 일정이 있습니다.';
+  event.waitUntil(
+    Promise.all([
+      badgePromise,
+      self.registration.showNotification(title, {
+        body,
+        icon: './icon-192.png',
+        badge: './icon-192.png',
+        tag: data.date ? `phone-manage-${data.date}` : 'phone-manage-daily',
+        data: { url: data.url || './' },
+      }),
+    ])
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl =
+    (event.notification.data &&
+      (event.notification.data.url ||
+        (event.notification.data.FCM_MSG &&
+          event.notification.data.FCM_MSG.data &&
+          event.notification.data.FCM_MSG.data.url))) ||
+    './';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client && client.url.startsWith(self.location.origin)) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
+});

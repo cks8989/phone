@@ -45,6 +45,7 @@ import {
   getPaybackMonths,
   summarizeMvnoPaybacks,
 } from '../utils/calculations';
+import { hashPushToken } from './push';
 import { getCurrentYearMonth } from '../utils/date';
 import {
   DEFAULT_DISPLAY_SORT_PREFERENCES,
@@ -401,6 +402,14 @@ export class FirestoreStorageService implements StorageService {
 
   private memberDoc() {
     return doc(this.db, 'memberDirectory', this.uid);
+  }
+
+  private pushTokensCol(targetUid: string = this.uid) {
+    return collection(this.db, 'users', targetUid, 'pushTokens');
+  }
+
+  private scheduledPushAlertsCol() {
+    return collection(this.db, 'scheduledPushAlerts');
   }
 
   lockSession(): void {
@@ -955,9 +964,11 @@ export class FirestoreStorageService implements StorageService {
 
   async resetPinAndClearAllData(): Promise<void> {
     this.lockSession();
-    const [carrierSnap, mvnoSnap] = await Promise.all([
+    const [carrierSnap, mvnoSnap, pushTokenSnap, pushScheduleSnap] = await Promise.all([
       getDocs(this.carrierCol()),
       getDocs(this.mvnoCol()),
+      getDocs(this.pushTokensCol()),
+      getDocs(query(this.scheduledPushAlertsCol(), where('uid', '==', this.uid))),
     ]);
 
     const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
@@ -965,6 +976,12 @@ export class FirestoreStorageService implements StorageService {
       ops.push((b) => b.delete(d.ref));
     }
     for (const d of mvnoSnap.docs) {
+      ops.push((b) => b.delete(d.ref));
+    }
+    for (const d of pushTokenSnap.docs) {
+      ops.push((b) => b.delete(d.ref));
+    }
+    for (const d of pushScheduleSnap.docs) {
       ops.push((b) => b.delete(d.ref));
     }
     ops.push((b) => b.delete(this.metaDoc()));
@@ -1124,18 +1141,23 @@ export class FirestoreStorageService implements StorageService {
       { merge: true }
     );
 
-    const [carrierSnap, mvnoSnap, metaSnap, feedbackSnap] = await Promise.all([
-      getDocs(collection(this.db, 'users', memberUid, 'carrierLines')),
-      getDocs(collection(this.db, 'users', memberUid, 'mvnoLines')),
-      getDocs(collection(this.db, 'users', memberUid, 'meta')),
-      getDocs(query(collection(this.db, 'feedbackReports'), where('uid', '==', memberUid))),
-    ]);
+    const [carrierSnap, mvnoSnap, metaSnap, feedbackSnap, pushTokenSnap, pushScheduleSnap] =
+      await Promise.all([
+        getDocs(collection(this.db, 'users', memberUid, 'carrierLines')),
+        getDocs(collection(this.db, 'users', memberUid, 'mvnoLines')),
+        getDocs(collection(this.db, 'users', memberUid, 'meta')),
+        getDocs(query(collection(this.db, 'feedbackReports'), where('uid', '==', memberUid))),
+        getDocs(this.pushTokensCol(memberUid)),
+        getDocs(query(this.scheduledPushAlertsCol(), where('uid', '==', memberUid))),
+      ]);
 
     const documentRefs = [
       ...carrierSnap.docs.map((item) => item.ref),
       ...mvnoSnap.docs.map((item) => item.ref),
       ...metaSnap.docs.map((item) => item.ref),
       ...feedbackSnap.docs.map((item) => item.ref),
+      ...pushTokenSnap.docs.map((item) => item.ref),
+      ...pushScheduleSnap.docs.map((item) => item.ref),
       doc(this.db, 'memberDirectory', memberUid),
     ];
 
@@ -1169,17 +1191,22 @@ export class FirestoreStorageService implements StorageService {
       { merge: true }
     );
 
-    const [carrierSnap, mvnoSnap, metaSnap, feedbackSnap] = await Promise.all([
-      getDocs(this.carrierCol()),
-      getDocs(this.mvnoCol()),
-      getDocs(collection(this.db, 'users', this.uid, 'meta')),
-      getDocs(query(this.feedbackCol(), where('uid', '==', this.uid))),
-    ]);
+    const [carrierSnap, mvnoSnap, metaSnap, feedbackSnap, pushTokenSnap, pushScheduleSnap] =
+      await Promise.all([
+        getDocs(this.carrierCol()),
+        getDocs(this.mvnoCol()),
+        getDocs(collection(this.db, 'users', this.uid, 'meta')),
+        getDocs(query(this.feedbackCol(), where('uid', '==', this.uid))),
+        getDocs(this.pushTokensCol()),
+        getDocs(query(this.scheduledPushAlertsCol(), where('uid', '==', this.uid))),
+      ]);
     const documentRefs = [
       ...carrierSnap.docs.map((item) => item.ref),
       ...mvnoSnap.docs.map((item) => item.ref),
       ...metaSnap.docs.map((item) => item.ref),
       ...feedbackSnap.docs.map((item) => item.ref),
+      ...pushTokenSnap.docs.map((item) => item.ref),
+      ...pushScheduleSnap.docs.map((item) => item.ref),
     ];
 
     const memberRecord = stripUndefined({
@@ -1370,6 +1397,111 @@ export class FirestoreStorageService implements StorageService {
       }),
       { merge: true }
     );
+  }
+
+  async savePushToken(token: string): Promise<void> {
+    const tokenId = await hashPushToken(token);
+    await setDoc(
+      doc(this.pushTokensCol(), tokenId),
+      {
+        token,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+  }
+
+  async removePushToken(token?: string): Promise<void> {
+    if (token) {
+      const tokenId = await hashPushToken(token);
+      await deleteDoc(doc(this.pushTokensCol(), tokenId));
+      return;
+    }
+    const snap = await getDocs(this.pushTokensCol());
+    if (snap.empty) return;
+    const batch = writeBatch(this.db);
+    for (const d of snap.docs) {
+      batch.delete(d.ref);
+    }
+    await batch.commit();
+  }
+
+  async getPushTokenCount(): Promise<number> {
+    try {
+      const snap = await getDocs(this.pushTokensCol());
+      return snap.size;
+    } catch {
+      return 0;
+    }
+  }
+
+  /**
+   * 비식별 날짜별 일정 건수만 `scheduledPushAlerts/{uid}_{date}`에 동기화합니다.
+   * 개인정보(전화번호·금액·요금제·메모)는 전혀 기록하지 않습니다.
+   */
+  async syncScheduledPushAlerts(
+    dateCounts: Record<string, number>,
+    enabled: boolean
+  ): Promise<void> {
+    const existingSnap = await getDocs(
+      query(this.scheduledPushAlertsCol(), where('uid', '==', this.uid))
+    );
+
+    const existingMap = new Map<string, { ref: (typeof existingSnap.docs)[number]['ref']; count: number }>();
+    for (const d of existingSnap.docs) {
+      const data = d.data() as { date?: unknown; count?: unknown };
+      if (typeof data.date === 'string') {
+        existingMap.set(data.date, {
+          ref: d.ref,
+          count: typeof data.count === 'number' ? data.count : 0,
+        });
+      }
+    }
+
+    const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+    const targetEntries = enabled ? Object.entries(dateCounts) : [];
+    const targetDates = new Set(targetEntries.map(([date]) => date));
+
+    for (const d of existingSnap.docs) {
+      const data = d.data() as { date?: unknown };
+      const dateStr = typeof data.date === 'string' ? data.date : '';
+      if (!enabled || !dateStr || !targetDates.has(dateStr)) {
+        ops.push((b) => b.delete(d.ref));
+      }
+    }
+
+    if (enabled) {
+      const nowISO = new Date().toISOString();
+      for (const [date, count] of targetEntries) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || count <= 0) continue;
+        const existing = existingMap.get(date);
+        if (existing && existing.count === count) continue;
+        const docRef = doc(this.scheduledPushAlertsCol(), `${this.uid}_${date}`);
+        ops.push((b) =>
+          b.set(
+            docRef,
+            {
+              uid: this.uid,
+              date,
+              count,
+              updatedAt: nowISO,
+            },
+            { merge: true }
+          )
+        );
+      }
+    }
+
+    if (ops.length === 0) return;
+
+    const CHUNK = 400;
+    for (let i = 0; i < ops.length; i += CHUNK) {
+      const batch = writeBatch(this.db);
+      for (const op of ops.slice(i, i + CHUNK)) {
+        op(batch);
+      }
+      await batch.commit();
+    }
   }
 
   async getCarrierLines(): Promise<CarrierLine[]> {
