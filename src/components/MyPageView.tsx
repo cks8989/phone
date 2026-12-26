@@ -5,7 +5,6 @@ import {
   Cloud,
   Database,
   Download,
-  ExternalLink,
   Fingerprint,
   KeyRound,
   Lock,
@@ -20,7 +19,7 @@ import {
 import type { User } from 'firebase/auth';
 import { BackupPayload } from '../types/line';
 import { EncryptedBackupPayload, isValidSixDigitPin } from '../utils/crypto';
-import { isAndroidDevice, isIosDevice, isStandalonePwa } from '../services/push';
+import { isAndroidDevice, isIosDevice } from '../services/push';
 import { Modal } from './common/Modal';
 
 export interface PendingBackupRestore {
@@ -599,31 +598,10 @@ export function MyPageView({
                   </span>
                 </button>
 
-                {pushEnabled && isAndroidDevice() && (
-                  <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 space-y-2">
-                    <p className="text-[11px] text-sky-200/90 leading-relaxed">
-                      스마트폰 설정(애플리케이션 → 회선 관리자 → 알림) 및 브라우저 사이트 알림
-                      권한이 허용되어 있어야 오전 10시 푸시 알림을 정상적으로 받을 수 있습니다.
-                    </p>
-                    {typeof Notification !== 'undefined' &&
-                      Notification.permission !== 'granted' && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          {isStandalonePwa() && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const url = `${window.location.origin}${window.location.pathname}`;
-                                window.open(url, '_blank', 'noopener,noreferrer');
-                              }}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/30 transition-colors"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                              브라우저에서 사이트 알림 허용
-                            </button>
-                          )}
-                        </div>
-                      )}
-                  </div>
+                {isAndroidDevice() && (
+                  <p className="px-1 text-[11px] text-slate-400 leading-relaxed">
+                    * 스마트폰 설정에서 회선 관리자 앱의 알림을 허용해야 합니다.
+                  </p>
                 )}
 
                 {!pushEnabled && pushStatusHint && !isIosDevice() && !isAndroidDevice() && (
