@@ -14,6 +14,10 @@ on:
         description: '실제 발송 없이 대상만 조회 (true/false)'
         required: false
         default: 'false'
+      test_admin:
+        description: '관리자(byongchanjeon@gmail.com) 계정에 테스트 푸시 1건 즉시 발송 (true/false)'
+        required: false
+        default: 'false'
 
 jobs:
   send-daily-push:
@@ -38,4 +42,5 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           TARGET_DATE: ${{ github.event.inputs.target_date }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
+          TEST_ADMIN: ${{ github.event.inputs.test_admin }}
         run: node scripts/send-daily-push.mjs

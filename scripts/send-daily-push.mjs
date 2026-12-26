@@ -40,7 +40,78 @@ async function main() {
 
   const targetDate = process.env.TARGET_DATE?.trim() || getKstDateString(0);
   const dryRun = process.env.DRY_RUN === 'true';
+  const testAdmin = process.env.TEST_ADMIN === 'true';
   const cleanupCutoffDate = getKstDateString(-7);
+
+  if (testAdmin) {
+    const adminEmail = 'byongchanjeon@gmail.com';
+    const membersSnap = await db.collection('memberDirectory').get();
+    const adminDoc = membersSnap.docs.find(
+      (d) => String(d.get('email') || '').toLowerCase() === adminEmail
+    );
+    if (!adminDoc) {
+      throw new Error(`memberDirectory에서 관리자 계정(${adminEmail})을 찾지 못했습니다.`);
+    }
+
+    const adminUid = adminDoc.id;
+    const tokenSnap = await db.collection('users').doc(adminUid).collection('pushTokens').get();
+    const tokenEntries = [];
+    for (const tokenDoc of tokenSnap.docs) {
+      const tokenVal = tokenDoc.get('token');
+      if (typeof tokenVal === 'string' && tokenVal.trim()) {
+        tokenEntries.push({ ref: tokenDoc.ref, token: tokenVal.trim() });
+      }
+    }
+
+    if (tokenEntries.length === 0) {
+      console.log(
+        `[test-admin] 관리자 계정(${adminEmail})에 등록된 푸시 토큰이 없습니다. 마이페이지에서 푸시 알림을 먼저 켜주세요.`
+      );
+      return;
+    }
+
+    const testMessage = {
+      tokens: tokenEntries.map((t) => t.token),
+      notification: {
+        title: '회선 매니저 · 테스트 푸시 알림',
+        body: '관리자 계정(byongchanjeon@gmail.com) 백그라운드 푸시 알림 정상 연동 테스트입니다.',
+      },
+      webpush: {
+        notification: {
+          icon: 'https://phone.ckeis.com/icon-192.png',
+          badge: 'https://phone.ckeis.com/icon-192.png',
+          tag: `phone-manage-test-${Date.now()}`,
+        },
+        fcmOptions: {
+          link: 'https://phone.ckeis.com/',
+        },
+      },
+      data: {
+        url: 'https://phone.ckeis.com/',
+        date: targetDate,
+        count: '1',
+        test: 'true',
+      },
+    };
+
+    const response = await messaging.sendEachForMulticast(testMessage);
+    const cleanupBatch = db.batch();
+    let removedInvalidTokens = 0;
+    response.responses.forEach((resp, idx) => {
+      if (!resp.success && resp.error && INVALID_TOKEN_CODES.has(resp.error.code)) {
+        cleanupBatch.delete(tokenEntries[idx].ref);
+        removedInvalidTokens += 1;
+      }
+    });
+    if (removedInvalidTokens > 0) {
+      await cleanupBatch.commit();
+    }
+
+    console.log(
+      `[test-admin] tokens=${tokenEntries.length} success=${response.successCount} failure=${response.failureCount} removedInvalidTokens=${removedInvalidTokens}`
+    );
+    return;
+  }
 
   console.log(`[daily-push] targetDate=${targetDate} dryRun=${dryRun}`);
 
