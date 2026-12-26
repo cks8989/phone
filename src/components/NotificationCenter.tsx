@@ -92,7 +92,6 @@ interface NotificationPanelProps {
   suspendEscape?: boolean;
   notifications: AppNotificationItem[];
   unreadCount: number;
-  upcomingScheduleCount?: number;
   soundEnabled: boolean;
   onToggleSound: () => void;
   onClose: () => void;
@@ -105,7 +104,6 @@ export function NotificationPanel({
   suspendEscape = false,
   notifications,
   unreadCount,
-  upcomingScheduleCount = 0,
   soundEnabled,
   onToggleSound,
   onClose,
@@ -183,12 +181,6 @@ export function NotificationPanel({
             )}
             {soundEnabled ? '알림 소리 켜짐' : '알림 소리 꺼짐'}
           </button>
-          {upcomingScheduleCount > 0 && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/25">
-              <CalendarClock className="w-3 h-3 shrink-0" />
-              예약 알림 {upcomingScheduleCount}건
-            </span>
-          )}
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

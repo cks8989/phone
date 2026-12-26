@@ -3569,7 +3569,6 @@ export function App() {
           suspendEscape={selectedScheduleAlert !== null}
           notifications={notifications}
           unreadCount={unreadNotificationCount}
-          upcomingScheduleCount={scheduleAlertSummary.upcomingCount}
           soundEnabled={notificationSoundEnabled}
           onToggleSound={handleToggleNotificationSound}
           onClose={() => setIsNotificationOpen(false)}
