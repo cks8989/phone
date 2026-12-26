@@ -19,7 +19,7 @@ export interface AppNotificationItem {
   lineId?: string;
   scheduleDate?: string;
   alertTime?: string;
-  category: 'new_report' | 'admin_reply' | 'info_content' | 'schedule_alert';
+  category: 'new_report' | 'admin_reply' | 'info_content' | 'schedule_alert' | 'push_alert';
   badgeLabel: string;
   title: string;
   content: string;
@@ -194,6 +194,7 @@ export function NotificationPanel({
                 const isBug = item.badgeLabel === '버그 제보';
                 const isReply = item.category === 'admin_reply';
                 const isSchedule = item.category === 'schedule_alert';
+                const isPush = item.category === 'push_alert';
                 return (
                   <li key={item.key}>
                     <button
@@ -204,7 +205,9 @@ export function NotificationPanel({
                           ? 'bg-slate-900/40 hover:bg-slate-800/50 opacity-75'
                           : isSchedule
                             ? 'bg-emerald-500/5 hover:bg-emerald-500/15'
-                            : 'bg-indigo-500/5 hover:bg-indigo-500/15'
+                            : isPush
+                              ? 'bg-sky-500/5 hover:bg-sky-500/15'
+                              : 'bg-indigo-500/5 hover:bg-indigo-500/15'
                       }`}
                     >
                       <span
@@ -213,7 +216,9 @@ export function NotificationPanel({
                             ? 'bg-slate-700'
                             : isSchedule
                               ? 'bg-emerald-400'
-                              : 'bg-rose-400'
+                              : isPush
+                                ? 'bg-sky-400'
+                                : 'bg-rose-400'
                         }`}
                       />
                       <div className="min-w-0 flex-1 space-y-1">
@@ -222,15 +227,19 @@ export function NotificationPanel({
                             className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
                               isSchedule
                                 ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                                : isReply
-                                  ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
-                                  : isBug
-                                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                                    : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                                : isPush
+                                  ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                                  : isReply
+                                    ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                                    : isBug
+                                      ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                      : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
                             }`}
                           >
                             {isSchedule ? (
                               <CalendarClock className="w-2.5 h-2.5" />
+                            ) : isPush ? (
+                              <Bell className="w-2.5 h-2.5" />
                             ) : isReply ? (
                               <MessageSquare className="w-2.5 h-2.5" />
                             ) : isBug ? (

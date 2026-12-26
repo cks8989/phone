@@ -1,4 +1,6 @@
 const SHELL_CACHE_NAME = 'phone-manage-pwa-shell-v1';
+const PUSH_INBOX_CACHE = 'phone-manage-push-inbox-v1';
+const PUSH_INBOX_URL = './__push_inbox.json';
 const PRECACHE_URLS = [
   './',
   './manifest.webmanifest',
@@ -27,7 +29,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== SHELL_CACHE_NAME)
+            .filter((key) => key !== SHELL_CACHE_NAME && key !== PUSH_INBOX_CACHE)
             .map((key) => caches.delete(key))
         )
       )
@@ -50,8 +52,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 버전 확인 파일은 절대 캐시하지 않음
-  if (url.pathname.endsWith('/version.json') || url.pathname === '/version.json') {
+  // 버전 확인 파일 및 내부 푸시 인박스는 절대 캐시하지 않음
+  if (
+    url.pathname.endsWith('/version.json') ||
+    url.pathname === '/version.json' ||
+    url.pathname.endsWith('/__push_inbox.json')
+  ) {
     return;
   }
 
@@ -106,6 +112,43 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+async function appendPushInboxRecord(record) {
+  try {
+    const cache = await caches.open(PUSH_INBOX_CACHE);
+    const existingRes = await cache.match(PUSH_INBOX_URL);
+    let existing = [];
+    if (existingRes) {
+      const parsed = await existingRes.json();
+      if (Array.isArray(parsed)) existing = parsed;
+    }
+    const next = [record, ...existing.filter((item) => item && item.id !== record.id)].slice(0, 15);
+    await cache.put(
+      PUSH_INBOX_URL,
+      new Response(JSON.stringify(next), {
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+  } catch {
+    // ignore
+  }
+}
+
+async function broadcastClientMessage(message) {
+  try {
+    const clientList = await self.clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true,
+    });
+    for (const client of clientList) {
+      if (client.url.startsWith(self.location.origin)) {
+        client.postMessage(message);
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
 self.addEventListener('push', (event) => {
   if (!event.data) return;
 
@@ -128,18 +171,39 @@ self.addEventListener('push', (event) => {
   const body = notif.body || data.body || '오늘 확인할 회선/페이백 일정이 있습니다.';
   const icon = notif.icon || './icon-192.png';
   const badge = notif.badge || './icon-192.png';
-  const tag = notif.tag || (data.date ? `phone-manage-${data.date}` : 'phone-manage-daily');
+  const isTest = data.test === 'true' || data.test === true;
+  const tag =
+    notif.tag ||
+    data.tag ||
+    (isTest
+      ? `phone-manage-test-${Date.now()}`
+      : data.date
+        ? `phone-manage-${data.date}`
+        : 'phone-manage-daily');
   const url = (payload.fcmOptions && payload.fcmOptions.link) || data.url || './';
+  const timestamp = new Date().toISOString();
+
+  const record = {
+    id: tag,
+    title,
+    body,
+    date: data.date || '',
+    count: badgeCount,
+    isTest,
+    timestamp,
+  };
 
   event.waitUntil(
     Promise.all([
       badgePromise,
+      appendPushInboxRecord(record),
+      broadcastClientMessage({ type: 'PUSH_RECEIVED', payload: record }),
       self.registration.showNotification(title, {
         body,
         icon,
         badge,
         tag,
-        data: { url },
+        data: { url, ...record },
       }),
     ])
   );
@@ -147,23 +211,37 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl =
-    (event.notification.data &&
-      (event.notification.data.url ||
-        (event.notification.data.FCM_MSG &&
-          event.notification.data.FCM_MSG.data &&
-          event.notification.data.FCM_MSG.data.url))) ||
-    './';
+  const notifData = event.notification.data || {};
+  const fcmData = notifData.FCM_MSG && notifData.FCM_MSG.data ? notifData.FCM_MSG.data : {};
+  const rawUrl = notifData.url || fcmData.url || './';
+  const record = {
+    id: notifData.id || event.notification.tag || fcmData.tag || `push_${Date.now()}`,
+    title: notifData.title || event.notification.title || '회선 매니저 · 알림',
+    body: notifData.body || event.notification.body || '',
+    date: notifData.date || fcmData.date || '',
+    count: Number(notifData.count || fcmData.count || 0),
+    isTest: Boolean(notifData.isTest || fcmData.test === 'true'),
+    timestamp: notifData.timestamp || new Date().toISOString(),
+  };
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ('focus' in client && client.url.startsWith(self.location.origin)) {
+          client.postMessage({ type: 'OPEN_PUSH_NOTIFICATION', payload: record });
           return client.focus();
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
+        const openUrl = new URL(rawUrl, self.registration.scope);
+        openUrl.searchParams.set('open_push', '1');
+        if (record.id) openUrl.searchParams.set('push_id', String(record.id));
+        if (record.title) openUrl.searchParams.set('push_title', String(record.title));
+        if (record.body) openUrl.searchParams.set('push_body', String(record.body));
+        if (record.date) openUrl.searchParams.set('push_date', String(record.date));
+        if (record.isTest) openUrl.searchParams.set('push_test', '1');
+        if (record.timestamp) openUrl.searchParams.set('push_ts', String(record.timestamp));
+        return self.clients.openWindow(openUrl.toString());
       }
       return undefined;
     })

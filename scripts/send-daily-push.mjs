@@ -70,6 +70,7 @@ async function main() {
       return;
     }
 
+    const testTag = `phone-manage-test-${Date.now()}`;
     const testMessage = {
       tokens: tokenEntries.map((t) => t.token),
       notification: {
@@ -80,7 +81,7 @@ async function main() {
         notification: {
           icon: 'https://phone.ckeis.com/icon-192.png',
           badge: 'https://phone.ckeis.com/icon-192.png',
-          tag: `phone-manage-test-${Date.now()}`,
+          tag: testTag,
         },
         fcmOptions: {
           link: 'https://phone.ckeis.com/',
@@ -88,6 +89,7 @@ async function main() {
       },
       data: {
         url: 'https://phone.ckeis.com/',
+        tag: testTag,
         date: targetDate,
         count: '1',
         test: 'true',
@@ -170,6 +172,7 @@ async function main() {
       },
       data: {
         url: 'https://phone.ckeis.com/',
+        tag: `phone-manage-${targetDate}`,
         date: targetDate,
         count: String(count),
       },

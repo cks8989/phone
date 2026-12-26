@@ -328,8 +328,84 @@ export async function unregisterDeviceFcmToken(): Promise<void> {
   }
 }
 
+export interface PushInboxRecord {
+  id: string;
+  title: string;
+  body: string;
+  date?: string;
+  count?: number;
+  isTest?: boolean;
+  timestamp: string;
+}
+
+const PUSH_INBOX_STORAGE_PREFIX = 'phone_manage_push_inbox_v1_';
+const PUSH_INBOX_CACHE_NAME = 'phone-manage-push-inbox-v1';
+const PUSH_INBOX_CACHE_KEY = './__push_inbox.json';
+
+export function loadLocalPushInbox(uid?: string | null): PushInboxRecord[] {
+  if (typeof window === 'undefined' || !uid) return [];
+  try {
+    const raw = window.localStorage.getItem(`${PUSH_INBOX_STORAGE_PREFIX}${uid}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalPushInbox(
+  uid: string | null | undefined,
+  items: PushInboxRecord[]
+): void {
+  if (typeof window === 'undefined' || !uid) return;
+  try {
+    window.localStorage.setItem(
+      `${PUSH_INBOX_STORAGE_PREFIX}${uid}`,
+      JSON.stringify(items.slice(0, 20))
+    );
+  } catch {
+    // ignore
+  }
+}
+
+export function mergePushInboxRecords(
+  existing: PushInboxRecord[],
+  incoming: PushInboxRecord[]
+): PushInboxRecord[] {
+  const map = new Map<string, PushInboxRecord>();
+  for (const item of [...incoming, ...existing]) {
+    if (!item || !item.id) continue;
+    const prev = map.get(item.id);
+    if (!prev || (item.timestamp || '') > (prev.timestamp || '')) {
+      map.set(item.id, item);
+    }
+  }
+  return Array.from(map.values())
+    .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
+    .slice(0, 20);
+}
+
+export async function consumeSwPushInbox(): Promise<PushInboxRecord[]> {
+  if (typeof window === 'undefined' || !('caches' in window)) return [];
+  try {
+    const cache = await window.caches.open(PUSH_INBOX_CACHE_NAME);
+    const res = await cache.match(PUSH_INBOX_CACHE_KEY);
+    if (!res) return [];
+    const parsed = await res.json();
+    await cache.delete(PUSH_INBOX_CACHE_KEY);
+    return Array.isArray(parsed) ? (parsed as PushInboxRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function subscribeForegroundFcmMessages(
-  onPayload: (payload: { title?: string; body?: string }) => void
+  onPayload: (payload: {
+    title?: string;
+    body?: string;
+    data?: Record<string, string>;
+  }) => void
 ): Promise<() => void> {
   try {
     const supported = await isWebPushSupported();
@@ -339,8 +415,9 @@ export async function subscribeForegroundFcmMessages(
     const messaging = getMessaging(app);
     return onMessage(messaging, (payload) => {
       onPayload({
-        title: payload.notification?.title,
-        body: payload.notification?.body,
+        title: payload.notification?.title || payload.data?.title,
+        body: payload.notification?.body || payload.data?.body,
+        data: payload.data,
       });
     });
   } catch {

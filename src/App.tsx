@@ -88,13 +88,18 @@ import {
   buildPushScheduleDateMap,
 } from './utils/scheduleAlerts';
 import {
+  PushInboxRecord,
+  consumeSwPushInbox,
   getLocalPushEnabled,
   getPushVapidKey,
   getStoredPushToken,
   isIosDevice,
   isStandalonePwa,
   isWebPushSupported,
+  loadLocalPushInbox,
+  mergePushInboxRecords,
   registerDeviceFcmToken,
+  saveLocalPushInbox,
   setLocalPushEnabled,
   setStoredPushToken,
   subscribeForegroundFcmMessages,
@@ -141,6 +146,46 @@ import { InfoPreview } from './components/InfoPreview';
 import { InfoContentModal } from './components/InfoContentModal';
 import { Modal } from './components/common/Modal';
 import { usePwaInstall } from './utils/pwaInstall';
+
+function readInitialOpenPushFromUrl(): PushInboxRecord | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('open_push') !== '1') return null;
+    const record: PushInboxRecord = {
+      id: url.searchParams.get('push_id') || `push_${Date.now()}`,
+      title: url.searchParams.get('push_title') || '회선 매니저 · 푸시 알림',
+      body:
+        url.searchParams.get('push_body') ||
+        '알림 내용을 확인해 주세요.',
+      date: url.searchParams.get('push_date') || '',
+      isTest: url.searchParams.get('push_test') === '1',
+      timestamp: url.searchParams.get('push_ts') || new Date().toISOString(),
+    };
+    const keys = [
+      'open_push',
+      'push_id',
+      'push_title',
+      'push_body',
+      'push_date',
+      'push_test',
+      'push_ts',
+    ];
+    keys.forEach((k) => url.searchParams.delete(k));
+    const cleaned = `${url.pathname}${url.search}${url.hash}`;
+    window.history.replaceState(null, '', cleaned || './');
+    return record;
+  } catch {
+    return null;
+  }
+}
+
+function formatPushTimeHHMM(iso?: string): string {
+  if (!iso) return '10:00';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '10:00';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
 
 function GoogleLogoIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -217,6 +262,12 @@ export function App() {
   const [bannerDismissedForKey, setBannerDismissedForKey] = useState<string | null>(null);
   const [selectedScheduleAlert, setSelectedScheduleAlert] =
     useState<AppNotificationItem | null>(null);
+  const [pushInboxItems, setPushInboxItems] = useState<PushInboxRecord[]>(() =>
+    loadLocalPushInbox(userUid)
+  );
+  const [pendingOpenPush, setPendingOpenPush] = useState<PushInboxRecord | null>(() =>
+    readInitialOpenPushFromUrl()
+  );
   const [focusCarrierDetail, setFocusCarrierDetail] = useState<{
     lineId: string;
     nonce: number;
@@ -1176,6 +1227,27 @@ export function App() {
       })
     );
 
+    const arrivedScheduleDates = new Set(
+      scheduleAlertSummary.arrivedAlerts.map((a) => a.scheduleDate)
+    );
+
+    const pushNotifications: AppNotificationItem[] = pushInboxItems
+      .filter((item) => item.isTest || !item.date || !arrivedScheduleDates.has(item.date))
+      .map((item) => {
+        const key = `push_${item.id}`;
+        return {
+          key,
+          scheduleDate: item.date || item.timestamp.slice(0, 10),
+          alertTime: formatPushTimeHHMM(item.timestamp),
+          category: 'push_alert' as const,
+          badgeLabel: item.isTest ? '테스트 푸시' : '푸시 알림',
+          title: item.title,
+          content: item.body,
+          timestamp: item.timestamp,
+          isRead: seenSet.has(key),
+        };
+      });
+
     const contentNotifications: AppNotificationItem[] = managedContent
       .filter((item) => item.notifyUsers && item.notificationAt)
       .map((item) => {
@@ -1208,7 +1280,12 @@ export function App() {
           isRead: seenSet.has(key) || r.status !== '접수대기',
         };
       });
-      return [...scheduleNotifications, ...contentNotifications, ...reportNotifications]
+      return [
+        ...pushNotifications,
+        ...scheduleNotifications,
+        ...contentNotifications,
+        ...reportNotifications,
+      ]
         .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
         .slice(0, 40);
     }
@@ -1232,7 +1309,12 @@ export function App() {
           isRead: seenSet.has(key),
         };
       });
-    return [...scheduleNotifications, ...contentNotifications, ...replyNotifications]
+    return [
+      ...pushNotifications,
+      ...scheduleNotifications,
+      ...contentNotifications,
+      ...replyNotifications,
+    ]
       .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
       .slice(0, 40);
   }, [
@@ -1240,6 +1322,7 @@ export function App() {
     user,
     isPinUnlocked,
     isAdmin,
+    pushInboxItems,
     scheduleAlertSummary,
     feedbackReports,
     managedContent,
@@ -1398,7 +1481,7 @@ export function App() {
 
   const handleSelectNotification = (item: AppNotificationItem) => {
     setIsMobileMenuOpen(false);
-    if (item.category === 'schedule_alert') {
+    if (item.category === 'schedule_alert' || item.category === 'push_alert') {
       setSelectedScheduleAlert(item);
     } else if (item.category === 'info_content' && item.contentType) {
       setIsNotificationOpen(false);
@@ -1517,12 +1600,144 @@ export function App() {
   }, [userUid]);
 
   useEffect(() => {
+    if (!userUid) {
+      setPushInboxItems([]);
+      return;
+    }
+
+    const appendIncoming = (incoming: PushInboxRecord[]) => {
+      if (incoming.length === 0) return;
+      setPushInboxItems((prev) => {
+        const next = mergePushInboxRecords(prev, incoming);
+        saveLocalPushInbox(userUid, next);
+        return next;
+      });
+    };
+
+    setPushInboxItems(loadLocalPushInbox(userUid));
+
+    const drainSwInbox = () => {
+      void consumeSwPushInbox().then((items) => {
+        appendIncoming(items);
+      });
+    };
+
+    drainSwInbox();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        drainSwInbox();
+      }
+    };
+
+    const handleSwMessage = (event: MessageEvent) => {
+      const msg = event.data as
+        | { type?: string; payload?: Partial<PushInboxRecord> }
+        | undefined;
+      if (!msg?.type || !msg.payload) return;
+      const record: PushInboxRecord = {
+        id: msg.payload.id || `push_${Date.now()}`,
+        title: msg.payload.title || '회선 매니저 · 푸시 알림',
+        body: msg.payload.body || '',
+        date: msg.payload.date || '',
+        count: typeof msg.payload.count === 'number' ? msg.payload.count : undefined,
+        isTest: Boolean(msg.payload.isTest),
+        timestamp: msg.payload.timestamp || new Date().toISOString(),
+      };
+      if (msg.type === 'PUSH_RECEIVED') {
+        appendIncoming([record]);
+        drainSwInbox();
+      } else if (msg.type === 'OPEN_PUSH_NOTIFICATION') {
+        appendIncoming([record]);
+        setPendingOpenPush(record);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+      }
+    };
+  }, [userUid]);
+
+  useEffect(() => {
+    if (!pendingOpenPush || !isLoaded || !isPinUnlocked) return;
+    if (firebaseReady && !user) return;
+
+    const target = pendingOpenPush;
+    setPendingOpenPush(null);
+
+    if (userUid) {
+      setPushInboxItems((prev) => {
+        const next = mergePushInboxRecords(prev, [target]);
+        saveLocalPushInbox(userUid, next);
+        return next;
+      });
+      void consumeSwPushInbox();
+    }
+
+    setIsNotificationOpen(true);
+
+    if (!target.isTest && target.date) {
+      const matchingScheduleAlerts = notifications.filter(
+        (n) => n.category === 'schedule_alert' && n.scheduleDate === target.date
+      );
+      if (matchingScheduleAlerts.length === 1) {
+        const item = matchingScheduleAlerts[0];
+        setSelectedScheduleAlert(item);
+        if (!item.isRead) markKeysAsSeen([item.key]);
+        return;
+      }
+      if (matchingScheduleAlerts.length > 1) {
+        return;
+      }
+    }
+
+    const pushItem: AppNotificationItem =
+      notifications.find((n) => n.key === `push_${target.id}`) || {
+        key: `push_${target.id}`,
+        scheduleDate: target.date || target.timestamp.slice(0, 10),
+        alertTime: formatPushTimeHHMM(target.timestamp),
+        category: 'push_alert',
+        badgeLabel: target.isTest ? '테스트 푸시' : '푸시 알림',
+        title: target.title,
+        content: target.body,
+        timestamp: target.timestamp,
+        isRead: false,
+      };
+    setSelectedScheduleAlert(pushItem);
+    markKeysAsSeen([pushItem.key]);
+  }, [pendingOpenPush, isLoaded, isPinUnlocked, firebaseReady, user, userUid, notifications]);
+
+  useEffect(() => {
     if (!isPinUnlocked || !userUid || !(storageService instanceof FirestoreStorageService)) {
       return;
     }
     let unsubscribe = () => {};
     void subscribeForegroundFcmMessages((payload) => {
       setScheduleClockTick(Date.now());
+      const fgRecord: PushInboxRecord = {
+        id: payload.data?.tag || `fg_${Date.now()}`,
+        title: payload.title || '회선 매니저 · 푸시 알림',
+        body: payload.body || '',
+        date: payload.data?.date || '',
+        count: payload.data?.count ? Number(payload.data.count) : undefined,
+        isTest: payload.data?.test === 'true',
+        timestamp: new Date().toISOString(),
+      };
+      if (fgRecord.body) {
+        setPushInboxItems((prev) => {
+          const next = mergePushInboxRecords(prev, [fgRecord]);
+          saveLocalPushInbox(userUid, next);
+          return next;
+        });
+      }
       if (notificationSoundEnabled) {
         void playNotificationSound();
       }
@@ -3796,7 +4011,11 @@ export function App() {
           selectedScheduleAlert?.scheduleDate
             ? `${selectedScheduleAlert.scheduleDate} ${
                 selectedScheduleAlert.alertTime || '10:00'
-              } 예정 알림`
+              } ${
+                selectedScheduleAlert.category === 'push_alert'
+                  ? '수신된 푸시 알림'
+                  : '예정 알림'
+              }`
             : undefined
         }
         maxWidthClass="max-w-md"
@@ -3827,8 +4046,18 @@ export function App() {
         {selectedScheduleAlert && (
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                <CalendarClock className="w-3.5 h-3.5" />
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                  selectedScheduleAlert.category === 'push_alert'
+                    ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                }`}
+              >
+                {selectedScheduleAlert.category === 'push_alert' ? (
+                  <Bell className="w-3.5 h-3.5" />
+                ) : (
+                  <CalendarClock className="w-3.5 h-3.5" />
+                )}
                 {selectedScheduleAlert.badgeLabel}
               </span>
               {selectedScheduleAlert.scheduleDate && (
