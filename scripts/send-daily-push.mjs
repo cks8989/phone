@@ -71,11 +71,15 @@ async function main() {
     }
 
     const testTag = `phone-manage-test-${Date.now()}`;
+    const customTitle = process.env.TEST_TITLE?.trim();
+    const customBody = process.env.TEST_BODY?.trim();
     const testMessage = {
       tokens: tokenEntries.map((t) => t.token),
       notification: {
-        title: '회선 매니저 · 테스트 푸시 알림',
-        body: '관리자 계정(byongchanjeon@gmail.com) 백그라운드 푸시 알림 정상 연동 테스트입니다.',
+        title: customTitle || '회선 매니저 · 테스트 푸시 알림',
+        body:
+          customBody ||
+          '관리자 계정(byongchanjeon@gmail.com) 백그라운드 푸시 알림 정상 연동 테스트입니다.',
       },
       webpush: {
         notification: {

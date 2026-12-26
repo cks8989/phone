@@ -18,6 +18,14 @@ on:
         description: '관리자(byongchanjeon@gmail.com) 계정에 테스트 푸시 1건 즉시 발송 (true/false)'
         required: false
         default: 'false'
+      test_title:
+        description: '테스트 푸시 제목 (비워두면 기본 제목 사용)'
+        required: false
+        default: ''
+      test_body:
+        description: '테스트 푸시 본문 (비워두면 기본 본문 사용)'
+        required: false
+        default: ''
 
 jobs:
   send-daily-push:
@@ -40,4 +48,6 @@ jobs:
           TARGET_DATE: ${{ github.event.inputs.target_date }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
           TEST_ADMIN: ${{ github.event.inputs.test_admin }}
+          TEST_TITLE: ${{ github.event.inputs.test_title }}
+          TEST_BODY: ${{ github.event.inputs.test_body }}
         run: node scripts/send-daily-push.mjs
