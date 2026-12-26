@@ -132,6 +132,30 @@ export type RegisterPushTokenResult =
       message: string;
     };
 
+async function requestNotificationPermissionSafely(): Promise<NotificationPermission> {
+  if (typeof Notification === 'undefined') return 'denied';
+  if (Notification.permission !== 'default') return Notification.permission;
+
+  const permPromise = new Promise<NotificationPermission>((resolve, reject) => {
+    try {
+      const maybePromise = Notification.requestPermission((cbResult) => {
+        resolve(cbResult);
+      });
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        maybePromise.then(resolve, reject);
+      }
+    } catch (err) {
+      reject(err);
+    }
+  });
+
+  return withTimeout(
+    permPromise,
+    25000,
+    '알림 권한 요청 응답이 지연되었습니다. 브라우저 설정에서 알림 권한을 확인해 주세요.'
+  );
+}
+
 export async function registerDeviceFcmToken(
   options?: { requestPermission?: boolean }
 ): Promise<RegisterPushTokenResult> {
@@ -169,7 +193,17 @@ export async function registerDeviceFcmToken(
 
   let permission: NotificationPermission = Notification.permission;
   if (permission === 'default' && options?.requestPermission !== false) {
-    permission = await Notification.requestPermission();
+    try {
+      permission = await requestNotificationPermissionSafely();
+    } catch (err) {
+      return {
+        status: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : '알림 권한 요청 중 오류가 발생했습니다.',
+      };
+    }
   }
 
   if (permission !== 'granted') {
@@ -206,6 +240,17 @@ export async function registerDeviceFcmToken(
       typeof err === 'object' && err !== null && 'code' in err
         ? String((err as { code?: string }).code)
         : '';
+    if (
+      rawMsg.toLowerCase().includes('ssl') ||
+      rawMsg.toLowerCase().includes('certificate') ||
+      (err instanceof DOMException && err.name === 'SecurityError')
+    ) {
+      return {
+        status: 'error',
+        message:
+          '로컬 개발 SSL 인증서 환경에서는 Android 브라우저가 서비스 워커/푸시를 차단합니다. 원격 주소(https://phone.ckeis.com)에서 다시 시도해 주세요.',
+      };
+    }
     if (
       code === 'messaging/permission-blocked' ||
       rawMsg.toLowerCase().includes('permission')
