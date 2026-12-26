@@ -215,7 +215,7 @@ export function AdminMembersView({
       : member.email || member.uid;
 
     const confirmed = window.confirm(
-      `[${label}] 회원의 모든 앱 데이터를 삭제하시겠습니까?\n\n※ 일반 회선, 쌀먹 회선, PIN/메타 정보, 버그 제보 및 회원 목록이 모두 삭제됩니다.\n※ 삭제 후에는 복구할 수 없습니다. 같은 Google 계정으로 다시 가입할 수 있지만 기존 회선 데이터는 표시되지 않습니다.\n※ Google 계정 자체는 삭제되지 않습니다.`
+      `[${label}] 회원을 삭제하시겠습니까?\n\n회선·PIN·문의내용 등 모든 앱 데이터가 삭제되며 복구할 수 없습니다.`
     );
     if (!confirmed) return;
 
