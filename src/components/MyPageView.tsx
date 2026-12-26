@@ -5,6 +5,7 @@ import {
   Cloud,
   Database,
   Download,
+  ExternalLink,
   Fingerprint,
   KeyRound,
   Lock,
@@ -19,6 +20,7 @@ import {
 import type { User } from 'firebase/auth';
 import { BackupPayload } from '../types/line';
 import { EncryptedBackupPayload, isValidSixDigitPin } from '../utils/crypto';
+import { isAndroidDevice, isIosDevice, isStandalonePwa } from '../services/push';
 import { Modal } from './common/Modal';
 
 export interface PendingBackupRestore {
@@ -596,6 +598,42 @@ export function MyPageView({
                     />
                   </span>
                 </button>
+
+                {!pushEnabled && pushStatusHint && !isIosDevice() && (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-2">
+                    <p className="text-[11px] text-amber-200/90 leading-relaxed">
+                      안드로이드 스마트폰의 &quot;앱 설정 → 알림 허용&quot;만으로는 브라우저 웹 푸시
+                      권한이 켜지지 않습니다. 브라우저(Chrome) 사이트 알림 권한을 허용한 뒤 아래
+                      버튼으로 다시 확인해 주세요.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(isStandalonePwa() || isAndroidDevice()) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${window.location.origin}${window.location.pathname}`;
+                            window.open(url, '_blank', 'noopener,noreferrer');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/30 transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          브라우저에서 열기
+                        </button>
+                      )}
+                      {pushSupported && (
+                        <button
+                          type="button"
+                          disabled={pushToggling}
+                          onClick={() => void onTogglePushNotifications()}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/30 disabled:opacity-50 transition-colors"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          권한 다시 확인 및 켜기
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400 leading-relaxed">

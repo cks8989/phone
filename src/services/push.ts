@@ -81,6 +81,33 @@ export function isIosDevice(): boolean {
   return /iphone|ipad|ipod/i.test(navigator.userAgent);
 }
 
+export function isAndroidDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /android/i.test(navigator.userAgent);
+}
+
+export function getAndroidBrowserName(): string {
+  if (typeof navigator === 'undefined') return '브라우저';
+  const ua = navigator.userAgent;
+  if (/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua)) return '인앱 브라우저';
+  if (/SamsungBrowser/i.test(ua)) return '삼성 인터넷';
+  if (/EdgA|Edg/i.test(ua)) return 'Edge';
+  if (/Firefox|FxiOS/i.test(ua)) return 'Firefox';
+  if (/Chrome|CriOS/i.test(ua)) return 'Chrome';
+  return '브라우저';
+}
+
+export function isInAppBrowser(): boolean {
+  return getAndroidBrowserName() === '인앱 브라우저';
+}
+
+export function getPushDiagnosticSummary(): string {
+  const browser = isIosDevice() ? 'Safari' : getAndroidBrowserName();
+  const mode = isStandalonePwa() ? '홈 화면 앱' : '웹 브라우저';
+  const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+  return `${browser} · ${mode} · 권한 ${perm}`;
+}
+
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(() => {
@@ -166,8 +193,8 @@ async function requestNotificationPermissionSafely(): Promise<NotificationPermis
   try {
     return await withTimeout(
       permPromise,
-      12000,
-      '알림 권한 팝업 응답이 지연되었습니다. Chrome 브라우저로 https://phone.ckeis.com 을 열어 주소창 자물쇠 → 알림을 허용한 뒤 앱에서 다시 켜 주세요.'
+      10000,
+      `알림 권한 팝업이 표시되지 않았습니다 (${getPushDiagnosticSummary()}). 브라우저(Chrome)로 https://phone.ckeis.com 을 열어 알림을 허용한 뒤 다시 켜 주세요.`
     );
   } catch (err) {
     const latestPermission =
@@ -176,6 +203,20 @@ async function requestNotificationPermissionSafely(): Promise<NotificationPermis
         : 'denied';
     if (latestPermission === 'granted') {
       return 'granted';
+    }
+    if (latestPermission === 'denied') {
+      return 'denied';
+    }
+    if (typeof navigator !== 'undefined' && 'permissions' in navigator) {
+      try {
+        const permStatus = await navigator.permissions.query({
+          name: 'notifications' as PermissionName,
+        });
+        if (permStatus.state === 'granted') return 'granted';
+        if (permStatus.state === 'denied') return 'denied';
+      } catch {
+        // ignore permissions query error
+      }
     }
     throw err;
   }
@@ -189,6 +230,14 @@ export async function registerDeviceFcmToken(
       status: 'ios_pwa_required',
       message:
         "iPhone에서는 Safari 공유 메뉴의 '홈 화면에 추가'로 앱을 설치한 뒤 푸시 알림을 켤 수 있습니다.",
+    };
+  }
+
+  if (isInAppBrowser()) {
+    return {
+      status: 'unsupported',
+      message:
+        '카카오톡/네이버 등 인앱 브라우저에서는 푸시 알림이 지원되지 않습니다. Chrome 브라우저에서 https://phone.ckeis.com 을 열어 켜 주세요.',
     };
   }
 

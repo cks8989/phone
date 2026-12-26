@@ -93,6 +93,7 @@ import {
   getLocalPushEnabled,
   getPushVapidKey,
   getStoredPushToken,
+  isInAppBrowser,
   isIosDevice,
   isStandalonePwa,
   isWebPushSupported,
@@ -1553,6 +1554,14 @@ export function App() {
       return;
     }
 
+    if (isInAppBrowser()) {
+      setPushSupported(false);
+      setPushStatusHint(
+        '카카오톡/네이버 등 인앱 브라우저에서는 푸시 알림을 사용할 수 없습니다. Chrome 브라우저에서 열어 주세요.'
+      );
+      return;
+    }
+
     if (!getPushVapidKey()) {
       setPushSupported(false);
       setPushStatusHint('웹 푸시 VAPID 키가 아직 설정되지 않았습니다.');
@@ -1569,7 +1578,9 @@ export function App() {
         );
       } else if (Notification.permission === 'granted') {
         setPushStatusHint((prev) =>
-          prev && (prev.includes('권한') || prev.includes('지연')) ? null : prev
+          prev && (prev.includes('권한') || prev.includes('지연') || prev.includes('팝업'))
+            ? null
+            : prev
         );
       }
     };
