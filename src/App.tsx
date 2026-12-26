@@ -247,13 +247,17 @@ export function App() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [startupUpdateChecked, setStartupUpdateChecked] = useState<boolean>(() => import.meta.env.DEV);
   const [toast, setToast] = useState<string | null>(null);
+  const [storageLoadError, setStorageLoadError] = useState<string | null>(null);
+  const [storageLoadRetryNonce, setStorageLoadRetryNonce] = useState(0);
   const [pendingBackupRestore, setPendingBackupRestore] =
     useState<PendingBackupRestore | null>(null);
   const [mobileHeaderHeight, setMobileHeaderHeight] = useState<number>(106);
   const [showScrollToTop, setShowScrollToTop] = useState(false);
 
   const isPinUnlocked =
-    !user || !(storageService instanceof FirestoreStorageService) || pinGate === 'none';
+    !user ||
+    !(storageService instanceof FirestoreStorageService) ||
+    (pinGate === 'none' && !storageLoadError && isLoaded);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mobileHeaderRef = useRef<HTMLElement>(null);
@@ -664,7 +668,11 @@ export function App() {
     resetScrollHeaderTracking(true);
   }, [isPinUnlocked, isMobileMenuOpen]);
 
-  const isMainLayoutActive = isLoaded && !authLoading && !(user && pinGate !== 'none');
+  const isMainLayoutActive =
+    isLoaded &&
+    !authLoading &&
+    !(user && pinGate !== 'none') &&
+    !(user && Boolean(storageLoadError));
   isMainLayoutActiveRef.current = isMainLayoutActive;
 
   useEffect(() => {
@@ -725,6 +733,7 @@ export function App() {
     if (firebaseReady && !userUid) {
       // 로그인 연동이 활성화된 상태에서 로그아웃 시에는 회선 데이터를 표시하지 않음
       initializedAuthKeyRef.current = authKey;
+      setStorageLoadError(null);
       setCarrierLines([]);
       setMvnoLines([]);
       setPinGate('none');
@@ -735,6 +744,7 @@ export function App() {
 
     let cancelled = false;
     setIsLoaded(false);
+    setStorageLoadError(null);
 
     const invalidateStaleBiometric = (uid: string) => {
       clearBiometricCredential(uid);
@@ -747,92 +757,122 @@ export function App() {
       );
     };
 
-    if (userUid && storageService instanceof FirestoreStorageService) {
-      (async () => {
-        try {
-          const hasBioCred = hasBiometricCredential(userUid);
-          const bioSupported = hasBioCred ? await isBiometricSupported() : false;
-          if (cancelled) return;
-          const autoUnlocked = await storageService.tryAutoUnlockFromSession({
-            allowBiometricOnExpiry: hasBioCred && bioSupported,
-          });
-          if (cancelled) return;
-          if (autoUnlocked === 'biometric_pending') {
-            const serverVer = storageService.getCurrentPinVersion();
-            const localBioVer = getStoredBiometricPinVersion(userUid);
-            if (isBiometricPinVersionMismatch(serverVer, localBioVer)) {
-              storageService.lockSession();
-              invalidateStaleBiometric(userUid);
-              initializedAuthKeyRef.current = authKey;
-              setCarrierLines([]);
-              setMvnoLines([]);
-              setPinGate('unlock');
-              setIsLoaded(true);
-              return;
-            }
-            if (!localBioVer && serverVer !== null) {
-              saveBiometricPinVersion(userUid, serverVer);
-            }
-            initializedAuthKeyRef.current = authKey;
-            setPinUnlockNotice(null);
-            setCarrierLines([]);
-            setMvnoLines([]);
-            setCanBiometricUnlock(true);
-            setAutoPromptBiometric(true);
-            setPinGate('unlock');
-            setIsLoaded(true);
-            return;
-          }
-          if (autoUnlocked) {
-            if (
-              hasBioCred &&
-              !getStoredBiometricPinVersion(userUid) &&
-              autoUnlocked.pinVersion !== undefined &&
-              autoUnlocked.pinVersion !== null
-            ) {
-              saveBiometricPinVersion(userUid, autoUnlocked.pinVersion);
-            }
-            initializedAuthKeyRef.current = authKey;
-            setPinUnlockNotice(null);
-            setCarrierLines(autoUnlocked.carrierLines);
-            setMvnoLines(autoUnlocked.mvnoLines);
-            setCanBiometricUnlock(false);
-            setAutoPromptBiometric(false);
-            setPinGate('none');
-            setIsLoaded(true);
-            return;
-          }
-
-          const status = await storageService.getPinStatus();
-          if (cancelled) return;
-          const staleCachedKey = storageService.consumeStaleCachedKeyDetected();
-          const localBioVer = getStoredBiometricPinVersion(userUid);
-          if (
-            hasBioCred &&
-            (staleCachedKey ||
-              isBiometricPinVersionMismatch(status.pinVersion ?? null, localBioVer))
-          ) {
-            invalidateStaleBiometric(userUid);
-          } else {
-            setPinUnlockNotice(null);
-          }
+    const runFirestoreInit = async () => {
+      if (!(storageService instanceof FirestoreStorageService) || !userUid) return;
+      const hasBioCred = hasBiometricCredential(userUid);
+      const bioSupported = hasBioCred ? await isBiometricSupported() : false;
+      if (cancelled) return;
+      const autoUnlocked = await storageService.tryAutoUnlockFromSession({
+        allowBiometricOnExpiry: hasBioCred && bioSupported,
+      });
+      if (cancelled) return;
+      if (autoUnlocked === 'biometric_pending') {
+        const serverVer = storageService.getCurrentPinVersion();
+        const localBioVer = getStoredBiometricPinVersion(userUid);
+        if (isBiometricPinVersionMismatch(serverVer, localBioVer)) {
+          storageService.lockSession();
+          invalidateStaleBiometric(userUid);
           initializedAuthKeyRef.current = authKey;
+          setStorageLoadError(null);
           setCarrierLines([]);
           setMvnoLines([]);
-          setCanBiometricUnlock(false);
-          setAutoPromptBiometric(false);
-          setPinCounts({
-            carrier: status.existingCarrierCount,
-            mvno: status.existingMvnoCount,
-          });
-          setPinGate(status.pinConfigured ? 'unlock' : 'setup');
+          setPinGate('unlock');
           setIsLoaded(true);
-        } catch (err) {
-          console.error('Failed to check PIN status:', err);
-          if (!cancelled) {
-            setIsLoaded(true);
-            showToast('계정 보안 상태를 확인하는 중 오류가 발생했습니다.');
+          return;
+        }
+        if (!localBioVer && serverVer !== null) {
+          saveBiometricPinVersion(userUid, serverVer);
+        }
+        initializedAuthKeyRef.current = authKey;
+        setStorageLoadError(null);
+        setPinUnlockNotice(null);
+        setCarrierLines([]);
+        setMvnoLines([]);
+        setCanBiometricUnlock(true);
+        setAutoPromptBiometric(true);
+        setPinGate('unlock');
+        setIsLoaded(true);
+        return;
+      }
+      if (autoUnlocked) {
+        if (
+          hasBioCred &&
+          !getStoredBiometricPinVersion(userUid) &&
+          autoUnlocked.pinVersion !== undefined &&
+          autoUnlocked.pinVersion !== null
+        ) {
+          saveBiometricPinVersion(userUid, autoUnlocked.pinVersion);
+        }
+        initializedAuthKeyRef.current = authKey;
+        setStorageLoadError(null);
+        setPinUnlockNotice(null);
+        setCarrierLines(autoUnlocked.carrierLines);
+        setMvnoLines(autoUnlocked.mvnoLines);
+        setCanBiometricUnlock(false);
+        setAutoPromptBiometric(false);
+        setPinGate('none');
+        setIsLoaded(true);
+        return;
+      }
+
+      const status = await storageService.getPinStatus();
+      if (cancelled) return;
+      const staleCachedKey = storageService.consumeStaleCachedKeyDetected();
+      const localBioVer = getStoredBiometricPinVersion(userUid);
+      if (
+        hasBioCred &&
+        (staleCachedKey ||
+          isBiometricPinVersionMismatch(status.pinVersion ?? null, localBioVer))
+      ) {
+        invalidateStaleBiometric(userUid);
+      } else {
+        setPinUnlockNotice(null);
+      }
+      initializedAuthKeyRef.current = authKey;
+      setStorageLoadError(null);
+      setCarrierLines([]);
+      setMvnoLines([]);
+      setCanBiometricUnlock(false);
+      setAutoPromptBiometric(false);
+      setPinCounts({
+        carrier: status.existingCarrierCount,
+        mvno: status.existingMvnoCount,
+      });
+      setPinGate(status.pinConfigured ? 'unlock' : 'setup');
+      setIsLoaded(true);
+    };
+
+    if (userUid && storageService instanceof FirestoreStorageService) {
+      (async () => {
+        const retryDelays = [500, 1200];
+        let lastErr: unknown = null;
+        for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+          if (cancelled) return;
+          try {
+            await runFirestoreInit();
+            return;
+          } catch (err) {
+            lastErr = err;
+            if (cancelled) return;
+            const isOffline =
+              typeof navigator !== 'undefined' && navigator.onLine === false;
+            if (isOffline || attempt === retryDelays.length) {
+              break;
+            }
+            await new Promise((resolve) =>
+              window.setTimeout(resolve, retryDelays[attempt])
+            );
           }
+        }
+        console.error('Failed to check PIN status / load cloud lines:', lastErr);
+        if (!cancelled) {
+          initializedAuthKeyRef.current = null;
+          setStorageLoadError(
+            typeof navigator !== 'undefined' && navigator.onLine === false
+              ? '현재 오프라인 상태입니다. 인터넷에 연결되면 회선 정보를 자동으로 다시 불러옵니다.'
+              : '서버 연결이 원활하지 않아 회선 정보를 불러오지 못했습니다. 연결이 복구되면 자동으로 다시 시도합니다.'
+          );
+          setIsLoaded(true);
         }
       })();
     } else {
@@ -841,6 +881,7 @@ export function App() {
         .then(({ carrierLines: c, mvnoLines: m }) => {
           if (cancelled) return;
           initializedAuthKeyRef.current = authKey;
+          setStorageLoadError(null);
           setCarrierLines(c);
           setMvnoLines(m);
           setPinGate('none');
@@ -858,7 +899,45 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, firebaseReady, storageService, userUid]);
+  }, [authLoading, firebaseReady, storageService, userUid, storageLoadRetryNonce]);
+
+  const handleRetryStorageLoad = () => {
+    if (!userUid) return;
+    initializedAuthKeyRef.current = null;
+    setStorageLoadError(null);
+    setStorageLoadRetryNonce((prev) => prev + 1);
+  };
+
+  useEffect(() => {
+    if (!storageLoadError || !userUid || !firebaseReady) return;
+
+    const triggerIfOnline = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      handleRetryStorageLoad();
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        triggerIfOnline();
+      }
+    };
+
+    window.addEventListener('online', triggerIfOnline);
+    window.addEventListener('focus', triggerIfOnline);
+    document.addEventListener('visibilitychange', handleVisibility);
+    const timerId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        triggerIfOnline();
+      }
+    }, 4000);
+
+    return () => {
+      window.removeEventListener('online', triggerIfOnline);
+      window.removeEventListener('focus', triggerIfOnline);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearInterval(timerId);
+    };
+  }, [storageLoadError, userUid, firebaseReady]);
 
   useEffect(() => {
     if (authError) {
@@ -1663,6 +1742,7 @@ export function App() {
     setFocusCarrierDetail(null);
     setFocusMvnoDetail(null);
     setBannerDismissedForKey(null);
+    setStorageLoadError(null);
     await signOutUser();
     showToast('로그아웃되었습니다.');
   };
@@ -2343,6 +2423,46 @@ export function App() {
     return (
       <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="text-sm text-slate-500">데이터를 불러오는 중입니다...</div>
+        {toastOverlay}
+      </div>
+    );
+  }
+
+  if (user && storageLoadError) {
+    return (
+      <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-7 space-y-5 shadow-xl text-center">
+          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto">
+            <Cloud className="w-7 h-7" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-lg font-bold text-slate-100">
+              회선 정보를 불러오는 중입니다
+            </h2>
+            <p className="text-xs text-slate-400 truncate">{user.email}</p>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed pt-1">
+              {storageLoadError}
+            </p>
+          </div>
+          <div className="space-y-2.5 pt-1">
+            <button
+              type="button"
+              onClick={handleRetryStorageLoad}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-500 transition-colors shadow-sm"
+            >
+              <RotateCcw className="w-4 h-4" />
+              지금 다시 불러오기
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSignOutClick()}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              로그아웃
+            </button>
+          </div>
+        </div>
         {toastOverlay}
       </div>
     );

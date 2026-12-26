@@ -100,11 +100,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setCanRetryWithRedirect(false);
     });
     let statusUnsubscribe: (() => void) | null = null;
+    let statusFallbackTimer: number | null = null;
     let statusVersion = 0;
+    const clearStatusFallback = () => {
+      if (statusFallbackTimer !== null) {
+        window.clearTimeout(statusFallbackTimer);
+        statusFallbackTimer = null;
+      }
+    };
     const unsubscribe = onAuthStateChanged(
       auth,
       (nextUser) => {
         statusVersion += 1;
+        clearStatusFallback();
         statusUnsubscribe?.();
         statusUnsubscribe = null;
         if (!nextUser) {
@@ -120,9 +128,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
+        // 오프라인/비행기 모드 등에서 revokedAccounts 응답이 지연될 때 로딩 화면이 무한 멈추지 않도록 보호
+        const initialDelayMs =
+          typeof navigator !== 'undefined' && navigator.onLine === false ? 250 : 2000;
+        statusFallbackTimer = window.setTimeout(() => {
+          statusFallbackTimer = null;
+          setUser(nextUser);
+          setLoading(false);
+        }, initialDelayMs);
+
         statusUnsubscribe = onSnapshot(
           doc(db, 'revokedAccounts', nextUser.uid),
           (snapshot) => {
+            clearStatusFallback();
             const version = ++statusVersion;
             void (async () => {
               if (snapshot.exists() && !accountDeletionInProgressRef.current) {
@@ -177,6 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             });
           },
           () => {
+            clearStatusFallback();
             statusVersion += 1;
             setUser(nextUser);
             setLoading(false);
@@ -184,12 +203,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
       },
       (err) => {
+        clearStatusFallback();
         setAuthError(translateFirebaseAuthError(err));
         setLoading(false);
       }
     );
     return () => {
       statusVersion += 1;
+      clearStatusFallback();
       statusUnsubscribe?.();
       unsubscribe();
     };
