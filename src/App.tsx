@@ -93,6 +93,7 @@ import {
   getLocalPushEnabled,
   getPushVapidKey,
   getStoredPushToken,
+  isAndroidDevice,
   isInAppBrowser,
   isIosDevice,
   isStandalonePwa,
@@ -1546,6 +1547,11 @@ export function App() {
     setPushEnabled(getLocalPushEnabled(userUid));
     setPushStatusHint(null);
 
+    const androidDevice = isAndroidDevice();
+    if (androidDevice) {
+      setPushSupported(true);
+    }
+
     if (isIosDevice() && !isStandalonePwa()) {
       setPushSupported(false);
       setPushStatusHint(
@@ -1554,7 +1560,7 @@ export function App() {
       return;
     }
 
-    if (isInAppBrowser()) {
+    if (!androidDevice && isInAppBrowser()) {
       setPushSupported(false);
       setPushStatusHint(
         '카카오톡/네이버 등 인앱 브라우저에서는 푸시 알림을 사용할 수 없습니다. Chrome 브라우저에서 열어 주세요.'
@@ -1570,6 +1576,35 @@ export function App() {
 
     const syncPermissionState = () => {
       if (cancelled || typeof Notification === 'undefined') return;
+      if (androidDevice) {
+        const localEnabled = getLocalPushEnabled(userUid);
+        if (!localEnabled) {
+          setPushStatusHint(null);
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          setPushStatusHint(
+            '푸시 알림이 켜져 있습니다. 스마트폰 설정에서 회선 관리자 앱의 알림 권한이 허용되어 있는지 확인해 주세요.'
+          );
+          if (
+            userUid &&
+            storageService instanceof FirestoreStorageService
+          ) {
+            void registerDeviceFcmToken({ requestPermission: false }).then((res) => {
+              if (!cancelled && res.status === 'success') {
+                setStoredPushToken(userUid, res.token);
+                void storageService.savePushToken(res.token).catch(() => {});
+              }
+            });
+          }
+        } else {
+          setPushStatusHint(
+            '스마트폰 설정(애플리케이션 → 회선 관리자 → 알림) 및 브라우저 사이트 알림 권한을 허용해야 푸시 알림을 받을 수 있습니다.'
+          );
+        }
+        return;
+      }
+
       if (Notification.permission === 'denied') {
         setPushEnabled(false);
         if (userUid) setLocalPushEnabled(userUid, false);
@@ -1587,8 +1622,8 @@ export function App() {
 
     void isWebPushSupported().then((supported) => {
       if (cancelled) return;
-      setPushSupported(supported);
-      if (!supported) {
+      setPushSupported(androidDevice ? true : supported);
+      if (!androidDevice && !supported) {
         setPushStatusHint('이 기기 또는 브라우저에서는 웹 푸시 알림을 지원하지 않습니다.');
       } else {
         syncPermissionState();
@@ -2052,21 +2087,25 @@ export function App() {
       setPushToggling(true);
       try {
         const storedToken = getStoredPushToken(user.uid);
-        await unregisterDeviceFcmToken();
+        await unregisterDeviceFcmToken().catch(() => {});
         if (storedToken) {
-          await storageService.removePushToken(storedToken);
+          await storageService.removePushToken(storedToken).catch(() => {});
         } else {
-          await storageService.removePushToken();
+          await storageService.removePushToken().catch(() => {});
         }
         setStoredPushToken(user.uid, null);
         setLocalPushEnabled(user.uid, false);
         setPushEnabled(false);
+        setPushStatusHint(null);
         const remaining = await storageService.getPushTokenCount();
         if (remaining === 0) {
           await storageService.syncScheduledPushAlerts({}, false);
         }
         showToast('백그라운드 푸시 알림이 해제되었습니다.');
       } catch (err) {
+        setLocalPushEnabled(user.uid, false);
+        setPushEnabled(false);
+        setPushStatusHint(null);
         showToast(
           err instanceof Error ? err.message : '푸시 알림 해제 중 오류가 발생했습니다.'
         );
@@ -2078,8 +2117,24 @@ export function App() {
 
     setPushToggling(true);
     try {
-      const reg = await registerDeviceFcmToken({ requestPermission: true });
+      const androidDevice = isAndroidDevice();
+      const reg = await registerDeviceFcmToken({
+        requestPermission: true,
+        permissionTimeoutMs: androidDevice ? 4000 : 10000,
+      });
+
       if (reg.status !== 'success') {
+        if (androidDevice) {
+          setLocalPushEnabled(user.uid, true);
+          setPushEnabled(true);
+          const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
+          await storageService.syncScheduledPushAlerts(dateMap, true).catch(() => {});
+          const guideMsg =
+            '푸시 알림이 켜졌습니다. 스마트폰 설정(애플리케이션 → 회선 관리자 → 알림) 및 브라우저 사이트 알림 권한을 허용해 주세요.';
+          setPushStatusHint(guideMsg);
+          showToast('푸시 알림이 켜졌습니다. 스마트폰 설정에서 앱의 알림 권한을 허용해 주세요.');
+          return;
+        }
         setPushStatusHint(reg.message);
         showToast(reg.message);
         return;
@@ -2089,14 +2144,31 @@ export function App() {
       setStoredPushToken(user.uid, reg.token);
       setLocalPushEnabled(user.uid, true);
       setPushEnabled(true);
-      setPushStatusHint(null);
+      setPushStatusHint(
+        androidDevice
+          ? '푸시 알림이 켜졌습니다. 스마트폰 설정에서 회선 관리자 앱의 알림 권한이 허용되어 있는지 확인해 주세요.'
+          : null
+      );
       const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
       await storageService.syncScheduledPushAlerts(dateMap, true);
-      showToast('백그라운드 푸시 알림이 등록되었습니다. 일정 당일 오전 10시대에 비식별 요약을 보내드립니다.');
-    } catch (err) {
       showToast(
-        err instanceof Error ? err.message : '푸시 알림 등록 중 오류가 발생했습니다.'
+        androidDevice
+          ? '백그라운드 푸시 알림이 켜졌습니다. 앱의 알림 권한이 허용되어 있어야 알림이 정상 수신됩니다.'
+          : '백그라운드 푸시 알림이 등록되었습니다. 일정 당일 오전 10시대에 비식별 요약을 보내드립니다.'
       );
+    } catch (err) {
+      if (isAndroidDevice()) {
+        setLocalPushEnabled(user.uid, true);
+        setPushEnabled(true);
+        const guideMsg =
+          '푸시 알림이 켜졌습니다. 스마트폰 설정(애플리케이션 → 회선 관리자 → 알림) 및 브라우저 사이트 알림 권한을 허용해 주세요.';
+        setPushStatusHint(guideMsg);
+        showToast('푸시 알림이 켜졌습니다. 스마트폰 설정에서 앱의 알림 권한을 허용해 주세요.');
+      } else {
+        showToast(
+          err instanceof Error ? err.message : '푸시 알림 등록 중 오류가 발생했습니다.'
+        );
+      }
     } finally {
       setPushToggling(false);
     }

@@ -161,7 +161,9 @@ export type RegisterPushTokenResult =
       message: string;
     };
 
-async function requestNotificationPermissionSafely(): Promise<NotificationPermission> {
+async function requestNotificationPermissionSafely(
+  timeoutMs = 10000
+): Promise<NotificationPermission> {
   if (typeof Notification === 'undefined') return 'denied';
   if (Notification.permission !== 'default') return Notification.permission;
 
@@ -193,7 +195,7 @@ async function requestNotificationPermissionSafely(): Promise<NotificationPermis
   try {
     return await withTimeout(
       permPromise,
-      10000,
+      timeoutMs,
       `알림 권한 팝업이 표시되지 않았습니다 (${getPushDiagnosticSummary()}). 브라우저(Chrome)로 https://phone.ckeis.com 을 열어 알림을 허용한 뒤 다시 켜 주세요.`
     );
   } catch (err) {
@@ -223,7 +225,7 @@ async function requestNotificationPermissionSafely(): Promise<NotificationPermis
 }
 
 export async function registerDeviceFcmToken(
-  options?: { requestPermission?: boolean }
+  options?: { requestPermission?: boolean; permissionTimeoutMs?: number }
 ): Promise<RegisterPushTokenResult> {
   if (isIosDevice() && !isStandalonePwa()) {
     return {
@@ -273,7 +275,7 @@ export async function registerDeviceFcmToken(
   let permission: NotificationPermission = Notification.permission;
   if (permission === 'default' && options?.requestPermission !== false) {
     try {
-      permission = await requestNotificationPermissionSafely();
+      permission = await requestNotificationPermissionSafely(options?.permissionTimeoutMs);
     } catch (err) {
       return {
         status: 'error',
