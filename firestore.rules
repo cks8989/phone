@@ -23,7 +23,14 @@ service cloud.firestore {
       );
       allow create: if request.auth != null
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == '접수대기';
+        && request.resource.data.status == '접수대기'
+        && request.resource.data.type in ['버그 제보', '수정 요청']
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 150
+        && request.resource.data.content is string
+        && request.resource.data.content.size() > 0
+        && request.resource.data.content.size() <= 3000;
       allow update: if request.auth != null
         && request.auth.token.email == 'byongchanjeon@gmail.com'
         && request.auth.token.email_verified == true;

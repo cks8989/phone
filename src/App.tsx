@@ -2362,6 +2362,18 @@ export function App() {
     showToast('6자리 보안 PIN으로 잠겼습니다.');
   };
 
+  const clearLocalPushState = (uid?: string | null) => {
+    void unregisterDeviceFcmToken().catch(() => {});
+    if (uid) {
+      setLocalPushEnabled(uid, false);
+      setStoredPushToken(uid, null);
+      saveLocalPushInbox(uid, []);
+    }
+    setPushInboxItems([]);
+    setPushEnabled(false);
+    setPushStatusHint(null);
+  };
+
   const handleWithdrawAccount = async (pin: string) => {
     if (!user || isAdmin || !(storageService instanceof FirestoreStorageService)) {
       throw new Error('회원탈퇴를 진행할 수 있는 계정이 아닙니다.');
@@ -2374,6 +2386,7 @@ export function App() {
       await storageService.deleteOwnAccountData();
       clearSessionCryptoKey(user.uid);
       clearBiometricCredential(user.uid);
+      clearLocalPushState(user.uid);
       setBiometricEnabled(false);
       setCanBiometricUnlock(false);
       setAutoPromptBiometric(false);
@@ -2531,6 +2544,7 @@ export function App() {
     try {
       await storageService.resetPinAndClearAllData();
       clearBiometricCredential(user?.uid);
+      clearLocalPushState(user?.uid);
       setBiometricEnabled(false);
       setCanBiometricUnlock(false);
       setCarrierLines([]);

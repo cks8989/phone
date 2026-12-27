@@ -1030,6 +1030,11 @@ export class FirestoreStorageService implements StorageService {
     }
 
     await this.recordMemberDirectory({ carrierCount: 0, mvnoCount: 0 }, false, true);
+    await this.syncMemberFeatureStatus({
+      biometricEnabled: false,
+      pushEnabled: false,
+      pushTokenCount: 0,
+    });
   }
 
   private async loadUnlockedAndMigrateIfNeeded(): Promise<InitializeStorageResult> {
@@ -1304,6 +1309,9 @@ export class FirestoreStorageService implements StorageService {
       displayName: this.displayName || '',
       photoURL: this.photoURL || '',
       pinEnabled: false,
+      biometricEnabled: false,
+      pushEnabled: false,
+      pushTokenCount: 0,
       carrierCount: 0,
       mvnoCount: 0,
       lastLineRegisteredAt: '',

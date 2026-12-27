@@ -1,5 +1,3 @@
-import html2canvas from 'html2canvas-pro';
-
 export const SHARE_SITE_URL = 'https://phone.ckeis.com';
 export const SHARE_SITE_TITLE = '회선 매니저 — 핸드폰 & 알뜰폰(쌀먹) 회선관리';
 
@@ -149,6 +147,7 @@ export async function captureMaskedElementToPng(
       ? '#f8fafc'
       : '#020617';
 
+  const { default: html2canvas } = await import('html2canvas-pro');
   const canvas = await html2canvas(element, {
     backgroundColor: captureBg,
     scale: Math.min(window.devicePixelRatio || 2, 2),
