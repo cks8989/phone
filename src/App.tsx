@@ -1839,12 +1839,27 @@ export function App() {
             }
           } else {
             const remainingTokens = await storageService.getPushTokenCount();
+            if (!cancelled) {
+              await storageService.syncMemberFeatureStatus({
+                biometricEnabled: hasBiometricCredential(userUid),
+                pushEnabled: remainingTokens > 0,
+                pushTokenCount: remainingTokens,
+              });
+            }
             if (!cancelled && remainingTokens === 0) {
               await storageService.syncScheduledPushAlerts({}, false);
             } else if (!cancelled && remainingTokens > 0) {
               const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
               await storageService.syncScheduledPushAlerts(dateMap, true);
             }
+          }
+          if (!cancelled && pushEnabled) {
+            const tokenCount = await storageService.getPushTokenCount();
+            await storageService.syncMemberFeatureStatus({
+              biometricEnabled: hasBiometricCredential(userUid),
+              pushEnabled: true,
+              pushTokenCount: tokenCount,
+            });
           }
         } catch (err) {
           console.warn('Failed to sync scheduled push alerts:', err);
@@ -1856,7 +1871,16 @@ export function App() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isLoaded, isPinUnlocked, userUid, storageService, pushEnabled, carrierLines, mvnoLines]);
+  }, [
+    isLoaded,
+    isPinUnlocked,
+    userUid,
+    storageService,
+    pushEnabled,
+    biometricEnabled,
+    carrierLines,
+    mvnoLines,
+  ]);
 
   useEffect(() => {
     if (
@@ -2056,6 +2080,7 @@ export function App() {
       setBiometricEnabled(false);
       setCanBiometricUnlock(false);
       setAutoPromptBiometric(false);
+      await storageService.syncMemberFeatureStatus({ biometricEnabled: false });
       showToast('생체 인증 잠금 해제가 해제되었습니다.');
       return;
     }
@@ -2076,6 +2101,9 @@ export function App() {
       });
       if (result.status === 'success') {
         setBiometricEnabled(true);
+        if (storageService instanceof FirestoreStorageService) {
+          await storageService.syncMemberFeatureStatus({ biometricEnabled: true });
+        }
         showToast('생체 인증 잠금 해제가 활성화되었습니다.');
       } else {
         setBiometricEnabled(false);
@@ -2109,6 +2137,10 @@ export function App() {
         setPushEnabled(false);
         setPushStatusHint(null);
         const remaining = await storageService.getPushTokenCount();
+        await storageService.syncMemberFeatureStatus({
+          pushEnabled: remaining > 0,
+          pushTokenCount: remaining,
+        });
         if (remaining === 0) {
           await storageService.syncScheduledPushAlerts({}, false);
         }
@@ -2141,6 +2173,11 @@ export function App() {
           setPushStatusHint(null);
           const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
           await storageService.syncScheduledPushAlerts(dateMap, true).catch(() => {});
+          const tokenCount = await storageService.getPushTokenCount();
+          await storageService.syncMemberFeatureStatus({
+            pushEnabled: true,
+            pushTokenCount: tokenCount,
+          });
           showToast('백그라운드 푸시 알림이 켜졌습니다.');
           return;
         }

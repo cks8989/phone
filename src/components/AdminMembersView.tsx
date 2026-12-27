@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
+  BellOff,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
   Clock,
   Crown,
+  Fingerprint,
   Lock,
   MessageSquarePlus,
   RefreshCw,
@@ -194,6 +197,21 @@ export function AdminMembersView({
     () => members.filter((m) => !m.withdrawn && getTotalLines(m) > 0).length,
     [members]
   );
+  const biometricEnabledCount = useMemo(
+    () => members.filter((m) => !m.withdrawn && m.biometricEnabled === true).length,
+    [members]
+  );
+  const pushEnabledCount = useMemo(
+    () =>
+      members.filter(
+        (m) => !m.withdrawn && (m.pushEnabled === true || (m.pushTokenCount ?? 0) > 0)
+      ).length,
+    [members]
+  );
+  const totalPushTokenCount = useMemo(
+    () => members.reduce((sum, m) => sum + (!m.withdrawn ? m.pushTokenCount || 0 : 0), 0),
+    [members]
+  );
   const totalCarrierCount = useMemo(
     () => members.reduce((sum, m) => sum + (m.carrierCount || 0), 0),
     [members]
@@ -300,7 +318,7 @@ export function AdminMembersView({
       </div>
 
       {/* 요약 KPI */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
         <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs sm:text-sm font-medium text-slate-400">전체 가입 회원</span>
@@ -360,6 +378,36 @@ export function AdminMembersView({
           </div>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
             일반 {totalCarrierCount}건 · 쌀먹 {totalMvnoCount}건
+          </p>
+        </div>
+
+        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs sm:text-sm font-medium text-slate-400">생체 인증</span>
+            <div className="p-2 rounded-xl bg-teal-500/15 text-teal-400 shrink-0">
+              <Fingerprint className="w-4 h-4 sm:w-5 sm:h-5" />
+            </div>
+          </div>
+          <div className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-bold text-teal-300">
+            {biometricEnabledCount}명
+          </div>
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
+            미사용·미확인 {Math.max(0, activeMembersCount - biometricEnabledCount)}명
+          </p>
+        </div>
+
+        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs sm:text-sm font-medium text-slate-400">푸시 알림</span>
+            <div className="p-2 rounded-xl bg-cyan-500/15 text-cyan-400 shrink-0">
+              <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
+            </div>
+          </div>
+          <div className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-bold text-cyan-300">
+            {pushEnabledCount}명
+          </div>
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
+            등록 기기 총 {totalPushTokenCount}대
           </p>
         </div>
       </div>
@@ -471,16 +519,44 @@ export function AdminMembersView({
                             <UserX className="w-3 h-3" />
                             탈퇴회원
                           </span>
-                        ) : member.pinEnabled ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                            <ShieldCheck className="w-3 h-3" />
-                            PIN 암호화
-                          </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                            <ShieldAlert className="w-3 h-3" />
-                            PIN 미설정
-                          </span>
+                          <>
+                            {member.pinEnabled ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                <ShieldCheck className="w-3 h-3" />
+                                PIN 암호화
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                <ShieldAlert className="w-3 h-3" />
+                                PIN 미설정
+                              </span>
+                            )}
+                            {member.biometricEnabled === true ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-teal-500/15 text-teal-300 border border-teal-500/30">
+                                <Fingerprint className="w-3 h-3" />
+                                생체인증
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800/80 text-slate-400 border border-slate-700/80">
+                                <Fingerprint className="w-3 h-3" />
+                                {member.biometricEnabled === false ? '생체인증 미사용' : '생체인증 미확인'}
+                              </span>
+                            )}
+                            {member.pushEnabled === true || (member.pushTokenCount ?? 0) > 0 ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                                <Bell className="w-3 h-3" />
+                                {(member.pushTokenCount ?? 0) > 0
+                                  ? `푸시알림 (${member.pushTokenCount}대)`
+                                  : '푸시알림'}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800/80 text-slate-400 border border-slate-700/80">
+                                <BellOff className="w-3 h-3" />
+                                푸시 미사용
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
                       <div className="text-xs text-slate-300 truncate">{member.email}</div>

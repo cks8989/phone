@@ -187,6 +187,9 @@ export interface MemberProfile {
   displayName: string;
   photoURL?: string;
   pinEnabled: boolean;
+  biometricEnabled?: boolean;
+  pushEnabled?: boolean;
+  pushTokenCount?: number;
   carrierCount: number;
   mvnoCount: number;
   firstLoginAt: string;

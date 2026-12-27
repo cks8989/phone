@@ -1115,11 +1115,56 @@ export class FirestoreStorageService implements StorageService {
     return this.loadUnlockedAndMigrateIfNeeded();
   }
 
+  async syncMemberFeatureStatus(input: {
+    biometricEnabled?: boolean;
+    pushEnabled?: boolean;
+    pushTokenCount?: number;
+  }): Promise<void> {
+    try {
+      const payload: Record<string, unknown> = {
+        updatedAt: new Date().toISOString(),
+      };
+      if (input.biometricEnabled !== undefined) {
+        payload.biometricEnabled = input.biometricEnabled;
+      }
+      if (input.pushEnabled !== undefined) {
+        payload.pushEnabled = input.pushEnabled;
+      }
+      if (input.pushTokenCount !== undefined) {
+        payload.pushTokenCount = input.pushTokenCount;
+      }
+      await setDoc(this.memberDoc(), stripUndefined(payload), { merge: true });
+    } catch (err) {
+      console.warn('Failed to sync member feature status:', err);
+    }
+  }
+
   async getAllMembers(): Promise<MemberProfile[]> {
     const snap = await getDocs(collection(this.db, 'memberDirectory'));
-    return snap.docs
+    const list = snap.docs
       .map((d) => d.data() as MemberProfile)
       .sort((a, b) => (b.lastLoginAt || '').localeCompare(a.lastLoginAt || ''));
+
+    const missingPushTargets = list.filter(
+      (m) => !m.withdrawn && m.pushTokenCount === undefined
+    );
+    if (missingPushTargets.length > 0) {
+      await Promise.allSettled(
+        missingPushTargets.map(async (member) => {
+          try {
+            const tokenSnap = await getDocs(this.pushTokensCol(member.uid));
+            member.pushTokenCount = tokenSnap.size;
+            if (member.pushEnabled === undefined) {
+              member.pushEnabled = tokenSnap.size > 0;
+            }
+          } catch {
+            // ignore individual lookup errors
+          }
+        })
+      );
+    }
+
+    return list;
   }
 
   async saveInfoContent(
@@ -1497,21 +1542,35 @@ export class FirestoreStorageService implements StorageService {
       },
       { merge: true }
     );
+    const tokenCount = await this.getPushTokenCount();
+    await this.syncMemberFeatureStatus({
+      pushEnabled: tokenCount > 0,
+      pushTokenCount: tokenCount,
+    });
   }
 
   async removePushToken(token?: string): Promise<void> {
     if (token) {
       const tokenId = await hashPushToken(token);
       await deleteDoc(doc(this.pushTokensCol(), tokenId));
+      const tokenCount = await this.getPushTokenCount();
+      await this.syncMemberFeatureStatus({
+        pushEnabled: tokenCount > 0,
+        pushTokenCount: tokenCount,
+      });
       return;
     }
     const snap = await getDocs(this.pushTokensCol());
-    if (snap.empty) return;
+    if (snap.empty) {
+      await this.syncMemberFeatureStatus({ pushEnabled: false, pushTokenCount: 0 });
+      return;
+    }
     const batch = writeBatch(this.db);
     for (const d of snap.docs) {
       batch.delete(d.ref);
     }
     await batch.commit();
+    await this.syncMemberFeatureStatus({ pushEnabled: false, pushTokenCount: 0 });
   }
 
   async getPushTokenCount(): Promise<number> {
