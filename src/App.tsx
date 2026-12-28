@@ -21,7 +21,6 @@ import {
   RefreshCw,
   RotateCcw,
   Share,
-  ShieldCheck,
   Smartphone,
   Sun,
   Trash2,
@@ -1228,7 +1227,9 @@ export function App() {
       setCarrierLines([]);
       setMvnoLines([]);
       setPinGate('none');
-      setActiveTab((prev) => (prev === 'admin' || prev === 'mypage' ? 'dashboard' : prev));
+      setActiveTab((prev) =>
+        prev === 'notices' || prev === 'guide' || prev === 'about' ? prev : 'dashboard'
+      );
       setIsLoaded(true);
       return;
     }
@@ -4053,7 +4054,59 @@ export function App() {
               데이터를 불러오는 중입니다...
             </div>
           ) : activeTab === 'about' ? (
-            <AboutView onBack={handleNavigateBack} onNavigate={handleSelectTab} />
+            <AboutView
+              onBack={handleNavigateBack}
+              onNavigate={handleSelectTab}
+              loginSlot={
+                firebaseReady && !user ? (
+                  <div className="w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-7 text-center flex flex-col items-center justify-center shadow-sm">
+                    <div className="w-full max-w-sm space-y-5">
+                      <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto">
+                        <Phone className="w-7 h-7" />
+                      </div>
+                      <div className="space-y-2">
+                        <h2 className="text-xl font-bold text-slate-100">로그인이 필요합니다</h2>
+                        <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                          회선 정보와 페이백 내역 보호를 위해 로그인 상태에서만 데이터가
+                          표시됩니다. Google 계정으로 로그인하여 안전하게 관리하세요.
+                        </p>
+                      </div>
+                      <div className="space-y-2.5 pt-1">
+                        <button
+                          type="button"
+                          disabled={signingIn}
+                          onClick={handleGoogleSignInClick}
+                          className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold bg-white text-gray-900 border border-slate-700 hover:bg-gray-100 disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-sm"
+                        >
+                          <GoogleLogoIcon className="w-4 h-4" />
+                          {signingIn ? 'Google 로그인 진행 중...' : 'Google 계정으로 로그인'}
+                        </button>
+                        {authError && (
+                          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-left space-y-2">
+                            <p className="text-xs text-rose-300 leading-relaxed break-words">
+                              {authError}
+                            </p>
+                            {canRetryWithRedirect && (
+                              <button
+                                type="button"
+                                disabled={signingIn}
+                                onClick={() => void signInWithGoogleRedirect()}
+                                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/30 disabled:opacity-50 transition-colors"
+                              >
+                                리다이렉트 방식으로 로그인 다시 시도
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        <p className="text-[11px] text-slate-500">
+                          Google 계정별로 회선 데이터가 분리되어 안전하게 저장됩니다.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : undefined
+              }
+            />
           ) : activeTab === 'notices' ? (
             <NoticesView
               onBack={handleNavigateBack}
@@ -4093,12 +4146,15 @@ export function App() {
               onShowToast={showToast}
             />
           ) : firebaseReady && !user ? (
-            <div className="w-full space-y-5">
-              <InfoPreview onNavigate={handleSelectTab} contentItems={managedContent} />
-
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                {/* 로그인 카드 */}
-                <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-7 text-center flex flex-col items-center justify-center shadow-sm">
+            <AboutView
+              onBack={handleNavigateBack}
+              onNavigate={handleSelectTab}
+              showBackButton={false}
+              infoPreviewSlot={
+                <InfoPreview onNavigate={handleSelectTab} contentItems={managedContent} />
+              }
+              loginSlot={
+                <div className="w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-7 text-center flex flex-col items-center justify-center shadow-sm">
                   <div className="w-full max-w-sm space-y-5">
                     <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto">
                       <Phone className="w-7 h-7" />
@@ -4143,112 +4199,8 @@ export function App() {
                     </div>
                   </div>
                 </div>
-
-                {/* 간단한 이용 가이드 */}
-                <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-center space-y-4">
-                  <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300">
-                      <ShieldCheck className="w-4 h-4" />
-                    </span>
-                    간단한 이용 가이드
-                  </h3>
-                  <ol className="space-y-3 text-xs sm:text-sm text-slate-400 leading-relaxed">
-                    <li className="flex items-start gap-2.5">
-                      <span className="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 text-[11px] font-bold inline-flex items-center justify-center shrink-0 mt-0.5">
-                        1
-                      </span>
-                      <span>
-                        <strong className="text-slate-200">Google 로그인 &amp; PIN 설정:</strong>{' '}
-                        로그인 후 최초 1회 본인만 사용할 6자리 보안 PIN을 설정합니다.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 text-[11px] font-bold inline-flex items-center justify-center shrink-0 mt-0.5">
-                        2
-                      </span>
-                      <span>
-                        <strong className="text-slate-200">회선 등록:</strong> 일반 약정 또는
-                        쌀먹 회선을 등록하며, 비슷한 조건은{' '}
-                        <strong className="text-slate-200">복사</strong>로 빠르게 추가할 수 있습니다.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 text-[11px] font-bold inline-flex items-center justify-center shrink-0 mt-0.5">
-                        3
-                      </span>
-                      <span>
-                        <strong className="text-slate-200">일정 · 페이백 &amp; 마이페이지:</strong>{' '}
-                        대시보드에서 일반(30일 이내)·페이백(7일 이내) 임박 일정을 확인하고,{' '}
-                        <strong className="text-slate-200">마이페이지</strong>에서 보안 잠금과 JSON
-                        백업을 관리하세요.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 text-[11px] font-bold inline-flex items-center justify-center shrink-0 mt-0.5">
-                        4
-                      </span>
-                      <span>
-                        <strong className="text-slate-200">앱처럼 사용(PWA):</strong> 모바일
-                        브라우저 메뉴에서{' '}
-                        <strong className="text-slate-200">홈 화면에 추가 / 앱 설치</strong>를
-                        하면 전체 화면 앱으로 바로 실행됩니다.
-                      </span>
-                    </li>
-                  </ol>
-                </div>
-              </div>
-
-              {/* 회선 매니저 주요 기능 */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                    <LayoutDashboard className="w-4 h-4 text-indigo-400 shrink-0" />
-                    회선 매니저 주요 기능
-                  </h3>
-                  <a
-                    href="/about"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleSelectTab('about');
-                    }}
-                    className="text-xs font-semibold text-indigo-300 hover:text-indigo-200 shrink-0"
-                  >
-                    자세히 보기 →
-                  </a>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                  <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/90 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-100">
-                      <Smartphone className="w-4 h-4 text-indigo-400 shrink-0" />
-                      약정 회선 관리
-                    </div>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      의무유지·요금제 하향일 D-Day, 부가서비스·예상 위약금·순 유지비를 자동
-                      계산합니다.
-                    </p>
-                  </div>
-                  <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/90 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-100">
-                      <Coins className="w-4 h-4 text-emerald-400 shrink-0" />
-                      쌀먹 · 페이백 결산
-                    </div>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      가입일 일할 청구요금과 공휴일 보정 페이백 일정, 월별 순 현금흐름을
-                      정리합니다.
-                    </p>
-                  </div>
-                  <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/90 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-100">
-                      <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0" />
-                      보안 · 마스킹 공유
-                    </div>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      6자리 PIN 암호화, 전화번호 자동 마스킹 이미지 공유 및 JSON 백업을 지원합니다.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
+              }
+            />
           ) : user && pinGate !== 'none' ? (
             <PinLockScreen
               mode={pinGate}

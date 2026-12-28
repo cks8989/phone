@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,6 +19,9 @@ import type { ActiveTab } from './DashboardView';
 interface AboutViewProps {
   onBack: () => void;
   onNavigate?: (tab: ActiveTab) => void;
+  showBackButton?: boolean;
+  loginSlot?: ReactNode;
+  infoPreviewSlot?: ReactNode;
 }
 
 const CORE_FEATURES = [
@@ -90,67 +94,94 @@ const FAQ_ITEMS = [
   },
 ];
 
-export function AboutView({ onBack, onNavigate }: AboutViewProps) {
+export function AboutView({
+  onBack,
+  onNavigate,
+  showBackButton = true,
+  loginSlot,
+  infoPreviewSlot,
+}: AboutViewProps) {
+  const heroCard = (
+    <header className="rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/15 via-slate-900 to-emerald-500/10 p-5 sm:p-8 flex flex-col justify-center">
+      <div className="flex items-start gap-3.5">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/20 text-indigo-300">
+          <Smartphone className="h-6 w-6" />
+        </div>
+        <div className="space-y-2">
+          <span className="inline-flex items-center gap-1 rounded-full border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-300">
+            핸드폰 &amp; 알뜰폰(쌀먹) 회선 관리 서비스
+          </span>
+          <h1 className="text-xl font-bold text-slate-100 sm:text-2xl">
+            회선 매니저 — 약정 일정과 페이백을 한눈에
+          </h1>
+          <p className="max-w-3xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+            여러 개의 휴대폰 약정 회선과 알뜰폰(쌀먹) 회선을 운영하다 보면 요금제 하향일,
+            의무유지 기간, 공휴일이 낀 페이백 지급일을 놓치기 쉽습니다. 회선 매니저는 복잡한
+            일정 계산과 월별 수익 정산, 오전 8시 알림과 6자리 PIN 보안을 한 화면에 통합해
+            제공하는 모바일 최적화 웹·PWA 서비스입니다.
+          </p>
+        </div>
+      </div>
+    </header>
+  );
+
   return (
     <article className="w-full space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-slate-100"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          돌아가기
-        </button>
-        <nav aria-label="관련 안내 페이지" className="flex items-center gap-2">
-          <a
-            href="/guide"
-            onClick={(e) => {
-              if (!onNavigate) return;
-              e.preventDefault();
-              onNavigate('guide');
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
-          >
-            <BookOpen className="h-3.5 w-3.5 text-emerald-400" />
-            이용가이드
-          </a>
-          <a
-            href="/notice"
-            onClick={(e) => {
-              if (!onNavigate) return;
-              e.preventDefault();
-              onNavigate('notices');
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
-          >
-            <Bell className="h-3.5 w-3.5 text-indigo-400" />
-            공지사항
-          </a>
-        </nav>
-      </div>
-
-      <header className="rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/15 via-slate-900 to-emerald-500/10 p-5 sm:p-8">
-        <div className="flex items-start gap-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/20 text-indigo-300">
-            <Smartphone className="h-6 w-6" />
-          </div>
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-300">
-              핸드폰 &amp; 알뜰폰(쌀먹) 회선 관리 서비스
-            </span>
-            <h1 className="text-xl font-bold text-slate-100 sm:text-2xl">
-              회선 매니저 — 약정 일정과 페이백을 한눈에
-            </h1>
-            <p className="max-w-3xl text-xs leading-relaxed text-slate-300 sm:text-sm">
-              여러 개의 휴대폰 약정 회선과 알뜰폰(쌀먹) 회선을 운영하다 보면 요금제 하향일,
-              의무유지 기간, 공휴일이 낀 페이백 지급일을 놓치기 쉽습니다. 회선 매니저는 복잡한
-              일정 계산과 월별 수익 정산, 오전 8시 알림과 6자리 PIN 보안을 한 화면에 통합해
-              제공하는 모바일 최적화 웹·PWA 서비스입니다.
-            </p>
-          </div>
+      {(showBackButton || onNavigate) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {showBackButton ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-slate-100"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              돌아가기
+            </button>
+          ) : (
+            <div className="text-xs font-semibold text-slate-400">
+              로그인 후 내 회선 데이터와 일정 알림을 이용할 수 있습니다
+            </div>
+          )}
+          <nav aria-label="관련 안내 페이지" className="flex items-center gap-2">
+            <a
+              href="/guide"
+              onClick={(e) => {
+                if (!onNavigate) return;
+                e.preventDefault();
+                onNavigate('guide');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-emerald-400" />
+              이용가이드
+            </a>
+            <a
+              href="/notice"
+              onClick={(e) => {
+                if (!onNavigate) return;
+                e.preventDefault();
+                onNavigate('notices');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+            >
+              <Bell className="h-3.5 w-3.5 text-indigo-400" />
+              공지사항
+            </a>
+          </nav>
         </div>
-      </header>
+      )}
+
+      {loginSlot ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div className="lg:col-span-7 flex">{heroCard}</div>
+          <div className="lg:col-span-5 flex">{loginSlot}</div>
+        </div>
+      ) : (
+        heroCard
+      )}
+
+      {infoPreviewSlot}
 
       <section className="grid gap-4 md:grid-cols-2" aria-label="주요 기능 소개">
         {CORE_FEATURES.map((feature) => {
@@ -255,11 +286,15 @@ export function AboutView({ onBack, onNavigate }: AboutViewProps) {
             onClick={(e) => {
               if (!onNavigate) return;
               e.preventDefault();
-              onNavigate('dashboard');
+              if (loginSlot) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else {
+                onNavigate('dashboard');
+              }
             }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
           >
-            시작하기
+            {loginSlot ? '위로 가서 로그인하기' : '시작하기'}
             <ArrowRight className="h-3.5 w-3.5" />
           </a>
           <a
