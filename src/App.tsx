@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowUp,
   Bell,
   BookOpen,
@@ -90,9 +91,11 @@ import {
 } from './utils/scheduleAlerts';
 import {
   PushInboxRecord,
+  PushResetNotice,
   consumeSwPushInbox,
   getLocalPushEnabled,
   getPushVapidKey,
+  getStoredPushResetNotice,
   getStoredPushToken,
   isAndroidDevice,
   isInAppBrowser,
@@ -104,6 +107,7 @@ import {
   registerDeviceFcmToken,
   saveLocalPushInbox,
   setLocalPushEnabled,
+  setStoredPushResetNotice,
   setStoredPushToken,
   subscribeForegroundFcmMessages,
   unregisterDeviceFcmToken,
@@ -304,6 +308,12 @@ export function App() {
   );
   const [pushToggling, setPushToggling] = useState(false);
   const [pushStatusHint, setPushStatusHint] = useState<string | null>(null);
+  const [pushResetNotice, setPushResetNotice] = useState<PushResetNotice | null>(() =>
+    getStoredPushResetNotice(userUid)
+  );
+  const [pushAuditNonce, setPushAuditNonce] = useState(0);
+  const skipPushAuditUntilRef = useRef<number>(0);
+  const lastPushAuditTriggerAtRef = useRef<number>(0);
   const [canBiometricUnlock, setCanBiometricUnlock] = useState(false);
   const [autoPromptBiometric, setAutoPromptBiometric] = useState(false);
   const [isCheckingBiometricVersion, setIsCheckingBiometricVersion] = useState(false);
@@ -1259,6 +1269,20 @@ export function App() {
         };
       });
 
+    const pushResetNotifications: AppNotificationItem[] = pushResetNotice
+      ? [
+          {
+            key: `push_reset_${pushResetNotice.detectedAt}`,
+            category: 'push_reset',
+            badgeLabel: '푸시 재설정',
+            title: '푸시 알림 재설정이 필요합니다',
+            content: `${pushResetNotice.reason} 눌러서 마이페이지로 이동해 다시 켜 주세요.`,
+            timestamp: pushResetNotice.detectedAt,
+            isRead: seenSet.has(`push_reset_${pushResetNotice.detectedAt}`),
+          },
+        ]
+      : [];
+
     const contentNotifications: AppNotificationItem[] = managedContent
       .filter((item) => item.notifyUsers && item.notificationAt)
       .map((item) => {
@@ -1292,6 +1316,7 @@ export function App() {
         };
       });
       return [
+        ...pushResetNotifications,
         ...pushNotifications,
         ...scheduleNotifications,
         ...contentNotifications,
@@ -1321,6 +1346,7 @@ export function App() {
         };
       });
     return [
+      ...pushResetNotifications,
       ...pushNotifications,
       ...scheduleNotifications,
       ...contentNotifications,
@@ -1333,6 +1359,7 @@ export function App() {
     user,
     isPinUnlocked,
     isAdmin,
+    pushResetNotice,
     pushInboxItems,
     scheduleAlertSummary,
     feedbackReports,
@@ -1493,9 +1520,21 @@ export function App() {
     }
   };
 
+  const updatePushResetNotice = (
+    uid: string | null | undefined,
+    notice: PushResetNotice | null
+  ) => {
+    setPushResetNotice(notice);
+    setStoredPushResetNotice(uid, notice);
+  };
+
   const handleSelectNotification = (item: AppNotificationItem) => {
     setIsMobileMenuOpen(false);
-    if (item.category === 'schedule_alert' || item.category === 'push_alert') {
+    if (item.category === 'push_reset') {
+      setIsNotificationOpen(false);
+      handleSelectTab('mypage');
+      showToast('마이페이지 → 보안 관리에서 백그라운드 푸시 알림을 다시 켜 주세요.');
+    } else if (item.category === 'schedule_alert' || item.category === 'push_alert') {
       setSelectedScheduleAlert(item);
     } else if (item.category === 'info_content' && item.contentType) {
       setIsNotificationOpen(false);
@@ -1569,6 +1608,7 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     setPushEnabled(getLocalPushEnabled(userUid));
+    setPushResetNotice(getStoredPushResetNotice(userUid));
     setPushStatusHint(null);
 
     const androidDevice = isAndroidDevice();
@@ -1619,6 +1659,13 @@ export function App() {
       }
 
       if (Notification.permission === 'denied') {
+        if (userUid && getLocalPushEnabled(userUid)) {
+          updatePushResetNotice(userUid, {
+            reason:
+              '브라우저 사이트 알림 권한이 차단되어 푸시 알림을 받을 수 없습니다. 알림 허용 후 다시 켜 주세요.',
+            detectedAt: new Date().toISOString(),
+          });
+        }
         setPushEnabled(false);
         if (userUid) setLocalPushEnabled(userUid, false);
         setPushStatusHint(
@@ -1686,6 +1733,11 @@ export function App() {
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         drainSwInbox();
+        const now = Date.now();
+        if (now - lastPushAuditTriggerAtRef.current >= 5 * 60_000) {
+          lastPushAuditTriggerAtRef.current = now;
+          setPushAuditNonce((prev) => prev + 1);
+        }
       }
     };
 
@@ -1826,13 +1878,81 @@ export function App() {
       void (async () => {
         try {
           if (pushEnabled) {
-            if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            const shouldAuditToken = Date.now() >= skipPushAuditUntilRef.current;
+            const storedToken = getStoredPushToken(userUid);
+            const tokenStatus = shouldAuditToken
+              ? await storageService.checkPushTokenStatus(storedToken)
+              : { verified: false, tokenCount: 0, hasStoredToken: true };
+
+            if (cancelled) return;
+
+            const hasServerToken = Boolean(storedToken && tokenStatus.hasStoredToken);
+            const hasBrowserPermission = isAndroidDevice()
+              ? typeof Notification === 'undefined' || Notification.permission !== 'denied'
+              : typeof Notification !== 'undefined' && Notification.permission === 'granted';
+
+            if (
+              tokenStatus.verified &&
+              (!hasServerToken || !hasBrowserPermission || tokenStatus.tokenCount === 0)
+            ) {
+              let recovered = false;
+              if (
+                typeof Notification !== 'undefined' &&
+                Notification.permission === 'granted'
+              ) {
+                const res = await registerDeviceFcmToken({ requestPermission: false });
+                if (!cancelled && res.status === 'success') {
+                  setStoredPushToken(userUid, res.token);
+                  await storageService.savePushToken(res.token);
+                  updatePushResetNotice(userUid, null);
+                  recovered = true;
+                }
+              }
+
+              if (!recovered && !cancelled) {
+                const reason =
+                  typeof Notification !== 'undefined' && Notification.permission === 'denied'
+                    ? '브라우저 또는 기기의 알림 권한이 차단되어 푸시 알림을 받을 수 없습니다. 알림 허용 후 다시 켜 주세요.'
+                    : storedToken && !tokenStatus.hasStoredToken
+                      ? '이 기기의 푸시 토큰이 서버에서 삭제되었거나 만료되었습니다. 푸시 알림을 다시 설정해 주세요.'
+                      : '이 기기에 등록된 유효한 푸시 토큰이 없습니다. 푸시 알림을 다시 설정해 주세요.';
+
+                setStoredPushToken(userUid, null);
+                setLocalPushEnabled(userUid, false);
+                setPushEnabled(false);
+                updatePushResetNotice(userUid, {
+                  reason,
+                  detectedAt: new Date().toISOString(),
+                });
+                await storageService.syncMemberFeatureStatus({
+                  biometricEnabled: hasBiometricCredential(userUid),
+                  pushEnabled: tokenStatus.tokenCount > 0,
+                  pushTokenCount: tokenStatus.tokenCount,
+                });
+                if (tokenStatus.tokenCount === 0) {
+                  await storageService.syncScheduledPushAlerts({}, false);
+                } else {
+                  const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
+                  await storageService.syncScheduledPushAlerts(dateMap, true);
+                }
+                showToast('푸시 토큰이 삭제·만료되어 알림 재설정이 필요합니다.');
+                return;
+              }
+            } else if (
+              typeof Notification !== 'undefined' &&
+              Notification.permission === 'granted'
+            ) {
               const res = await registerDeviceFcmToken({ requestPermission: false });
               if (!cancelled && res.status === 'success') {
                 setStoredPushToken(userUid, res.token);
                 await storageService.savePushToken(res.token);
               }
             }
+
+            if (pushResetNotice && (!tokenStatus.verified || hasServerToken)) {
+              updatePushResetNotice(userUid, null);
+            }
+
             const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
             if (!cancelled) {
               await storageService.syncScheduledPushAlerts(dateMap, true);
@@ -1857,7 +1977,7 @@ export function App() {
             const tokenCount = await storageService.getPushTokenCount();
             await storageService.syncMemberFeatureStatus({
               biometricEnabled: hasBiometricCredential(userUid),
-              pushEnabled: true,
+              pushEnabled: tokenCount > 0 || isAndroidDevice(),
               pushTokenCount: tokenCount,
             });
           }
@@ -1880,6 +2000,7 @@ export function App() {
     biometricEnabled,
     carrierLines,
     mvnoLines,
+    pushAuditNonce,
   ]);
 
   useEffect(() => {
@@ -2136,6 +2257,7 @@ export function App() {
         setLocalPushEnabled(user.uid, false);
         setPushEnabled(false);
         setPushStatusHint(null);
+        updatePushResetNotice(user.uid, null);
         const remaining = await storageService.getPushTokenCount();
         await storageService.syncMemberFeatureStatus({
           pushEnabled: remaining > 0,
@@ -2168,9 +2290,11 @@ export function App() {
 
       if (reg.status !== 'success') {
         if (androidDevice) {
+          skipPushAuditUntilRef.current = Date.now() + 60_000;
           setLocalPushEnabled(user.uid, true);
           setPushEnabled(true);
           setPushStatusHint(null);
+          updatePushResetNotice(user.uid, null);
           const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
           await storageService.syncScheduledPushAlerts(dateMap, true).catch(() => {});
           const tokenCount = await storageService.getPushTokenCount();
@@ -2191,14 +2315,17 @@ export function App() {
       setLocalPushEnabled(user.uid, true);
       setPushEnabled(true);
       setPushStatusHint(null);
+      updatePushResetNotice(user.uid, null);
       const dateMap = buildPushScheduleDateMap({ carrierLines, mvnoLines });
       await storageService.syncScheduledPushAlerts(dateMap, true);
       showToast('백그라운드 푸시 알림이 등록되었습니다.');
     } catch (err) {
       if (isAndroidDevice()) {
+        skipPushAuditUntilRef.current = Date.now() + 60_000;
         setLocalPushEnabled(user.uid, true);
         setPushEnabled(true);
         setPushStatusHint(null);
+        updatePushResetNotice(user.uid, null);
         showToast('백그라운드 푸시 알림이 켜졌습니다.');
       } else {
         showToast(
@@ -2207,6 +2334,17 @@ export function App() {
       }
     } finally {
       setPushToggling(false);
+    }
+  };
+
+  const handleResetPushFromBanner = async () => {
+    if (isAndroidDevice()) {
+      handleSelectTab('mypage');
+      return;
+    }
+    await handleTogglePushNotifications();
+    if (user?.uid && !getLocalPushEnabled(user.uid)) {
+      handleSelectTab('mypage');
     }
   };
 
@@ -3698,6 +3836,47 @@ export function App() {
             />
           ) : (
             <>
+              {pushResetNotice && !pushEnabled && (
+                <div className="mb-4 rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-slate-900 p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="p-2 rounded-xl bg-amber-500/20 text-amber-300 shrink-0">
+                      <AlertTriangle className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                          푸시 재설정 필요
+                        </span>
+                        <span className="text-xs sm:text-sm font-bold text-slate-100">
+                          푸시 알림 토큰이 삭제·만료되었습니다
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                        {pushResetNotice.reason}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                    <button
+                      type="button"
+                      disabled={pushToggling}
+                      onClick={() => void handleResetPushFromBanner()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:opacity-50 transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      {pushToggling ? '재설정 중...' : '지금 재설정'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updatePushResetNotice(userUid, null)}
+                      className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                    >
+                      확인
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {unreadScheduleNotifications.length > 0 &&
                 latestUnreadScheduleKey !== bannerDismissedForKey && (
                   <div className="mb-4 rounded-2xl border border-emerald-500/35 bg-gradient-to-r from-emerald-500/15 via-indigo-500/10 to-slate-900 p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3812,11 +3991,13 @@ export function App() {
                   pushEnabled={pushEnabled}
                   pushToggling={pushToggling}
                   pushStatusHint={pushStatusHint}
+                  pushResetNotice={pushResetNotice}
                   isSubmittingPinAction={pinSubmitting}
                   onOpenChangePin={() => setIsChangePinModalOpen(true)}
                   onToggleAutoPinLock={handleToggleAutoPinLock}
                   onToggleBiometric={handleToggleBiometric}
                   onTogglePushNotifications={handleTogglePushNotifications}
+                  onDismissPushResetNotice={() => updatePushResetNotice(userUid, null)}
                   onExportJSON={handleExportJSON}
                   onImportClick={handleImportClick}
                   pendingBackupRestore={pendingBackupRestore}

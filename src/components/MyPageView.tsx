@@ -19,7 +19,7 @@ import {
 import type { User } from 'firebase/auth';
 import { BackupPayload } from '../types/line';
 import { EncryptedBackupPayload, isValidSixDigitPin } from '../utils/crypto';
-import { isAndroidDevice, isIosDevice } from '../services/push';
+import { PushResetNotice, isAndroidDevice, isIosDevice } from '../services/push';
 import { Modal } from './common/Modal';
 
 export interface PendingBackupRestore {
@@ -45,12 +45,14 @@ interface MyPageViewProps {
   pushEnabled: boolean;
   pushToggling: boolean;
   pushStatusHint?: string | null;
+  pushResetNotice?: PushResetNotice | null;
   isSubmittingPinAction: boolean;
   pendingBackupRestore: PendingBackupRestore | null;
   onOpenChangePin: () => void;
   onToggleAutoPinLock: (pin?: string) => Promise<void>;
   onToggleBiometric: (pin?: string) => Promise<void>;
   onTogglePushNotifications: () => Promise<void>;
+  onDismissPushResetNotice?: () => void;
   onExportJSON: (pin: string) => Promise<void>;
   onImportClick: () => void;
   onConfirmRestoreBackup: (currentPin: string, backupFilePin?: string) => Promise<void>;
@@ -78,12 +80,14 @@ export function MyPageView({
   pushEnabled,
   pushToggling,
   pushStatusHint = null,
+  pushResetNotice = null,
   isSubmittingPinAction,
   pendingBackupRestore,
   onOpenChangePin,
   onToggleAutoPinLock,
   onToggleBiometric,
   onTogglePushNotifications,
+  onDismissPushResetNotice,
   onExportJSON,
   onImportClick,
   onConfirmRestoreBackup,
@@ -610,6 +614,50 @@ export function MyPageView({
                     * 주의: Chrome 브라우저나 Chrome 브라우저로 설치한 앱만 가능하며, 설정에서
                     Chrome 또는 회선 매니저 앱의 알림을 허용해야 합니다.
                   </p>
+                )}
+
+                {!pushEnabled && pushResetNotice && (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-2">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                      <div className="space-y-1 min-w-0">
+                        <div className="text-xs font-bold text-amber-200">
+                          푸시 알림 토큰이 삭제·만료되어 재설정이 필요합니다
+                        </div>
+                        <p className="text-[11px] text-amber-200/85 leading-relaxed">
+                          {pushResetNotice.reason}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap pl-6">
+                      {pushSupported && (
+                        <button
+                          type="button"
+                          disabled={pushToggling}
+                          onClick={() => {
+                            if (isAndroidDevice()) {
+                              setIsAndroidPushConfirmOpen(true);
+                              return;
+                            }
+                            void onTogglePushNotifications();
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:opacity-50 transition-colors"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          푸시 알림 다시 켜기
+                        </button>
+                      )}
+                      {onDismissPushResetNotice && (
+                        <button
+                          type="button"
+                          onClick={onDismissPushResetNotice}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                        >
+                          닫기
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 )}
 
                 {!pushEnabled && pushStatusHint && !isIosDevice() && !isAndroidDevice() && (

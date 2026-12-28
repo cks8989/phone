@@ -6,6 +6,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   onSnapshot,
   query,
   serverTimestamp,
@@ -1587,6 +1588,35 @@ export class FirestoreStorageService implements StorageService {
       return snap.size;
     } catch {
       return 0;
+    }
+  }
+
+  /**
+   * 서버 기준으로 현재 기기의 푸시 토큰 존재 여부 및 전체 토큰 수를 조회합니다.
+   * 오프라인이거나 서버 조회에 실패하면 verified: false를 반환해 오탐을 방지합니다.
+   */
+  async checkPushTokenStatus(storedToken?: string | null): Promise<{
+    verified: boolean;
+    tokenCount: number;
+    hasStoredToken: boolean;
+  }> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { verified: false, tokenCount: 0, hasStoredToken: true };
+    }
+    try {
+      const snap = await getDocsFromServer(this.pushTokensCol());
+      let hasStoredToken = false;
+      if (storedToken) {
+        const tokenId = await hashPushToken(storedToken);
+        hasStoredToken = snap.docs.some((d) => d.id === tokenId);
+      }
+      return {
+        verified: true,
+        tokenCount: snap.size,
+        hasStoredToken,
+      };
+    } catch {
+      return { verified: false, tokenCount: 0, hasStoredToken: true };
     }
   }
 

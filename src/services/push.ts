@@ -3,6 +3,12 @@ import { getFirebaseApp } from './firebase';
 
 const PUSH_ENABLED_PREFIX = 'phone_manage_push_enabled_v1_';
 const PUSH_TOKEN_PREFIX = 'phone_manage_push_token_v1_';
+const PUSH_RESET_NOTICE_PREFIX = 'phone_manage_push_reset_notice_v1_';
+
+export interface PushResetNotice {
+  reason: string;
+  detectedAt: string;
+}
 
 export function getPushVapidKey(): string | null {
   const key = import.meta.env.VITE_FIREBASE_VAPID_KEY?.trim();
@@ -525,4 +531,44 @@ export async function hashPushToken(token: string): Promise<string> {
     .slice(0, 16)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+export function getStoredPushResetNotice(uid?: string | null): PushResetNotice | null {
+  if (typeof window === 'undefined' || !uid) return null;
+  try {
+    const raw = window.localStorage.getItem(`${PUSH_RESET_NOTICE_PREFIX}${uid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PushResetNotice>;
+    if (!parsed || typeof parsed.reason !== 'string' || !parsed.reason.trim()) {
+      return null;
+    }
+    return {
+      reason: parsed.reason.trim(),
+      detectedAt:
+        typeof parsed.detectedAt === 'string' && parsed.detectedAt
+          ? parsed.detectedAt
+          : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredPushResetNotice(
+  uid: string | null | undefined,
+  notice: PushResetNotice | null
+): void {
+  if (typeof window === 'undefined' || !uid) return;
+  try {
+    if (notice && notice.reason.trim()) {
+      window.localStorage.setItem(
+        `${PUSH_RESET_NOTICE_PREFIX}${uid}`,
+        JSON.stringify(notice)
+      );
+    } else {
+      window.localStorage.removeItem(`${PUSH_RESET_NOTICE_PREFIX}${uid}`);
+    }
+  } catch {
+    // ignore
+  }
 }
