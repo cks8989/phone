@@ -104,6 +104,10 @@ export function registerNavigationOverlay(input: {
   };
 }
 
+export function hasActiveNavigationOverlay(): boolean {
+  return activeOverlays.length > 0;
+}
+
 export function canNavigateBack(): boolean {
   return activeOverlays.length > 0 || pastStack.length > 0;
 }

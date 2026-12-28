@@ -17,6 +17,7 @@ import {
   MessageSquarePlus,
   Moon,
   Phone,
+  RefreshCw,
   RotateCcw,
   Share,
   ShieldCheck,
@@ -139,6 +140,7 @@ import {
   canNavigateBack,
   canNavigateForward,
   clearNavigationHistory,
+  hasActiveNavigationOverlay,
   navigateBack,
   navigateForward,
   recordNavigationTabTransition,
@@ -354,6 +356,12 @@ export function App() {
     progress: number;
     ready: boolean;
   } | null>(null);
+  const [pullRefreshState, setPullRefreshState] = useState<{
+    distance: number;
+    ready: boolean;
+    refreshing: boolean;
+  } | null>(null);
+  const isPullRefreshingRef = useRef(false);
 
   const isPinUnlocked =
     !user ||
@@ -991,6 +999,171 @@ export function App() {
       window.removeEventListener('touchcancel', handleTouchCancel);
     };
   }, [isLoaded, user, pinGate]);
+
+  useEffect(() => {
+    let tracker: {
+      startX: number;
+      startY: number;
+      locked: 'pending' | 'pull' | 'ignore';
+      lastDamped: number;
+    } | null = null;
+
+    const shouldIgnorePullTarget = (target: EventTarget | null): boolean => {
+      let node = target instanceof HTMLElement ? target : null;
+      while (node && node !== document.body && node !== document.documentElement) {
+        if (node.dataset?.noPullRefresh === 'true' || node.draggable) {
+          return true;
+        }
+        const tag = node.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          tag === 'OPTION' ||
+          node.isContentEditable
+        ) {
+          return true;
+        }
+        if (node.scrollTop > 0) {
+          return true;
+        }
+        if (node.scrollHeight > node.clientHeight + 4) {
+          const style = window.getComputedStyle(node);
+          if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+            return true;
+          }
+        }
+        node = node.parentElement;
+      }
+      return false;
+    };
+
+    const triggerPullRefresh = async () => {
+      if (isPullRefreshingRef.current) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setPullRefreshState(null);
+        showToast('오프라인 상태에서는 새로고침할 수 없습니다.');
+        return;
+      }
+      isPullRefreshingRef.current = true;
+      setPullRefreshState({ distance: 56, ready: true, refreshing: true });
+      try {
+        const latestVersion = await fetchServerAppVersion(2500).catch(() => null);
+        if (latestVersion && latestVersion !== APP_VERSION) {
+          const reloaded = await reloadWithCacheBust(latestVersion, { bypassGuard: true });
+          if (reloaded) return;
+        }
+        window.location.reload();
+      } catch {
+        window.location.reload();
+      }
+    };
+
+    const handlePullTouchStart = (e: TouchEvent) => {
+      if (isPullRefreshingRef.current) return;
+      if (e.touches.length !== 1) {
+        tracker = null;
+        return;
+      }
+      if (window.scrollY > 1 || hasActiveNavigationOverlay()) {
+        tracker = null;
+        return;
+      }
+      if (shouldIgnorePullTarget(e.target)) {
+        tracker = null;
+        return;
+      }
+      const touch = e.touches[0];
+      tracker = {
+        startX: touch.clientX,
+        startY: touch.clientY,
+        locked: 'pending',
+        lastDamped: 0,
+      };
+    };
+
+    const handlePullTouchMove = (e: TouchEvent) => {
+      if (!tracker || isPullRefreshingRef.current || e.touches.length !== 1) return;
+      if (tracker.locked === 'ignore') return;
+
+      const touch = e.touches[0];
+      const dx = touch.clientX - tracker.startX;
+      const dy = touch.clientY - tracker.startY;
+      const absDx = Math.abs(dx);
+      const absDy = Math.abs(dy);
+
+      if (tracker.locked === 'pending') {
+        if (absDx < 12 && absDy < 12) return;
+        if (dy <= 0 || absDx > absDy * 0.85 || window.scrollY > 1) {
+          tracker.locked = 'ignore';
+          setPullRefreshState(null);
+          return;
+        }
+        if (dy > 0 && absDy > absDx * 1.4) {
+          tracker.locked = 'pull';
+        } else {
+          return;
+        }
+      }
+
+      if (dy <= 0) {
+        tracker.lastDamped = 0;
+        setPullRefreshState(null);
+        return;
+      }
+
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+
+      const damped = Math.min(88, Math.round(dy * 0.48));
+      tracker.lastDamped = damped;
+      if (damped < 12) {
+        setPullRefreshState(null);
+        return;
+      }
+      setPullRefreshState({
+        distance: damped,
+        ready: damped >= 52,
+        refreshing: false,
+      });
+    };
+
+    const handlePullTouchEnd = () => {
+      const current = tracker;
+      tracker = null;
+      if (!current || current.locked !== 'pull') {
+        if (!isPullRefreshingRef.current) {
+          setPullRefreshState(null);
+        }
+        return;
+      }
+      if (current.lastDamped >= 52) {
+        void triggerPullRefresh();
+      } else {
+        setPullRefreshState(null);
+      }
+    };
+
+    const handlePullTouchCancel = () => {
+      tracker = null;
+      if (!isPullRefreshingRef.current) {
+        setPullRefreshState(null);
+      }
+    };
+
+    window.addEventListener('touchstart', handlePullTouchStart, { passive: true });
+    window.addEventListener('touchmove', handlePullTouchMove, { passive: false });
+    window.addEventListener('touchend', handlePullTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handlePullTouchCancel, { passive: true });
+
+    return () => {
+      window.removeEventListener('touchstart', handlePullTouchStart);
+      window.removeEventListener('touchmove', handlePullTouchMove);
+      window.removeEventListener('touchend', handlePullTouchEnd);
+      window.removeEventListener('touchcancel', handlePullTouchCancel);
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const headerEl = mobileHeaderRef.current;
@@ -4750,6 +4923,42 @@ export function App() {
           </p>
         </div>
       </Modal>
+
+      {/* 아래로 당겨서 새로고침 시각 안내 */}
+      {pullRefreshState && (
+        <div
+          aria-hidden="true"
+          style={{
+            transform: `translate(-50%, ${Math.max(0, pullRefreshState.distance - 24)}px)`,
+            opacity: pullRefreshState.refreshing
+              ? 1
+              : Math.min(1, 0.25 + pullRefreshState.distance / 52),
+          }}
+          className={`pointer-events-none fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 z-[75] inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-semibold backdrop-blur-md transition-colors ${
+            pullRefreshState.ready || pullRefreshState.refreshing
+              ? 'bg-indigo-600/95 border-indigo-400 text-white shadow-lg shadow-indigo-950/50'
+              : 'bg-slate-900/95 border-slate-700 text-slate-200 shadow-md'
+          }`}
+        >
+          <RefreshCw
+            style={
+              pullRefreshState.refreshing
+                ? undefined
+                : { transform: `rotate(${pullRefreshState.distance * 3.5}deg)` }
+            }
+            className={`w-3.5 h-3.5 shrink-0 ${
+              pullRefreshState.refreshing ? 'animate-spin' : ''
+            }`}
+          />
+          <span>
+            {pullRefreshState.refreshing
+              ? '새로고침 중...'
+              : pullRefreshState.ready
+                ? '놓으면 새로고침'
+                : '당겨서 새로고침'}
+          </span>
+        </div>
+      )}
 
       {/* 스와이프 뒤로가기/앞으로가기 시각 안내 */}
       {swipeIndicator && (
