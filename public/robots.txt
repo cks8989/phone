@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Allow: /about
+Allow: /guide
+Allow: /notice
+
+Sitemap: https://phone.ckeis.com/sitemap.xml

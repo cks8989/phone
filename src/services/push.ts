@@ -161,12 +161,13 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string)
 }
 
 async function getAppServiceWorkerRegistration(): Promise<ServiceWorkerRegistration> {
+  const baseUrl = import.meta.env.BASE_URL || '/';
   let reg =
-    (await navigator.serviceWorker.getRegistration('./')) ||
+    (await navigator.serviceWorker.getRegistration(baseUrl)) ||
     (await navigator.serviceWorker.getRegistration());
   if (!reg) {
     reg = await withTimeout(
-      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }),
+      navigator.serviceWorker.register(`${baseUrl}sw.js`, { updateViaCache: 'none' }),
       8000,
       '서비스 워커 등록 시간이 초과되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.'
     );
@@ -425,7 +426,7 @@ export interface PushInboxRecord {
 
 const PUSH_INBOX_STORAGE_PREFIX = 'phone_manage_push_inbox_v1_';
 const PUSH_INBOX_CACHE_NAME = 'phone-manage-push-inbox-v1';
-const PUSH_INBOX_CACHE_KEY = './__push_inbox.json';
+const PUSH_INBOX_CACHE_KEY = `${import.meta.env.BASE_URL || '/'}__push_inbox.json`;
 const TEST_PUSH_CUTOFF_ISO = '2026-12-26T09:42:00.000Z';
 
 function isPurgedTestPushRecord(item: PushInboxRecord): boolean {

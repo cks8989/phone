@@ -29,6 +29,7 @@ export type ActiveTab =
   | 'mypage'
   | 'notices'
   | 'guide'
+  | 'about'
   | 'feedback'
   | 'admin';
 

@@ -10,6 +10,7 @@ import {
   Cloud,
   Coins,
   Fingerprint,
+  Info,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -164,10 +165,26 @@ import {
 import { FirebaseConfigModal } from './components/FirebaseConfigModal';
 import { NoticesView } from './components/NoticesView';
 import { GuideView } from './components/GuideView';
+import { AboutView } from './components/AboutView';
 import { InfoPreview } from './components/InfoPreview';
 import { InfoContentModal } from './components/InfoContentModal';
 import { Modal } from './components/common/Modal';
 import { usePwaInstall } from './utils/pwaInstall';
+import {
+  applySeoMetadataForTab,
+  getRoutePathForTab,
+  resolvePublicTabFromPathname,
+} from './utils/seoRoutes';
+
+function loadInitialActiveTab(): ActiveTab {
+  if (typeof window !== 'undefined') {
+    const publicTab = resolvePublicTabFromPathname(window.location.pathname);
+    if (publicTab) {
+      return publicTab;
+    }
+  }
+  return loadSavedActiveTab();
+}
 
 function readInitialOpenPushFromUrl(): PushInboxRecord | null {
   if (typeof window === 'undefined') return null;
@@ -195,7 +212,7 @@ function readInitialOpenPushFromUrl(): PushInboxRecord | null {
     ];
     keys.forEach((k) => url.searchParams.delete(k));
     const cleaned = `${url.pathname}${url.search}${url.hash}`;
-    window.history.replaceState(null, '', cleaned || './');
+    window.history.replaceState(null, '', cleaned || '/');
     return record;
   } catch {
     return null;
@@ -259,7 +276,7 @@ export function App() {
     }
   }, [user, storageService]);
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>(() => loadSavedActiveTab());
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => loadInitialActiveTab());
   const [carrierLines, setCarrierLines] = useState<CarrierLine[]>([]);
   const [mvnoLines, setMvnoLines] = useState<MvnoLine[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -778,7 +795,15 @@ export function App() {
 
   useEffect(() => {
     saveActiveTab(activeTab);
+    applySeoMetadataForTab(activeTab);
     resetScrollHeaderTracking(true);
+    if (typeof window !== 'undefined') {
+      const targetPath = getRoutePathForTab(activeTab);
+      if (window.location.pathname !== targetPath) {
+        const nextUrl = `${targetPath}${window.location.search}${window.location.hash}`;
+        window.history.replaceState(window.history.state, '', nextUrl);
+      }
+    }
   }, [activeTab]);
 
   useEffect(() => {
@@ -3632,9 +3657,27 @@ export function App() {
             <div className="px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
               서비스 안내
             </div>
-            <button
-              type="button"
-              onClick={() => handleSelectTab('notices')}
+            <a
+              href="/about"
+              onClick={(e) => {
+                e.preventDefault();
+                handleSelectTab('about');
+              }}
+              className={`w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-colors border ${
+                activeTab === 'about'
+                  ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30 font-semibold'
+                  : 'text-slate-400 border-transparent hover:bg-slate-800/70 hover:text-slate-200'
+              }`}
+            >
+              <Info className="w-4 h-4" />
+              서비스 소개
+            </a>
+            <a
+              href="/notice"
+              onClick={(e) => {
+                e.preventDefault();
+                handleSelectTab('notices');
+              }}
               className={`w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-colors border ${
                 activeTab === 'notices'
                   ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30 font-semibold'
@@ -3643,10 +3686,13 @@ export function App() {
             >
               <Bell className="w-4 h-4" />
               공지사항
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectTab('guide')}
+            </a>
+            <a
+              href="/guide"
+              onClick={(e) => {
+                e.preventDefault();
+                handleSelectTab('guide');
+              }}
               className={`w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-colors border ${
                 activeTab === 'guide'
                   ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30 font-semibold'
@@ -3655,7 +3701,7 @@ export function App() {
             >
               <BookOpen className="w-4 h-4" />
               이용가이드
-            </button>
+            </a>
           </div>
           {isAdmin && isPinUnlocked && (
             <div className="pt-1.5 mt-1.5 border-t border-slate-800 space-y-0.5">
@@ -4006,6 +4052,8 @@ export function App() {
             <div className="py-20 text-center text-sm text-slate-500">
               데이터를 불러오는 중입니다...
             </div>
+          ) : activeTab === 'about' ? (
+            <AboutView onBack={handleNavigateBack} onNavigate={handleSelectTab} />
           ) : activeTab === 'notices' ? (
             <NoticesView
               onBack={handleNavigateBack}
@@ -4152,10 +4200,22 @@ export function App() {
 
               {/* 회선 매니저 주요 기능 */}
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
-                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <LayoutDashboard className="w-4 h-4 text-indigo-400 shrink-0" />
-                  회선 매니저 주요 기능
-                </h3>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                    <LayoutDashboard className="w-4 h-4 text-indigo-400 shrink-0" />
+                    회선 매니저 주요 기능
+                  </h3>
+                  <a
+                    href="/about"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleSelectTab('about');
+                    }}
+                    className="text-xs font-semibold text-indigo-300 hover:text-indigo-200 shrink-0"
+                  >
+                    자세히 보기 →
+                  </a>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                   <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/90 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-100">
@@ -4537,9 +4597,27 @@ export function App() {
                   <BookOpen className="w-3 h-3" />
                   서비스 안내
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
+                <a
+                  href="/about"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setIsMobileMenuOpen(false);
+                    handleSelectTab('about');
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                >
+                  <Info className="w-4 h-4 text-sky-400 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-semibold leading-tight">서비스 소개</div>
+                    <div className="text-[11px] text-slate-500 leading-tight mt-0.5">
+                      주요 기능 · 보안 · FAQ 안내
+                    </div>
+                  </div>
+                </a>
+                <a
+                  href="/notice"
+                  onClick={(e) => {
+                    e.preventDefault();
                     setIsMobileMenuOpen(false);
                     handleSelectTab('notices');
                   }}
@@ -4552,10 +4630,11 @@ export function App() {
                       서비스 및 데이터 안내 확인
                     </div>
                   </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
+                </a>
+                <a
+                  href="/guide"
+                  onClick={(e) => {
+                    e.preventDefault();
                     setIsMobileMenuOpen(false);
                     handleSelectTab('guide');
                   }}
@@ -4568,7 +4647,7 @@ export function App() {
                       페이지별·기능별 사용법 보기
                     </div>
                   </div>
-                </button>
+                </a>
               </div>
 
               {showInstallAppAction && (

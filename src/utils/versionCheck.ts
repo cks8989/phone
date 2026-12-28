@@ -78,7 +78,7 @@ export async function fetchServerAppVersion(timeoutMs = 5000): Promise<string | 
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(`./version.json?_ts=${Date.now()}`, {
+    const response = await fetch(`${import.meta.env.BASE_URL}version.json?_ts=${Date.now()}`, {
       cache: 'no-store',
       signal: controller.signal,
       headers: {
@@ -129,7 +129,7 @@ async function warmFreshHtmlCache(targetVersion: string, timeoutMs = 2500): Prom
       }
     }
 
-    await fetch(`./index.html?_v=${encodeURIComponent(targetVersion)}&_ts=${ts}`, {
+    await fetch(`${import.meta.env.BASE_URL}index.html?_v=${encodeURIComponent(targetVersion)}&_ts=${ts}`, {
       cache: 'no-store',
       signal: controller.signal,
       headers: {
