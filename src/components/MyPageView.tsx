@@ -387,10 +387,6 @@ export function MyPageView({
                   <span className="text-base font-bold text-slate-100 truncate">
                     {user.displayName || 'Google 사용자'}
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                    <ShieldCheck className="w-3 h-3" />
-                    6자리 PIN 종단간 암호화
-                  </span>
                 </div>
                 <div className="text-xs text-slate-300 truncate">{user.email}</div>
                 <div className="text-[11px] text-slate-500 flex items-center gap-1.5">

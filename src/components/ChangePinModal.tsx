@@ -105,8 +105,8 @@ export function ChangePinModal({ isOpen, onClose, onChangePin }: ChangePinModalP
               주의: 변경한 PIN 번호를 잊어버리면 복구할 수 없습니다.
             </div>
             <p className="text-[11px] text-amber-200/80 mt-0.5">
-              종단간 암호화 방식으로 인해 관리자도 분실한 PIN이나 데이터를 복구할 수 없습니다.
-              다른 기기에서 이용 중이었다면 새 PIN으로 다시 잠금 해제해야 합니다.
+              관리자도 분실한 PIN이나 데이터를 복구할 수 없습니다. 다른 기기에서 이용
+              중이었다면 새 PIN으로 다시 잠금 해제해야 합니다.
             </p>
           </div>
         </div>

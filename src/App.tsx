@@ -3344,19 +3344,12 @@ export function App() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
-                {isPinUnlocked ? (
-                  <>
-                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>6자리 PIN 종단간 암호화</span>
-                  </>
-                ) : (
-                  <>
-                    <Cloud className="w-3.5 h-3.5 shrink-0" />
-                    <span>PIN 잠금 대기 중</span>
-                  </>
-                )}
-              </div>
+              {!isPinUnlocked && (
+                <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
+                  <Cloud className="w-3.5 h-3.5 shrink-0" />
+                  <span>PIN 잠금 대기 중</span>
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 {isPinUnlocked && (
@@ -4089,10 +4082,6 @@ export function App() {
                         {user.email}
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 leading-tight">
-                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>6자리 PIN 종단간 암호화 보호</span>
                   </div>
                 </div>
               )}

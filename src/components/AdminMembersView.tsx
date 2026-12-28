@@ -312,8 +312,8 @@ export function AdminMembersView({
         <Lock className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
         <p className="leading-relaxed">
           각 회원의 회선 상세 정보(전화번호·요금·메모 등)는 본인의 6자리 PIN으로 브라우저에서
-          종단간 암호화되어 관리자도 PIN 없이 내용을 확인할 수 없습니다. 관리자는 회원 삭제
-          시 암호화된 문서 자체를 일괄 삭제합니다.
+          암호화되어 관리자도 PIN 없이 내용을 확인할 수 없습니다. 관리자는 회원 삭제 시
+          암호화된 문서 자체를 일괄 삭제합니다.
         </p>
       </div>
 
