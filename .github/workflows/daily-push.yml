@@ -2,8 +2,8 @@ name: Daily Schedule Push Notifications
 
 on:
   schedule:
-    # 00:55 UTC = 09:55 KST (GitHub Actions 큐 지연 감안해 오전 10시대 수신)
-    - cron: '55 0 * * *'
+    # 22:55 UTC = 07:55 KST (매일 오전 8시 일일 알림 백업 스케줄)
+    - cron: '55 22 * * *'
   workflow_dispatch:
     inputs:
       target_date:

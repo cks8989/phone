@@ -89,7 +89,7 @@ export interface CarrierLine {
   // 주의사항 및 메모
   cautionMemo?: string;
 
-  // 당일 일정 앱 내 알림 설정 (기본 true, 시간 기본 '10:00')
+  // 당일 일정 앱 내 알림 설정 (기본 true, 시간 기본 '08:00')
   scheduleAlertEnabled?: boolean;
   scheduleAlertTime?: string; // HH:mm
 
@@ -166,7 +166,7 @@ export interface MvnoLine {
   isPaybackReceived: boolean; // 실제 지급 여부 체크
   memo?: string;
 
-  // 당일 일정 앱 내 알림 설정 (기본 true, 시간 기본 '10:00')
+  // 당일 일정 앱 내 알림 설정 (기본 true, 시간 기본 '08:00')
   scheduleAlertEnabled?: boolean;
   scheduleAlertTime?: string; // HH:mm
 

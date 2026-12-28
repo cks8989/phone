@@ -215,6 +215,87 @@ function patchOutboxDoc_(docUrl, accessToken, fieldsObj, fieldPaths, updateTimeP
   );
 }
 
+function sendFcmBatch_(sa, accessToken, tokenDocs, spec) {
+  var fcmUrl =
+    'https://fcm.googleapis.com/v1/projects/' +
+    encodeURIComponent(sa.project_id) +
+    '/messages:send';
+
+  var successCount = 0;
+  var failureCount = 0;
+  var removedInvalidTokens = 0;
+
+  for (var i = 0; i < tokenDocs.length; i += 50) {
+    var chunk = tokenDocs.slice(i, i + 50);
+    var requests = chunk.map(function (entry) {
+      return {
+        url: fcmUrl,
+        method: 'post',
+        contentType: 'application/json',
+        headers: {
+          Authorization: 'Bearer ' + accessToken,
+        },
+        payload: JSON.stringify({
+          message: {
+            token: entry.token,
+            notification: {
+              title: spec.title,
+              body: spec.body,
+            },
+            webpush: {
+              notification: {
+                icon: 'https://phone.ckeis.com/icon-192.png',
+                badge: 'https://phone.ckeis.com/icon-192.png',
+                tag: spec.tag,
+              },
+              fcm_options: {
+                link: spec.url,
+              },
+            },
+            data: spec.data,
+          },
+        }),
+        muteHttpExceptions: true,
+      };
+    });
+
+    var responses = UrlFetchApp.fetchAll(requests);
+    for (var k = 0; k < responses.length; k++) {
+      var resp = responses[k];
+      var code = resp.getResponseCode();
+      if (code >= 200 && code < 300) {
+        successCount += 1;
+      } else {
+        failureCount += 1;
+        var errText = resp.getContentText();
+        if (
+          errText.indexOf('UNREGISTERED') !== -1 ||
+          errText.indexOf('not a valid FCM registration token') !== -1
+        ) {
+          try {
+            firestoreRequest_(
+              'https://firestore.googleapis.com/v1/' + chunk[k].name,
+              accessToken,
+              'delete',
+              null,
+              true
+            );
+            removedInvalidTokens += 1;
+          } catch (delErr) {
+            // ignore cleanup failure
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    successCount: successCount,
+    failureCount: failureCount,
+    removedInvalidTokens: removedInvalidTokens,
+  };
+}
+
 function processOutboxEvent_(eventId) {
   var sa = getServiceAccount_();
   var accessToken = getGoogleAccessToken_(sa);
@@ -252,85 +333,20 @@ function processOutboxEvent_(eventId) {
   var eventType = readStringField_(eventDoc.fields, 'type');
 
   var tokenDocs = resolveTargetTokenDocs_(baseUrl, accessToken, eventDoc.fields);
-  var fcmUrl =
-    'https://fcm.googleapis.com/v1/projects/' +
-    encodeURIComponent(sa.project_id) +
-    '/messages:send';
-
-  var successCount = 0;
-  var failureCount = 0;
-  var removedInvalidTokens = 0;
-
-  for (var i = 0; i < tokenDocs.length; i += 50) {
-    var chunk = tokenDocs.slice(i, i + 50);
-    var requests = chunk.map(function (entry) {
-      return {
-        url: fcmUrl,
-        method: 'post',
-        contentType: 'application/json',
-        headers: {
-          Authorization: 'Bearer ' + accessToken,
-        },
-        payload: JSON.stringify({
-          message: {
-            token: entry.token,
-            notification: {
-              title: title,
-              body: body,
-            },
-            webpush: {
-              notification: {
-                icon: 'https://phone.ckeis.com/icon-192.png',
-                badge: 'https://phone.ckeis.com/icon-192.png',
-                tag: tag,
-              },
-              fcm_options: {
-                link: url,
-              },
-            },
-            data: {
-              url: url,
-              tag: tag,
-              title: title,
-              body: body,
-              count: '1',
-              eventType: eventType,
-            },
-          },
-        }),
-        muteHttpExceptions: true,
-      };
-    });
-
-    var responses = UrlFetchApp.fetchAll(requests);
-    for (var k = 0; k < responses.length; k++) {
-      var resp = responses[k];
-      var code = resp.getResponseCode();
-      if (code >= 200 && code < 300) {
-        successCount += 1;
-      } else {
-        failureCount += 1;
-        var errText = resp.getContentText();
-        if (
-          errText.indexOf('UNREGISTERED') !== -1 ||
-          errText.indexOf('not a valid FCM registration token') !== -1
-        ) {
-          try {
-            firestoreRequest_(
-              'https://firestore.googleapis.com/v1/' + chunk[k].name,
-              accessToken,
-              'delete',
-              null,
-              true
-            );
-            removedInvalidTokens += 1;
-          } catch (delErr) {
-            // ignore cleanup failure
-          }
-        }
-      }
-    }
-  }
+  var sendRes = sendFcmBatch_(sa, accessToken, tokenDocs, {
+    title: title,
+    body: body,
+    tag: tag,
+    url: url,
+    data: {
+      url: url,
+      tag: tag,
+      title: title,
+      body: body,
+      count: '1',
+      eventType: eventType,
+    },
+  });
 
   patchOutboxDoc_(
     docUrl,
@@ -338,9 +354,9 @@ function processOutboxEvent_(eventId) {
     {
       status: { stringValue: 'sent' },
       sentAt: { stringValue: new Date().toISOString() },
-      successCount: { integerValue: String(successCount) },
-      failureCount: { integerValue: String(failureCount) },
-      removedInvalidTokens: { integerValue: String(removedInvalidTokens) },
+      successCount: { integerValue: String(sendRes.successCount) },
+      failureCount: { integerValue: String(sendRes.failureCount) },
+      removedInvalidTokens: { integerValue: String(sendRes.removedInvalidTokens) },
     },
     ['status', 'sentAt', 'successCount', 'failureCount', 'removedInvalidTokens']
   );
@@ -348,9 +364,176 @@ function processOutboxEvent_(eventId) {
   return {
     ok: true,
     tokens: tokenDocs.length,
-    successCount: successCount,
-    failureCount: failureCount,
+    successCount: sendRes.successCount,
+    failureCount: sendRes.failureCount,
   };
+}
+
+function readIntField_(fields, key) {
+  if (!fields || !fields[key]) return 0;
+  if (fields[key].integerValue !== undefined) return Number(fields[key].integerValue) || 0;
+  if (fields[key].doubleValue !== undefined) return Number(fields[key].doubleValue) || 0;
+  return 0;
+}
+
+/**
+ * 매일 오전 8시(KST) 시간 기반 트리거로 실행되어 당일 일정 요약 푸시를 발송합니다.
+ */
+function runDailySchedulePush() {
+  var sa = getServiceAccount_();
+  var accessToken = getGoogleAccessToken_(sa);
+  var baseUrl = firestoreBaseUrl_(sa.project_id);
+  var targetDate = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  var cleanupCutoffDate = Utilities.formatDate(
+    new Date(Date.now() - 7 * 86400000),
+    'Asia/Seoul',
+    'yyyy-MM-dd'
+  );
+
+  var dueRes = firestoreRequest_(baseUrl + ':runQuery', accessToken, 'post', {
+    structuredQuery: {
+      from: [{ collectionId: 'scheduledPushAlerts' }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: 'date' },
+          op: 'EQUAL',
+          value: { stringValue: targetDate },
+        },
+      },
+    },
+  });
+
+  var sentUsers = 0;
+  var totalSuccess = 0;
+  var totalFailure = 0;
+
+  if (Array.isArray(dueRes)) {
+    for (var i = 0; i < dueRes.length; i++) {
+      var docItem = dueRes[i] && dueRes[i].document;
+      if (!docItem || !docItem.fields || !docItem.name) continue;
+      var fields = docItem.fields;
+      var uid = readStringField_(fields, 'uid');
+      var count = readIntField_(fields, 'count');
+      var alreadySentDate = readStringField_(fields, 'sentDate');
+      if (!uid || count <= 0 || alreadySentDate === targetDate) continue;
+
+      var tokenRes = firestoreRequest_(
+        baseUrl + '/users/' + encodeURIComponent(uid) + '/pushTokens?pageSize=100',
+        accessToken,
+        'get',
+        null,
+        true
+      );
+      var tokenDocs = collectTokenDocs_(tokenRes && tokenRes.documents);
+      if (tokenDocs.length === 0) continue;
+
+      var tag = 'phone-manage-' + targetDate;
+      var title = '회선 매니저 · 오늘의 일정 알림';
+      var body =
+        '오늘(' +
+        targetDate +
+        ') 확인할 회선·페이백 일정이 ' +
+        count +
+        '건 있습니다. 앱을 열어 확인해 주세요.';
+      var url = 'https://phone.ckeis.com/';
+
+      var sendRes = sendFcmBatch_(sa, accessToken, tokenDocs, {
+        title: title,
+        body: body,
+        tag: tag,
+        url: url,
+        data: {
+          url: url,
+          tag: tag,
+          date: targetDate,
+          count: String(count),
+        },
+      });
+
+      sentUsers += 1;
+      totalSuccess += sendRes.successCount;
+      totalFailure += sendRes.failureCount;
+
+      if (sendRes.successCount > 0) {
+        patchOutboxDoc_(
+          'https://firestore.googleapis.com/v1/' + docItem.name,
+          accessToken,
+          {
+            sentDate: { stringValue: targetDate },
+            sentAt: { stringValue: new Date().toISOString() },
+          },
+          ['sentDate', 'sentAt']
+        );
+      }
+    }
+  }
+
+  // 7일 지난 과거 예약 문서 정리
+  var staleRes = firestoreRequest_(baseUrl + ':runQuery', accessToken, 'post', {
+    structuredQuery: {
+      from: [{ collectionId: 'scheduledPushAlerts' }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: 'date' },
+          op: 'LESS_THAN',
+          value: { stringValue: cleanupCutoffDate },
+        },
+      },
+    },
+  });
+
+  var cleaned = 0;
+  if (Array.isArray(staleRes)) {
+    for (var j = 0; j < staleRes.length; j++) {
+      var staleDoc = staleRes[j] && staleRes[j].document;
+      if (staleDoc && staleDoc.name) {
+        try {
+          firestoreRequest_(
+            'https://firestore.googleapis.com/v1/' + staleDoc.name,
+            accessToken,
+            'delete',
+            null,
+            true
+          );
+          cleaned += 1;
+        } catch (delErr) {
+          // ignore cleanup failure
+        }
+      }
+    }
+  }
+
+  Logger.log(
+    '[daily-push] date=' +
+      targetDate +
+      ' sentUsers=' +
+      sentUsers +
+      ' success=' +
+      totalSuccess +
+      ' failure=' +
+      totalFailure +
+      ' cleaned=' +
+      cleaned
+  );
+}
+
+/**
+ * Apps Script 에디터에서 1회 실행하면 매일 오전 8시(KST) 자동 발송 트리거가 등록됩니다.
+ */
+function setupDailyPushTrigger() {
+  var triggers = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'runDailySchedulePush') {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+  ScriptApp.newTrigger('runDailySchedulePush')
+    .timeBased()
+    .everyDays(1)
+    .atHour(8)
+    .inTimezone('Asia/Seoul')
+    .create();
+  Logger.log('매일 오전 8시(Asia/Seoul) 일일 푸시 트리거 등록 완료!');
 }
 
 function doPost(e) {
