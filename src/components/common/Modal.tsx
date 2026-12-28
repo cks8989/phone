@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
+import { registerNavigationOverlay } from '../../utils/navigationHistory';
 
 interface ModalProps {
   isOpen: boolean;
@@ -11,6 +12,9 @@ interface ModalProps {
   fullScreen?: boolean;
   footer?: React.ReactNode;
   captureRef?: React.RefObject<HTMLDivElement | null>;
+  historyId?: string;
+  onReopen?: () => void;
+  disableSwipeBack?: boolean;
 }
 
 export function Modal({
@@ -23,21 +27,39 @@ export function Modal({
   fullScreen = false,
   footer,
   captureRef,
+  historyId,
+  onReopen,
+  disableSwipeBack = false,
 }: ModalProps) {
+  const autoHistoryId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const onReopenRef = useRef(onReopen);
+  onReopenRef.current = onReopen;
+
   useEffect(() => {
     if (!isOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || disableSwipeBack) return;
+    return registerNavigationOverlay({
+      id: historyId || `modal:${autoHistoryId}`,
+      close: () => onCloseRef.current(),
+      reopen: onReopen ? () => onReopenRef.current?.() : undefined,
+    });
+  }, [isOpen, disableSwipeBack, historyId, autoHistoryId, Boolean(onReopen)]);
 
   if (!isOpen) return null;
 

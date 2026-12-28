@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -11,6 +11,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { registerNavigationOverlay } from '../utils/navigationHistory';
 
 export interface AppNotificationItem {
   key: string;
@@ -102,6 +103,7 @@ interface NotificationPanelProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   onClose: () => void;
+  onReopen?: () => void;
   onSelectNotification: (item: AppNotificationItem) => void;
   onMarkAllRead: () => void;
 }
@@ -114,17 +116,32 @@ export function NotificationPanel({
   soundEnabled,
   onToggleSound,
   onClose,
+  onReopen,
   onSelectNotification,
   onMarkAllRead,
 }: NotificationPanelProps) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const onReopenRef = useRef(onReopen);
+  onReopenRef.current = onReopen;
+
   useEffect(() => {
     if (!isOpen || suspendEscape) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, suspendEscape, onClose]);
+  }, [isOpen, suspendEscape]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    return registerNavigationOverlay({
+      id: 'notifications-panel',
+      close: () => onCloseRef.current(),
+      reopen: onReopen ? () => onReopenRef.current?.() : undefined,
+    });
+  }, [isOpen, Boolean(onReopen)]);
 
   if (!isOpen) return null;
 

@@ -64,6 +64,7 @@ interface MvnoLinesViewProps {
   onSortModeChange?: (mode: MvnoSortMode) => void;
   onCustomOrderChange?: (order: string[]) => void;
   focusDetailRequest?: { lineId: string; nonce: number } | null;
+  onReopenDetail?: (lineId: string) => void;
 }
 
 type ProfitViewMode = 'cashflow' | 'cohort';
@@ -79,6 +80,7 @@ export function MvnoLinesView({
   onSortModeChange,
   onCustomOrderChange,
   focusDetailRequest = null,
+  onReopenDetail,
 }: MvnoLinesViewProps) {
   const [initialUiState] = useState(() => loadMvnoUiState());
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentYearMonth);
@@ -121,6 +123,7 @@ export function MvnoLinesView({
   const listCaptureRef = useRef<HTMLDivElement | null>(null);
   const detailCaptureRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+  const lastHandledFocusNonceRef = useRef<number | null>(null);
 
   const cashflowSummary = useMemo(
     () => calculateMonthlyCashflow(lines, selectedMonth),
@@ -225,7 +228,9 @@ export function MvnoLinesView({
 
   useEffect(() => {
     if (!focusDetailRequest?.lineId) return;
+    if (lastHandledFocusNonceRef.current === focusDetailRequest.nonce) return;
     if (lines.some((l) => l.id === focusDetailRequest.lineId)) {
+      lastHandledFocusNonceRef.current = focusDetailRequest.nonce;
       setDetailLineId(focusDetailRequest.lineId);
     }
   }, [focusDetailRequest, lines]);
@@ -1058,6 +1063,7 @@ export function MvnoLinesView({
         const isTerminated = detailLine.status === '해지완료';
         const isProfit = metrics.expectedNetProfit >= 0;
 
+        const targetDetailId = detailLine.id;
         return (
           <Modal
             isOpen={Boolean(detailLine)}
@@ -1065,6 +1071,10 @@ export function MvnoLinesView({
               setDetailLineId(null);
               setShowDetailProfitHelp(false);
             }}
+            historyId={`mvno-detail:${targetDetailId}`}
+            onReopen={() =>
+              onReopenDetail ? onReopenDetail(targetDetailId) : setDetailLineId(targetDetailId)
+            }
             captureRef={detailCaptureRef}
             title={
               <>

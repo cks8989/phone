@@ -8,6 +8,7 @@ interface InfoContentModalProps {
   initialType: InfoContentType;
   items: InfoContentItem[];
   onClose: () => void;
+  onReopen?: () => void;
   onSave: (draft: InfoContentDraft, existing?: InfoContentItem) => Promise<InfoContentItem>;
   onDelete: (item: InfoContentItem) => Promise<void>;
   onShowToast: (message: string) => void;
@@ -27,6 +28,7 @@ export function InfoContentModal({
   initialType,
   items,
   onClose,
+  onReopen,
   onSave,
   onDelete,
   onShowToast,
@@ -112,6 +114,8 @@ export function InfoContentModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      historyId={`info-content-modal:${activeType}`}
+      onReopen={onReopen}
       title="공지사항 · 이용가이드 관리"
       subtitle="작성한 항목은 즉시 서비스에 반영됩니다."
       maxWidthClass="max-w-3xl"

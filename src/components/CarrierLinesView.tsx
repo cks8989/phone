@@ -50,6 +50,7 @@ interface CarrierLinesViewProps {
   onSortModeChange?: (mode: CarrierSortMode) => void;
   onCustomOrderChange?: (order: string[]) => void;
   focusDetailRequest?: { lineId: string; nonce: number } | null;
+  onReopenDetail?: (lineId: string) => void;
 }
 
 type LifecycleFilter = 'active' | 'terminated' | 'all';
@@ -63,6 +64,7 @@ export function CarrierLinesView({
   onSortModeChange,
   onCustomOrderChange,
   focusDetailRequest = null,
+  onReopenDetail,
 }: CarrierLinesViewProps) {
   const [initialUiState] = useState(() => loadCarrierUiState());
   const [search, setSearch] = useState(initialUiState.search);
@@ -100,6 +102,7 @@ export function CarrierLinesView({
   const listCaptureRef = useRef<HTMLDivElement | null>(null);
   const detailCaptureRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+  const lastHandledFocusNonceRef = useRef<number | null>(null);
 
   const activeLineCount = useMemo(
     () => lines.filter((l) => l.status !== '해지완료').length,
@@ -230,7 +233,9 @@ export function CarrierLinesView({
 
   useEffect(() => {
     if (!focusDetailRequest?.lineId) return;
+    if (lastHandledFocusNonceRef.current === focusDetailRequest.nonce) return;
     if (lines.some((l) => l.id === focusDetailRequest.lineId)) {
+      lastHandledFocusNonceRef.current = focusDetailRequest.nonce;
       setDetailLineId(focusDetailRequest.lineId);
     }
   }, [focusDetailRequest, lines]);
@@ -886,10 +891,15 @@ export function CarrierLinesView({
               }`
             : detailLine.carrier;
 
+        const targetDetailId = detailLine.id;
         return (
           <Modal
             isOpen={Boolean(detailLine)}
             onClose={() => setDetailLineId(null)}
+            historyId={`carrier-detail:${targetDetailId}`}
+            onReopen={() =>
+              onReopenDetail ? onReopenDetail(targetDetailId) : setDetailLineId(targetDetailId)
+            }
             captureRef={detailCaptureRef}
             title={
               <>
@@ -1253,6 +1263,14 @@ export function CarrierLinesView({
       <CarrierPenaltySimulatorModal
         line={lines.find((line) => line.id === penaltyLineId) || null}
         onClose={() => setPenaltyLineId(null)}
+        onReopen={
+          penaltyLineId
+            ? (() => {
+                const targetPenaltyId = penaltyLineId;
+                return () => setPenaltyLineId(targetPenaltyId);
+              })()
+            : undefined
+        }
       />
 
       <ShareModal

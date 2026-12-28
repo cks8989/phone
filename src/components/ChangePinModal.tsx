@@ -6,10 +6,16 @@ import { Modal } from './common/Modal';
 interface ChangePinModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onReopen?: () => void;
   onChangePin: (currentPin: string, newPin: string) => Promise<void>;
 }
 
-export function ChangePinModal({ isOpen, onClose, onChangePin }: ChangePinModalProps) {
+export function ChangePinModal({
+  isOpen,
+  onClose,
+  onReopen,
+  onChangePin,
+}: ChangePinModalProps) {
   const formId = useId();
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
@@ -67,6 +73,8 @@ export function ChangePinModal({ isOpen, onClose, onChangePin }: ChangePinModalP
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      historyId="change-pin-modal"
+      onReopen={onReopen}
       title="보안 PIN 번호 변경"
       subtitle="6자리 보안 PIN을 변경하고 저장된 회선 데이터를 새 키로 다시 암호화합니다."
       maxWidthClass="max-w-md"

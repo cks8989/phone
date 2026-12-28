@@ -1,6 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Bell,
   BookOpen,
@@ -133,6 +135,17 @@ import {
   saveActiveTab,
   saveScrollY,
 } from './utils/uiState';
+import {
+  canNavigateBack,
+  canNavigateForward,
+  clearNavigationHistory,
+  navigateBack,
+  navigateForward,
+  recordNavigationTabTransition,
+  registerNavigationOverlay,
+  setNavigationApplyTabHandler,
+  setNavigationCurrentTab,
+} from './utils/navigationHistory';
 import { ActiveTab, DashboardView } from './components/DashboardView';
 import { CarrierLinesView } from './components/CarrierLinesView';
 import { MvnoLinesView } from './components/MvnoLinesView';
@@ -336,6 +349,11 @@ export function App() {
     useState<PendingBackupRestore | null>(null);
   const [mobileHeaderHeight, setMobileHeaderHeight] = useState<number>(106);
   const [showScrollToTop, setShowScrollToTop] = useState(false);
+  const [swipeIndicator, setSwipeIndicator] = useState<{
+    direction: 'back' | 'forward';
+    progress: number;
+    ready: boolean;
+  } | null>(null);
 
   const isPinUnlocked =
     !user ||
@@ -785,10 +803,194 @@ export function App() {
   }, [isMainLayoutActive]);
 
   const handleSelectTab = (nextTab: ActiveTab) => {
+    recordNavigationTabTransition(activeTabRef.current, window.scrollY, nextTab);
     setActiveTab(nextTab);
+    activeTabRef.current = nextTab;
     saveScrollY(nextTab, 0);
     window.scrollTo(0, 0);
   };
+
+  const handleNavigateBack = () => {
+    if (!navigateBack()) {
+      handleSelectTab('dashboard');
+    }
+  };
+
+  useEffect(() => {
+    setNavigationCurrentTab(activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
+    setNavigationApplyTabHandler((nextTab, targetScrollY) => {
+      setActiveTab(nextTab);
+      activeTabRef.current = nextTab;
+      saveActiveTab(nextTab);
+      saveScrollY(nextTab, targetScrollY);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.scrollTo(0, targetScrollY);
+        });
+      });
+    });
+    return () => setNavigationApplyTabHandler(null);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    return registerNavigationOverlay({
+      id: 'mobile-menu',
+      close: () => setIsMobileMenuOpen(false),
+      reopen: () => setIsMobileMenuOpen(true),
+    });
+  }, [isMobileMenuOpen]);
+
+  useEffect(() => {
+    if (!isLoaded || (user && pinGate !== 'none')) {
+      setSwipeIndicator(null);
+      return;
+    }
+
+    let tracker: {
+      startX: number;
+      startY: number;
+      startTime: number;
+      locked: 'pending' | 'horizontal' | 'vertical';
+    } | null = null;
+
+    const hasHorizontalScrollableAncestor = (target: EventTarget | null): boolean => {
+      let node = target instanceof HTMLElement ? target : null;
+      while (node && node !== document.body && node !== document.documentElement) {
+        if (node.dataset?.noSwipe === 'true' || node.draggable) {
+          return true;
+        }
+        const tag = node.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          tag === 'OPTION' ||
+          node.isContentEditable
+        ) {
+          return true;
+        }
+        if (node.scrollWidth > node.clientWidth + 4) {
+          const style = window.getComputedStyle(node);
+          if (style.overflowX === 'auto' || style.overflowX === 'scroll') {
+            return true;
+          }
+        }
+        node = node.parentElement;
+      }
+      return false;
+    };
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) {
+        tracker = null;
+        setSwipeIndicator(null);
+        return;
+      }
+      const touch = e.touches[0];
+      const edgeMargin = 14;
+      if (
+        touch.clientX < edgeMargin ||
+        touch.clientX > window.innerWidth - edgeMargin
+      ) {
+        tracker = null;
+        return;
+      }
+      if (hasHorizontalScrollableAncestor(e.target)) {
+        tracker = null;
+        return;
+      }
+      tracker = {
+        startX: touch.clientX,
+        startY: touch.clientY,
+        startTime: Date.now(),
+        locked: 'pending',
+      };
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!tracker || e.touches.length !== 1 || tracker.locked === 'vertical') {
+        return;
+      }
+      const touch = e.touches[0];
+      const dx = touch.clientX - tracker.startX;
+      const dy = touch.clientY - tracker.startY;
+      const absDx = Math.abs(dx);
+      const absDy = Math.abs(dy);
+
+      if (tracker.locked === 'pending') {
+        if (absDx < 14 && absDy < 14) return;
+        if (absDy > absDx * 0.85) {
+          tracker.locked = 'vertical';
+          setSwipeIndicator(null);
+          return;
+        }
+        if (absDx >= 14 && absDx > absDy * 1.35) {
+          tracker.locked = 'horizontal';
+        } else {
+          return;
+        }
+      }
+
+      const direction: 'back' | 'forward' = dx > 0 ? 'back' : 'forward';
+      const available =
+        direction === 'back' ? canNavigateBack() : canNavigateForward();
+      if (!available || absDx < 24) {
+        setSwipeIndicator(null);
+        return;
+      }
+      setSwipeIndicator({
+        direction,
+        progress: Math.min(1, (absDx - 24) / 56),
+        ready: absDx >= 72,
+      });
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      const current = tracker;
+      tracker = null;
+      setSwipeIndicator(null);
+      if (!current || current.locked !== 'horizontal') return;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      const dx = touch.clientX - current.startX;
+      const dy = touch.clientY - current.startY;
+      const absDx = Math.abs(dx);
+      const absDy = Math.abs(dy);
+      const elapsed = Math.max(1, Date.now() - current.startTime);
+      const velocity = absDx / elapsed;
+      const triggered =
+        (absDx >= 72 || (absDx >= 44 && elapsed <= 260 && velocity >= 0.35)) &&
+        absDx > absDy * 1.25;
+      if (!triggered) return;
+
+      if (dx > 0) {
+        navigateBack();
+      } else if (dx < 0) {
+        navigateForward();
+      }
+    };
+
+    const handleTouchCancel = () => {
+      tracker = null;
+      setSwipeIndicator(null);
+    };
+
+    window.addEventListener('touchstart', handleTouchStart, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handleTouchCancel, { passive: true });
+
+    return () => {
+      window.removeEventListener('touchstart', handleTouchStart);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('touchcancel', handleTouchCancel);
+    };
+  }, [isLoaded, user, pinGate]);
 
   useLayoutEffect(() => {
     const headerEl = mobileHeaderRef.current;
@@ -2395,6 +2597,7 @@ export function App() {
     setAutoPromptBiometric(false);
     setPinGate('none');
     clearAllUiState();
+    clearNavigationHistory();
     setActiveTab('dashboard');
     setIsMobileMenuOpen(false);
     setIsChangePinModalOpen(false);
@@ -2530,6 +2733,7 @@ export function App() {
       setAutoPromptBiometric(false);
       saveLocalAutoPinLockEnabled(user.uid, false);
       clearAllUiState();
+      clearNavigationHistory();
       await finishAccountDeletion();
       setCarrierLines([]);
       setMvnoLines([]);
@@ -3631,14 +3835,14 @@ export function App() {
             </div>
           ) : activeTab === 'notices' ? (
             <NoticesView
-              onBack={() => handleSelectTab('dashboard')}
+              onBack={handleNavigateBack}
               contentItems={managedContent}
               isAdmin={isAdmin && isPinUnlocked}
               onManage={() => setInfoContentModal('notice')}
             />
           ) : activeTab === 'guide' ? (
             <GuideView
-              onBack={() => handleSelectTab('dashboard')}
+              onBack={handleNavigateBack}
               contentItems={managedContent}
               isAdmin={isAdmin && isPinUnlocked}
               onManage={() => setInfoContentModal('guide')}
@@ -3650,7 +3854,7 @@ export function App() {
             <FeedbackView
               onBack={() => {
                 setFocusFeedbackId(null);
-                handleSelectTab('dashboard');
+                handleNavigateBack();
               }}
               isAdmin={isAdmin}
               focusReportId={focusFeedbackId}
@@ -3941,6 +4145,12 @@ export function App() {
                   sortMode={displaySortPrefs.carrierSortMode}
                   customOrder={displaySortPrefs.carrierCustomOrder}
                   focusDetailRequest={focusCarrierDetail}
+                  onReopenDetail={(lineId) => {
+                    if (activeTabRef.current !== 'carrier') {
+                      handleSelectTab('carrier');
+                    }
+                    setFocusCarrierDetail({ lineId, nonce: Date.now() });
+                  }}
                   onSortModeChange={(mode: CarrierSortMode) =>
                     updateDisplaySortPrefs((prev) => ({ ...prev, carrierSortMode: mode }))
                   }
@@ -3958,6 +4168,12 @@ export function App() {
                   sortMode={displaySortPrefs.mvnoSortMode}
                   customOrder={displaySortPrefs.mvnoCustomOrder}
                   focusDetailRequest={focusMvnoDetail}
+                  onReopenDetail={(lineId) => {
+                    if (activeTabRef.current !== 'mvno') {
+                      handleSelectTab('mvno');
+                    }
+                    setFocusMvnoDetail({ lineId, nonce: Date.now() });
+                  }}
                   onSortModeChange={(mode: MvnoSortMode) =>
                     updateDisplaySortPrefs((prev) => ({ ...prev, mvnoSortMode: mode }))
                   }
@@ -4304,6 +4520,7 @@ export function App() {
           soundEnabled={notificationSoundEnabled}
           onToggleSound={handleToggleNotificationSound}
           onClose={() => setIsNotificationOpen(false)}
+          onReopen={() => setIsNotificationOpen(true)}
           onSelectNotification={handleSelectNotification}
           onMarkAllRead={handleMarkAllNotificationsRead}
         />
@@ -4312,6 +4529,17 @@ export function App() {
       <Modal
         isOpen={selectedScheduleAlert !== null}
         onClose={() => setSelectedScheduleAlert(null)}
+        historyId={
+          selectedScheduleAlert ? `schedule-alert:${selectedScheduleAlert.key}` : undefined
+        }
+        onReopen={
+          selectedScheduleAlert
+            ? (() => {
+                const capturedAlert = selectedScheduleAlert;
+                return () => setSelectedScheduleAlert(capturedAlert);
+              })()
+            : undefined
+        }
         title={selectedScheduleAlert?.title || '일정 알림'}
         subtitle={
           selectedScheduleAlert?.scheduleDate
@@ -4398,6 +4626,14 @@ export function App() {
           initialType={infoContentModal || 'notice'}
           items={managedContent}
           onClose={() => setInfoContentModal(null)}
+          onReopen={
+            infoContentModal
+              ? (() => {
+                  const capturedType = infoContentModal;
+                  return () => setInfoContentModal(capturedType);
+                })()
+              : undefined
+          }
           onSave={async (draft: InfoContentDraft, existing?: InfoContentItem) => {
             if (!isAdmin) throw new Error('관리자만 사용할 수 있는 기능입니다.');
             const saved = await storageService.saveInfoContent(draft, existing);
@@ -4419,12 +4655,14 @@ export function App() {
       <ChangePinModal
         isOpen={isChangePinModalOpen}
         onClose={() => setIsChangePinModalOpen(false)}
+        onReopen={() => setIsChangePinModalOpen(true)}
         onChangePin={handleChangePin}
       />
 
       <FirebaseConfigModal
         isOpen={isConfigModalOpen}
         onClose={() => setIsConfigModalOpen(false)}
+        onReopen={() => setIsConfigModalOpen(true)}
       />
 
       <Modal
@@ -4476,6 +4714,8 @@ export function App() {
       <Modal
         isOpen={isIosInstallGuideOpen}
         onClose={() => setIsIosInstallGuideOpen(false)}
+        historyId="ios-install-guide"
+        onReopen={() => setIsIosInstallGuideOpen(true)}
         title="iPhone 앱으로 설치하기"
         subtitle="Safari에서 홈 화면에 추가하면 주소창 없이 전체 화면 앱으로 실행됩니다."
         maxWidthClass="max-w-md"
@@ -4510,6 +4750,33 @@ export function App() {
           </p>
         </div>
       </Modal>
+
+      {/* 스와이프 뒤로가기/앞으로가기 시각 안내 */}
+      {swipeIndicator && (
+        <div
+          aria-hidden="true"
+          style={{ opacity: Math.min(1, 0.35 + swipeIndicator.progress * 0.65) }}
+          className={`pointer-events-none fixed top-1/2 -translate-y-1/2 z-[70] inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-semibold backdrop-blur-md transition-colors ${
+            swipeIndicator.direction === 'back' ? 'left-3' : 'right-3'
+          } ${
+            swipeIndicator.ready
+              ? 'bg-indigo-600/95 border-indigo-400 text-white shadow-lg shadow-indigo-950/50'
+              : 'bg-slate-900/90 border-slate-700 text-slate-200 shadow-md'
+          }`}
+        >
+          {swipeIndicator.direction === 'back' ? (
+            <>
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              <span>뒤로가기</span>
+            </>
+          ) : (
+            <>
+              <span>앞으로가기</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            </>
+          )}
+        </div>
+      )}
 
       {/* 최상단 이동 플로팅 버튼 */}
       <button

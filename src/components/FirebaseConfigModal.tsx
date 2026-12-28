@@ -8,6 +8,7 @@ import { Modal } from './common/Modal';
 interface FirebaseConfigModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onReopen?: () => void;
 }
 
 function parseConfigSnippet(raw: string): FirebaseOptions | null {
@@ -39,7 +40,11 @@ function parseConfigSnippet(raw: string): FirebaseOptions | null {
 const inputClass =
   'w-full rounded-xl border border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500';
 
-export function FirebaseConfigModal({ isOpen, onClose }: FirebaseConfigModalProps) {
+export function FirebaseConfigModal({
+  isOpen,
+  onClose,
+  onReopen,
+}: FirebaseConfigModalProps) {
   const formId = useId();
   const { configSource, saveConfigAndReload, resetLocalConfig } = useAuth();
   const existing = readLocalFirebaseConfig();
@@ -90,6 +95,8 @@ export function FirebaseConfigModal({ isOpen, onClose }: FirebaseConfigModalProp
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      historyId="firebase-config-modal"
+      onReopen={onReopen}
       title="Google 로그인 (Firebase) 연동 설정"
       subtitle="Firebase 웹 앱 설정을 입력하면 Google 로그인과 Firestore 클라우드 동기화가 활성화됩니다."
       maxWidthClass="max-w-2xl"

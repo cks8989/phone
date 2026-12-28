@@ -13,6 +13,7 @@ import { CurrencyInput } from './common/CurrencyInput';
 interface CarrierPenaltySimulatorModalProps {
   line: CarrierLine | null;
   onClose: () => void;
+  onReopen?: () => void;
 }
 
 function getInitialDate(): string {
@@ -22,6 +23,7 @@ function getInitialDate(): string {
 export function CarrierPenaltySimulatorModal({
   line,
   onClose,
+  onReopen,
 }: CarrierPenaltySimulatorModalProps) {
   const [terminationDate, setTerminationDate] = useState('');
   const [downgradeDate, setDowngradeDate] = useState('');
@@ -95,6 +97,8 @@ export function CarrierPenaltySimulatorModal({
     <Modal
       isOpen
       onClose={onClose}
+      historyId={`carrier-penalty:${line.id}`}
+      onReopen={onReopen}
       title="위약금 계산"
       subtitle={`${line.phoneNumber} · ${line.carrier}`}
       maxWidthClass="max-w-2xl"
