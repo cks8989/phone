@@ -5,6 +5,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   getDocsFromServer,
   onSnapshot,
@@ -364,12 +365,37 @@ function computeNextPinVersion(currentRaw: unknown): number {
   return 1;
 }
 
+function toValidIsoTimestamp(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString();
+}
+
+function pickEarliestIsoTimestamp(
+  ...candidates: Array<string | null | undefined>
+): string | null {
+  let earliestMs: number | null = null;
+  let earliestIso: string | null = null;
+  for (const raw of candidates) {
+    const iso = toValidIsoTimestamp(raw);
+    if (!iso) continue;
+    const ms = new Date(iso).getTime();
+    if (earliestMs === null || ms < earliestMs) {
+      earliestMs = ms;
+      earliestIso = iso;
+    }
+  }
+  return earliestIso;
+}
+
 export class FirestoreStorageService implements StorageService {
   private db: Firestore;
   private uid: string;
   private email: string | null;
   private displayName: string | null;
   private photoURL: string | null;
+  private authCreatedAt: string | null;
   private cryptoKey: CryptoKey | null = null;
   private lockedMemoryKey: CryptoKey | null = null;
   private pinVersion: string | number | null = null;
@@ -380,13 +406,15 @@ export class FirestoreStorageService implements StorageService {
     uid: string,
     email: string | null,
     displayName: string | null = null,
-    photoURL: string | null = null
+    photoURL: string | null = null,
+    authCreatedAt: string | null = null
   ) {
     this.db = db;
     this.uid = uid;
     this.email = email;
     this.displayName = displayName;
     this.photoURL = photoURL;
+    this.authCreatedAt = toValidIsoTimestamp(authCreatedAt);
   }
 
   private carrierCol() {
@@ -600,9 +628,12 @@ export class FirestoreStorageService implements StorageService {
     touchLineActivity = false,
     explicitLastLineRegisteredAt?: string
   ): Promise<void> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return;
+    }
     try {
       const nowISO = new Date().toISOString();
-      const existingSnap = await getDoc(this.memberDoc());
+      const existingSnap = await getDocFromServer(this.memberDoc());
       const existingData = existingSnap.exists()
         ? (existingSnap.data() as Partial<MemberProfile>)
         : {};
@@ -616,12 +647,15 @@ export class FirestoreStorageService implements StorageService {
               ? ''
               : existingData.lastLineRegisteredAt;
 
+      const resolvedFirstLoginAt =
+        pickEarliestIsoTimestamp(existingData.firstLoginAt, this.authCreatedAt) || nowISO;
+
       const payload: Record<string, unknown> = {
         uid: this.uid,
         email: this.email || existingData.email || '',
         displayName: this.displayName || existingData.displayName || '',
         photoURL: this.photoURL || existingData.photoURL || '',
-        firstLoginAt: existingData.firstLoginAt || nowISO,
+        firstLoginAt: resolvedFirstLoginAt,
         lastLoginAt: touchLastLogin
           ? nowISO
           : existingData.lastLoginAt || nowISO,
@@ -1819,7 +1853,8 @@ export function createStorageService(user: User | null): StorageService {
         user.uid,
         user.email,
         user.displayName,
-        user.photoURL
+        user.photoURL,
+        user.metadata?.creationTime || null
       );
     }
   }
