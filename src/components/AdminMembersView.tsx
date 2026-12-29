@@ -27,6 +27,22 @@ import { ADMIN_EMAIL } from '../services/storage';
 const PAGE_SIZE = 20;
 
 type MemberSortMode = 'lastLoginDesc' | 'recentLineDesc' | 'totalLinesDesc' | 'firstLoginDesc';
+type MemberFilterMode =
+  | 'all'
+  | 'withLines'
+  | 'withdrawn'
+  | 'totalLines'
+  | 'biometric'
+  | 'push';
+
+const MEMBER_FILTER_LABELS: Record<MemberFilterMode, string> = {
+  all: '전체',
+  withLines: '회선 등록 회원',
+  withdrawn: '탈퇴 회원',
+  totalLines: '전체 등록 회선 보유 회원',
+  biometric: '생체 인증 사용 회원',
+  push: '푸시 알림 사용 회원',
+};
 
 const MEMBER_SORT_OPTIONS: { value: MemberSortMode; label: string }[] = [
   { value: 'lastLoginDesc', label: '최근 접속 최신순' },
@@ -97,6 +113,7 @@ export function AdminMembersView({
   const [deletingUid, setDeletingUid] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [memberFilter, setMemberFilter] = useState<MemberFilterMode>('all');
   const [sortMode, setSortMode] = useState<MemberSortMode>('lastLoginDesc');
   const [currentPage, setCurrentPage] = useState(1);
   const listTopRef = useRef<HTMLDivElement | null>(null);
@@ -124,22 +141,51 @@ export function AdminMembersView({
     void fetchMembers();
   }, []);
 
+  const handleToggleMemberFilter = (nextFilter: MemberFilterMode) => {
+    setMemberFilter((prev) => {
+      if (nextFilter === 'all') return 'all';
+      return prev === nextFilter ? 'all' : nextFilter;
+    });
+    setCurrentPage(1);
+  };
+
   const filteredAndSortedMembers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const matched = q
-      ? members.filter(
-          (m) =>
-            (m.email || '').toLowerCase().includes(q) ||
-            (m.displayName || '').toLowerCase().includes(q) ||
-            (m.uid || '').toLowerCase().includes(q)
-        )
-      : [...members];
+    const matched = members.filter((m) => {
+      if (memberFilter === 'withdrawn' && !m.withdrawn) return false;
+      if (
+        (memberFilter === 'withLines' || memberFilter === 'totalLines') &&
+        (m.withdrawn || getTotalLines(m) <= 0)
+      ) {
+        return false;
+      }
+      if (memberFilter === 'biometric' && (m.withdrawn || m.biometricEnabled !== true)) {
+        return false;
+      }
+      if (
+        memberFilter === 'push' &&
+        (m.withdrawn || !(m.pushEnabled === true || (m.pushTokenCount ?? 0) > 0))
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (m.email || '').toLowerCase().includes(q) ||
+        (m.displayName || '').toLowerCase().includes(q) ||
+        (m.uid || '').toLowerCase().includes(q)
+      );
+    });
 
     const byLastLoginDesc = (a: MemberProfile, b: MemberProfile) =>
       (b.lastLoginAt || '').localeCompare(a.lastLoginAt || '');
 
+    const effectiveSortMode: MemberSortMode =
+      memberFilter === 'totalLines' && sortMode === 'lastLoginDesc'
+        ? 'totalLinesDesc'
+        : sortMode;
+
     matched.sort((a, b) => {
-      switch (sortMode) {
+      switch (effectiveSortMode) {
         case 'recentLineDesc': {
           const aHasLines = getTotalLines(a) > 0 ? 1 : 0;
           const bHasLines = getTotalLines(b) > 0 ? 1 : 0;
@@ -163,7 +209,7 @@ export function AdminMembersView({
     });
 
     return matched;
-  }, [members, search, sortMode]);
+  }, [members, memberFilter, search, sortMode]);
 
   const totalPages = Math.max(1, Math.ceil(filteredAndSortedMembers.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -319,7 +365,16 @@ export function AdminMembersView({
 
       {/* 요약 KPI */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleToggleMemberFilter('all')}
+          aria-pressed={memberFilter === 'all'}
+          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+            memberFilter === 'all'
+              ? 'border-indigo-500 ring-2 ring-indigo-500/25 bg-indigo-500/5'
+              : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs sm:text-sm font-medium text-slate-400">전체 가입 회원</span>
             <div className="p-2 rounded-xl bg-indigo-500/15 text-indigo-400 shrink-0">
@@ -329,14 +384,22 @@ export function AdminMembersView({
           <div className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-bold text-slate-100">
             {activeMembersCount}명
           </div>
-          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            {withdrawnCount > 0
-              ? `총 기록 ${members.length}명 · 탈퇴 ${withdrawnCount}명`
-              : '로그인 기록 기준 회원 수'}
+          <p className="mt-1 text-[11px] sm:text-xs text-emerald-400/90">
+            PIN 암호화 {pinEnabledCount}명 · 미설정{' '}
+            {Math.max(0, activeMembersCount - pinEnabledCount)}명
           </p>
-        </div>
+        </button>
 
-        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleToggleMemberFilter('withLines')}
+          aria-pressed={memberFilter === 'withLines'}
+          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+            memberFilter === 'withLines'
+              ? 'border-violet-500 ring-2 ring-violet-500/25 bg-violet-500/5'
+              : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs sm:text-sm font-medium text-slate-400">회선 등록 회원</span>
             <div className="p-2 rounded-xl bg-violet-500/15 text-violet-400 shrink-0">
@@ -349,24 +412,42 @@ export function AdminMembersView({
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
             미등록 {Math.max(0, activeMembersCount - membersWithLinesCount)}명
           </p>
-        </div>
+        </button>
 
-        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleToggleMemberFilter('withdrawn')}
+          aria-pressed={memberFilter === 'withdrawn'}
+          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+            memberFilter === 'withdrawn'
+              ? 'border-rose-500 ring-2 ring-rose-500/25 bg-rose-500/5'
+              : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs sm:text-sm font-medium text-slate-400">6자리 PIN 암호화</span>
-            <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400 shrink-0">
-              <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
+            <span className="text-xs sm:text-sm font-medium text-slate-400">탈퇴 회원</span>
+            <div className="p-2 rounded-xl bg-rose-500/15 text-rose-400 shrink-0">
+              <UserX className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <div className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-bold text-emerald-400">
-            {pinEnabledCount}명
+          <div className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-bold text-rose-300">
+            {withdrawnCount}명
           </div>
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            미설정 {Math.max(0, activeMembersCount - pinEnabledCount)}명
+            정상 회원 {activeMembersCount}명
           </p>
-        </div>
+        </button>
 
-        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleToggleMemberFilter('totalLines')}
+          aria-pressed={memberFilter === 'totalLines'}
+          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+            memberFilter === 'totalLines'
+              ? 'border-sky-500 ring-2 ring-sky-500/25 bg-sky-500/5'
+              : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs sm:text-sm font-medium text-slate-400">전체 등록 회선</span>
             <div className="p-2 rounded-xl bg-sky-500/15 text-sky-400 shrink-0">
@@ -379,9 +460,18 @@ export function AdminMembersView({
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
             일반 {totalCarrierCount}건 · 쌀먹 {totalMvnoCount}건
           </p>
-        </div>
+        </button>
 
-        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleToggleMemberFilter('biometric')}
+          aria-pressed={memberFilter === 'biometric'}
+          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+            memberFilter === 'biometric'
+              ? 'border-teal-500 ring-2 ring-teal-500/25 bg-teal-500/5'
+              : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs sm:text-sm font-medium text-slate-400">생체 인증</span>
             <div className="p-2 rounded-xl bg-teal-500/15 text-teal-400 shrink-0">
@@ -394,9 +484,18 @@ export function AdminMembersView({
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
             미사용·미확인 {Math.max(0, activeMembersCount - biometricEnabledCount)}명
           </p>
-        </div>
+        </button>
 
-        <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleToggleMemberFilter('push')}
+          aria-pressed={memberFilter === 'push'}
+          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+            memberFilter === 'push'
+              ? 'border-cyan-500 ring-2 ring-cyan-500/25 bg-cyan-500/5'
+              : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs sm:text-sm font-medium text-slate-400">푸시 알림</span>
             <div className="p-2 rounded-xl bg-cyan-500/15 text-cyan-400 shrink-0">
@@ -409,7 +508,7 @@ export function AdminMembersView({
           <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
             등록 기기 총 {totalPushTokenCount}대
           </p>
-        </div>
+        </button>
       </div>
 
       {/* 검색 & 정렬 */}
@@ -449,15 +548,27 @@ export function AdminMembersView({
           </select>
         </div>
 
-        <span className="text-xs text-slate-400 shrink-0">
-          조회 결과 <strong className="text-slate-100">{filteredAndSortedMembers.length}명</strong>
-          {filteredAndSortedMembers.length > 0 && (
-            <span className="text-slate-500">
-              {' '}
-              · {rangeStart}~{rangeEnd} 표시 ({safePage}/{totalPages} 페이지)
-            </span>
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {memberFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => handleToggleMemberFilter('all')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
+            >
+              <span>필터: {MEMBER_FILTER_LABELS[memberFilter]}</span>
+              <span aria-hidden="true">×</span>
+            </button>
           )}
-        </span>
+          <span className="text-xs text-slate-400">
+            조회 결과 <strong className="text-slate-100">{filteredAndSortedMembers.length}명</strong>
+            {filteredAndSortedMembers.length > 0 && (
+              <span className="text-slate-500">
+                {' '}
+                · {rangeStart}~{rangeEnd} 표시 ({safePage}/{totalPages} 페이지)
+              </span>
+            )}
+          </span>
+        </div>
       </div>
 
       {error && (
