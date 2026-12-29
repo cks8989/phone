@@ -235,10 +235,6 @@ export function AdminMembersView({
     [members]
   );
   const activeMembersCount = members.length - withdrawnCount;
-  const pinEnabledCount = useMemo(
-    () => members.filter((m) => !m.withdrawn && m.pinEnabled).length,
-    [members]
-  );
   const membersWithLinesCount = useMemo(
     () => members.filter((m) => !m.withdrawn && getTotalLines(m) > 0).length,
     [members]
@@ -384,9 +380,8 @@ export function AdminMembersView({
           <div className="mt-2.5 sm:mt-3 text-xl sm:text-2xl font-bold text-slate-100">
             {activeMembersCount}명
           </div>
-          <p className="mt-1 text-[11px] sm:text-xs text-emerald-400/90">
-            PIN 암호화 {pinEnabledCount}명 · 미설정{' '}
-            {Math.max(0, activeMembersCount - pinEnabledCount)}명
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
+            가입 완료 회원 수
           </p>
         </button>
 
