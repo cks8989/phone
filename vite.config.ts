@@ -149,8 +149,12 @@ function renderSeoRouteHtml(baseHtml: string, route: StaticSeoRouteSpec): string
     `<meta name="twitter:description" content="${escapedDesc}" />`
   );
   html = html.replace(
-    /<script type="application\/ld\+json">[\s\S]*?<\/script>/,
-    `<script type="application/ld+json">${JSON.stringify({
+    /<script id="website-schema" type="application\/ld\+json">[\s\S]*?<\/script>\s*/,
+    ''
+  );
+  html = html.replace(
+    /<script id="page-schema" type="application\/ld\+json">[\s\S]*?<\/script>/,
+    `<script id="page-schema" type="application/ld+json">${JSON.stringify({
       '@context': 'https://schema.org',
       '@type': route.schemaType,
       name: route.title,
