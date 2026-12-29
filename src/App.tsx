@@ -1330,6 +1330,11 @@ export function App() {
         carrier: status.existingCarrierCount,
         mvno: status.existingMvnoCount,
       });
+      if (!status.pinConfigured) {
+        setActiveTab('dashboard');
+        activeTabRef.current = 'dashboard';
+        saveActiveTab('dashboard');
+      }
       setPinGate(status.pinConfigured ? 'unlock' : 'setup');
       setIsLoaded(true);
     };
@@ -2965,13 +2970,16 @@ export function App() {
       setMvnoLines(result.mvnoLines);
       setCanBiometricUnlock(false);
       setAutoPromptBiometric(false);
+      setActiveTab('dashboard');
+      activeTabRef.current = 'dashboard';
+      saveActiveTab('dashboard');
       setPinGate('none');
       if (result.migratedFromLocal) {
         showToast(
-          `6자리 PIN 설정 및 로컬 회선(일반 ${result.migratedFromLocal.carrierCount}건, 쌀먹 ${result.migratedFromLocal.mvnoCount}건) 암호화 저장이 완료되었습니다.`
+          `회원가입 및 로컬 회선(일반 ${result.migratedFromLocal.carrierCount}건, 쌀먹 ${result.migratedFromLocal.mvnoCount}건) 암호화 저장이 완료되었습니다.`
         );
       } else {
-        showToast('6자리 보안 PIN이 설정되었으며 데이터가 암호화되었습니다.');
+        showToast('6자리 보안 PIN 설정 및 회원가입이 완료되었습니다.');
       }
     } finally {
       setPinSubmitting(false);

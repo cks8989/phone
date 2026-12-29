@@ -224,12 +224,17 @@ export function PinLockScreen({
               <Lock className="w-7 h-7" />
             )}
           </div>
+          {mode === 'setup' && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              회원가입 마지막 단계 · 보안 PIN 설정
+            </div>
+          )}
           <h2 className="text-xl font-bold text-slate-100">
             {mode === 'setup' ? '6자리 보안 PIN 설정' : '회선 매니저 잠금 해제'}
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
             {mode === 'setup'
-              ? '회선 정보(전화번호·요금·메모 등)를 브라우저에서 암호화하여 저장합니다. 관리자 포함 타인은 회선 내용을 볼 수 없습니다.'
+              ? `${userEmail ? `${userEmail} 계정의 ` : ''}회원가입을 완료하려면 6자리 보안 PIN을 설정해 주세요. 입력한 PIN으로 회선 정보가 암호화되어 저장됩니다.`
               : showBiometricPrompt
                 ? `${userEmail} 계정의 잠긴 세션을 생체 인증으로 해제하세요.`
                 : `${userEmail} 계정의 암호화된 회선 정보를 열람하려면 PIN 6자리를 입력하세요.`}
@@ -349,9 +354,11 @@ export function PinLockScreen({
           >
             <KeyRound className="w-4 h-4" />
             {isSubmitting
-              ? '암호화 처리 중...'
+              ? mode === 'setup'
+                ? '회원가입 처리 중...'
+                : '암호화 처리 중...'
               : mode === 'setup'
-                ? 'PIN 설정 및 시작하기'
+                ? 'PIN 설정 및 회원가입 완료'
                 : '잠금 해제'}
           </button>
 
@@ -393,7 +400,7 @@ export function PinLockScreen({
             className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-200 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
-            로그아웃
+            {mode === 'setup' ? '가입 취소 (로그아웃)' : '로그아웃'}
           </button>
         </div>
       </div>

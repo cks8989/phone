@@ -832,17 +832,22 @@ export class FirestoreStorageService implements StorageService {
         })
       : {};
 
-    await this.recordMemberDirectory(
-      {
-        carrierCount: carrierSnap.size,
-        mvnoCount: mvnoSnap.size,
-      },
-      Boolean(meta.pinSalt && meta.pinCheck),
-      true
-    );
+    const pinConfigured = Boolean(meta.pinSalt && meta.pinCheck);
+
+    // 신규 가입 또는 탈퇴 후 재가입 시에는 6자리 PIN 설정을 마칠 때까지 회원 등록을 보류합니다.
+    if (pinConfigured) {
+      await this.recordMemberDirectory(
+        {
+          carrierCount: carrierSnap.size,
+          mvnoCount: mvnoSnap.size,
+        },
+        true,
+        true
+      );
+    }
 
     return {
-      pinConfigured: Boolean(meta.pinSalt && meta.pinCheck),
+      pinConfigured,
       existingCarrierCount: carrierSnap.size,
       existingMvnoCount: mvnoSnap.size,
       pinVersion: normalizePinVersion(meta.pinVersion),
