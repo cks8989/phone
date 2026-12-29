@@ -1493,7 +1493,7 @@ export function MvnoLinesView({
                       주의사항 및 메모
                     </div>
                     <p
-                      data-share-mask="***"
+                      data-share-mask="###"
                       className="whitespace-pre-wrap text-slate-200 leading-relaxed"
                     >
                       {detailLine.memo}

@@ -191,9 +191,9 @@ export function ShareModal({
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
           <div className="leading-relaxed">
             <strong>개인정보 마스킹 완료:</strong> 전화번호는{' '}
-            <code className="px-1 py-0.5 rounded bg-emerald-500/20 font-bold">010-12**-34**</code>{' '}
+            <code className="px-1 py-0.5 rounded bg-emerald-500/20 font-bold">010-12##-34##</code>{' '}
             형태로 일부가 가려지며, 명의자·개인/정책 메모는{' '}
-            <code className="px-1 py-0.5 rounded bg-emerald-500/20 font-bold">***</code> 로
+            <code className="px-1 py-0.5 rounded bg-emerald-500/20 font-bold">###</code> 로
             처리됩니다.
           </div>
         </div>

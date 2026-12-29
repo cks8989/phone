@@ -492,7 +492,7 @@ export function CarrierLineModal({
                 type="tel"
                 inputMode="tel"
                 maxLength={13}
-                placeholder="010-1234-5678"
+                placeholder="010-1234-5678 (# 마스킹 가능)"
                 value={form.phoneNumber}
                 onChange={(e) =>
                   setForm({ ...form, phoneNumber: formatPhoneNumberInput(e.target.value) })

@@ -2,50 +2,50 @@ export const SHARE_SITE_URL = 'https://phone.ckeis.com';
 export const SHARE_SITE_TITLE = '회선 매니저 — 핸드폰 & 알뜰폰(쌀먹) 회선관리';
 
 /**
- * 전화번호를 `010-12**-34**` 형식으로 일부만 마스킹합니다.
+ * 전화번호를 `010-12##-34##` 형식으로 일부만 마스킹합니다.
  */
 export function maskPhoneNumber(phone: string): string {
   const trimmed = (phone || '').trim();
-  if (!trimmed) return '***';
+  if (!trimmed) return '###';
 
   const parts = trimmed.split('-').filter(Boolean);
   if (parts.length >= 3) {
     return parts
       .map((part, idx) => {
         if (idx === 0) return part;
-        if (part.length >= 4) return `${part.slice(0, 2)}${'*'.repeat(part.length - 2)}`;
-        if (part.length === 3) return `${part.slice(0, 1)}**`;
-        return '*'.repeat(part.length);
+        if (part.length >= 4) return `${part.slice(0, 2)}${'#'.repeat(part.length - 2)}`;
+        if (part.length === 3) return `${part.slice(0, 1)}##`;
+        return '#'.repeat(part.length);
       })
       .join('-');
   }
 
-  const digits = trimmed.replace(/\D/g, '');
-  if (digits.length === 11) {
-    return `${digits.slice(0, 3)}-${digits.slice(3, 5)}**-${digits.slice(7, 9)}**`;
+  const chars = trimmed.replace(/[^0-9#]/g, '');
+  if (chars.length === 11) {
+    return `${chars.slice(0, 3)}-${chars.slice(3, 5)}##-${chars.slice(7, 9)}##`;
   }
-  if (digits.length === 10) {
-    return `${digits.slice(0, 3)}-${digits.slice(3, 4)}**-${digits.slice(6, 8)}**`;
+  if (chars.length === 10) {
+    return `${chars.slice(0, 3)}-${chars.slice(3, 4)}##-${chars.slice(6, 8)}##`;
   }
   if (trimmed.length >= 4) {
     const keep = Math.ceil(trimmed.length / 2);
-    return `${trimmed.slice(0, keep)}${'*'.repeat(trimmed.length - keep)}`;
+    return `${trimmed.slice(0, keep)}${'#'.repeat(trimmed.length - keep)}`;
   }
-  return '***';
+  return '###';
 }
 
 /**
- * 전화번호 뒷 4자리 `(1234)` 표기를 `(12**)` 형식으로 일부 마스킹합니다.
+ * 전화번호 뒷 4자리 `(1234)` 표기를 `(12##)` 형식으로 일부 마스킹합니다.
  */
 export function maskPhoneLast4(phone: string): string {
   const last4 = (phone || '').slice(-4);
   if (last4.length >= 4) {
-    return `(${last4.slice(0, 2)}**)`;
+    return `(${last4.slice(0, 2)}##)`;
   }
   if (last4.length >= 2) {
-    return `(${last4.slice(0, 1)}${'*'.repeat(last4.length - 1)})`;
+    return `(${last4.slice(0, 1)}${'#'.repeat(last4.length - 1)})`;
   }
-  return '(****)';
+  return '(####)';
 }
 
 export interface CaptureShareOptions {
@@ -181,7 +181,7 @@ export async function captureMaskedElementToPng(
       // 1) 개인정보 마스킹 처리
       const maskedNodes = clonedEl.querySelectorAll<HTMLElement>('[data-share-mask]');
       maskedNodes.forEach((node) => {
-        const maskValue = node.getAttribute('data-share-mask') || '***';
+        const maskValue = node.getAttribute('data-share-mask') || '###';
         node.textContent = maskValue;
       });
 

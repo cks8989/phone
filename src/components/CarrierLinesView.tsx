@@ -736,7 +736,7 @@ export function CarrierLinesView({
                         </strong>
                       </span>
                       {line.holderMemo && (
-                        <span data-share-mask="· ***" className="text-xs text-slate-400">
+                        <span data-share-mask="· ###" className="text-xs text-slate-400">
                           · {line.holderMemo}
                         </span>
                       )}
@@ -916,7 +916,7 @@ export function CarrierLinesView({
                 {detailLine.holderMemo && (
                   <>
                     {' · '}
-                    <span data-share-mask="***">{detailLine.holderMemo}</span>
+                    <span data-share-mask="###">{detailLine.holderMemo}</span>
                   </>
                 )}
               </>
@@ -963,7 +963,7 @@ export function CarrierLinesView({
                   </span>
                 )}
                 {detailLine.extraSupportMemo && (
-                  <span data-share-mask="***" className="text-xs text-slate-400">
+                  <span data-share-mask="###" className="text-xs text-slate-400">
                     {detailLine.extraSupportMemo}
                   </span>
                 )}
@@ -1183,7 +1183,7 @@ export function CarrierLinesView({
                       주의사항 및 메모
                     </div>
                     <p
-                      data-share-mask="***"
+                      data-share-mask="###"
                       className="whitespace-pre-wrap leading-relaxed text-slate-200"
                     >
                       {detailLine.cautionMemo}
