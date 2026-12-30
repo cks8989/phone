@@ -378,7 +378,7 @@ export function MvnoLinesView({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       {/* 상단 헤더 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -413,7 +413,7 @@ export function MvnoLinesView({
         </div>
       </div>
 
-      <div ref={listCaptureRef} className="space-y-5">
+      <div ref={listCaptureRef} className="space-y-3.5">
         <div
           data-share-only="true"
           data-share-display="flex"
@@ -428,7 +428,7 @@ export function MvnoLinesView({
         {/* 특정 월 수익 조회 패널 */}
         <section
           data-share-hide={isPartialSelection ? 'true' : undefined}
-          className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm p-5 space-y-4"
+          className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm px-2.5 py-3 sm:p-4 space-y-3"
         >
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -525,8 +525,8 @@ export function MvnoLinesView({
 
         {profitMode === 'cashflow' ? (
           <div className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="px-2.5 py-3 rounded-xl bg-slate-950/70 border border-slate-800">
                 <div className="text-xs text-slate-400">
                   {selectedMonth} 지급 예정 페이백 ({cashflowSummary.paybackEntries.length}건)
                 </div>
@@ -541,7 +541,7 @@ export function MvnoLinesView({
                 </div>
                 <div className="mt-0.5 text-[11px] text-slate-500">수령금액 / 전체금액</div>
               </div>
-              <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+              <div className="px-2.5 py-3 rounded-xl bg-slate-950/70 border border-slate-800">
                 <div className="text-xs text-slate-400">
                   {selectedMonth} 당월 청구요금 ({cashflowSummary.billingUsageMonth} 사용분 ·{' '}
                   {cashflowSummary.activeFeeEntries.length}건)
@@ -550,7 +550,7 @@ export function MvnoLinesView({
                   -{formatCurrency(cashflowSummary.monthlyFeeSum)}
                 </div>
               </div>
-              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+              <div className="px-2.5 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
                 <div className="text-xs font-medium text-emerald-300">
                   {selectedMonth} 순 현금흐름 (페이백 - 당월 청구요금)
                 </div>
@@ -608,8 +608,8 @@ export function MvnoLinesView({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="px-2.5 py-3 rounded-xl bg-slate-950/70 border border-slate-800">
               <div className="text-xs text-slate-400">
                 {selectedMonth} 가입 회선 총 페이백 ({cohortSummary.cohortLines.length}건)
               </div>
@@ -617,7 +617,7 @@ export function MvnoLinesView({
                 +{formatCurrency(cohortSummary.totalPayback)}
               </div>
             </div>
-            <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+            <div className="px-2.5 py-3 rounded-xl bg-slate-950/70 border border-slate-800">
               <div className="text-xs text-slate-400">
                 {selectedMonth} 가입 회선 총 납부 예정액
               </div>
@@ -625,7 +625,7 @@ export function MvnoLinesView({
                 -{formatCurrency(cohortSummary.totalExpectedCost)}
               </div>
             </div>
-            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+            <div className="px-2.5 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
               <div className="text-xs font-medium text-emerald-300">
                 {selectedMonth} 기수 총 예상 순수익
               </div>
@@ -650,7 +650,7 @@ export function MvnoLinesView({
       </section>
 
       {/* 필터 & 검색 */}
-      <div className="bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-3">
+      <div className="bg-slate-900 rounded-2xl px-2 py-2.5 sm:p-3 border border-slate-800 shadow-sm space-y-2.5">
         <div
           data-share-hide="true"
           className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3"
@@ -848,7 +848,7 @@ export function MvnoLinesView({
                   setDraggingId(null);
                   setDragOverId(null);
                 }}
-                className={`bg-slate-900 rounded-2xl border shadow-sm p-4 sm:p-5 transition-all ${
+                className={`bg-slate-900 rounded-2xl border shadow-sm px-2 py-3 sm:p-3.5 transition-all ${
                   isTerminated
                     ? 'border-slate-800/70 opacity-70'
                     : 'border-slate-800 hover:border-slate-700'
@@ -858,7 +858,7 @@ export function MvnoLinesView({
                   isCustomMode ? 'cursor-grab active:cursor-grabbing' : ''
                 }`}
               >
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="space-y-2 flex-1 min-w-0">
                     <div className="flex items-center flex-wrap gap-2">
                       <label
@@ -1089,10 +1089,10 @@ export function MvnoLinesView({
             }`}
             fullScreen
           >
-            <div className="space-y-5">
+            <div className="space-y-3.5">
               {/* 상단 상태 & 요약 KPI */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div className="px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
                   <div className="text-[11px] font-medium text-slate-400 mb-1.5">회선 상태</div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <StatusBadge status={detailLine.status} />
@@ -1107,14 +1107,14 @@ export function MvnoLinesView({
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                <div className="px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
                   <div className="text-[11px] font-medium text-slate-400 mb-1.5">
                     해지 가능일 ({detailLine.maintenanceMonths}개월 유지)
                   </div>
                   <DDayBadge date={detailLine.cancellableDate} muted={isTerminated} />
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                <div className="px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
                   <div className="text-[11px] font-medium text-slate-400 mb-1">
                     총 페이백 / 총 납부 예정액
                   </div>
@@ -1130,7 +1130,7 @@ export function MvnoLinesView({
                 </div>
 
                 <div
-                  className={`p-3.5 rounded-xl border ${
+                  className={`px-2.5 py-2.5 rounded-xl border ${
                     isProfit
                       ? 'bg-emerald-500/10 border-emerald-500/25'
                       : 'bg-rose-500/10 border-rose-500/25'
@@ -1180,7 +1180,7 @@ export function MvnoLinesView({
               </div>
 
               {/* 페이백 수령 현황 헤더 & 일괄수령 */}
-              <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="px-2.5 py-3 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div>
                   <div className="text-xs font-semibold text-slate-300">
                     페이백 수령 현황 ({paybackSummary.items.length}종 · 총{' '}
@@ -1233,7 +1233,7 @@ export function MvnoLinesView({
                     return (
                       <div
                         key={item.id}
-                        className="p-3.5 rounded-xl bg-slate-950/75 border border-slate-800 space-y-2.5"
+                        className="px-2.5 py-2.5 rounded-xl bg-slate-950/75 border border-slate-800 space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -1304,7 +1304,7 @@ export function MvnoLinesView({
 
               {/* 월별 페이백 / 요금 / 예상 수익 통계 */}
               {monthlyStats.rows.length > 0 && (
-                <div className="p-3.5 sm:p-4 rounded-xl bg-slate-950/75 border border-slate-800 space-y-3">
+                <div className="px-2.5 py-2.5 sm:p-3 rounded-xl bg-slate-950/75 border border-slate-800 space-y-2.5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">

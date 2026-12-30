@@ -282,7 +282,7 @@ export function FeedbackView({
   );
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <button
         type="button"
         onClick={onBack}
@@ -291,7 +291,7 @@ export function FeedbackView({
         <ArrowLeft className="h-4 w-4" />
         돌아가기
       </button>
-      <section className="rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/15 to-slate-900 p-5 sm:p-7">
+      <section className="rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/15 to-slate-900 px-2.5 py-3.5 sm:p-5">
         <h2 className="text-xl font-bold text-slate-100">
           {isAdmin ? '버그 제보 · 수정 요청 관리' : '버그 제보 및 수정 요청'}
         </h2>
@@ -301,7 +301,7 @@ export function FeedbackView({
             : '불편한 점이나 추가·수정을 원하는 기능을 남기시면 관리자가 확인 후 답변드립니다.'}
         </p>
       </section>
-      <div className="space-y-5">
+      <div className="space-y-3.5">
         {isAdmin && (
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="inline-flex rounded-xl bg-slate-950 border border-slate-800 p-1">
@@ -345,7 +345,7 @@ export function FeedbackView({
         {(!isAdmin || adminTab === 'compose') && (
           <form
             onSubmit={handleSubmit}
-            className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3"
+            className="px-2.5 py-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5"
           >
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-300 uppercase tracking-wider">
               <MessageSquarePlus className="w-4 h-4 text-indigo-400" />
@@ -517,7 +517,7 @@ export function FeedbackView({
                     <article
                       id={`feedback-report-${report.id}`}
                       key={report.id}
-                      className={`p-4 rounded-xl bg-slate-950/75 border space-y-3 transition-all ${
+                      className={`px-2.5 py-3 rounded-xl bg-slate-950/75 border space-y-2.5 transition-all ${
                         focusReportId === report.id
                           ? 'border-indigo-400 ring-2 ring-indigo-500/40'
                           : 'border-slate-800'

@@ -149,7 +149,7 @@ export function CarrierPenaltySimulatorModal({
           </label>
         </div>
 
-        <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 p-5">
+        <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-2.5 py-3.5 sm:p-4">
           <div className="flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-2 text-sm font-semibold text-rose-200">
               <Calculator className="h-4 w-4" />
@@ -161,7 +161,7 @@ export function CarrierPenaltySimulatorModal({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-sky-500/25 bg-sky-500/10 p-5">
+        <div className="rounded-2xl border border-sky-500/25 bg-sky-500/10 px-2.5 py-3.5 sm:p-4">
           <div className="flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-2 text-sm font-semibold text-sky-200">
               <Wallet className="h-4 w-4" />

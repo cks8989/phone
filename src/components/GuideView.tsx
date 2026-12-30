@@ -113,7 +113,7 @@ export function GuideView({
     (item) => !item.id.startsWith('default-')
   );
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
@@ -134,7 +134,7 @@ export function GuideView({
           </button>
         )}
       </div>
-      <section className="rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/15 to-slate-900 p-5 sm:p-7">
+      <section className="rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/15 to-slate-900 px-2.5 py-3.5 sm:p-5">
         <div className="flex items-start gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/20 text-indigo-300">
             <BookOpen className="h-5 w-5" />
@@ -156,7 +156,7 @@ export function GuideView({
             {customGuides.map((guide) => (
               <article
                 key={guide.id}
-                className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5"
+                className="rounded-2xl border border-slate-800 bg-slate-900 px-2.5 py-3 sm:p-4"
               >
                 <h4 className="text-sm font-bold text-slate-100">{guide.title}</h4>
                 <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-slate-400">
@@ -168,15 +168,15 @@ export function GuideView({
         </section>
       )}
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-6">
+      <section className="rounded-2xl border border-slate-800 bg-slate-900 px-2.5 py-3.5 sm:p-4">
         <h3 className="text-base font-bold text-slate-100">처음 시작하기</h3>
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
+        <div className="mt-3 grid gap-2.5 md:grid-cols-3">
           {[
             ['Google 로그인', 'Google 계정으로 로그인하면 기기와 관계없이 계정별 데이터에 접근할 수 있습니다.'],
             ['6자리 PIN 설정', '처음 로그인할 때 본인만 사용할 6자리 PIN을 설정해 회선 데이터를 암호화합니다.'],
             ['회선 등록', '일반 약정 회선과 쌀먹 회선을 구분해 등록하고, 자동 계산된 일정을 확인합니다.'],
           ].map(([title, text], index) => (
-            <div key={title} className="relative rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <div key={title} className="relative rounded-xl border border-slate-800 bg-slate-950/60 px-2.5 py-3">
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300">
                 {index + 1}
               </span>
@@ -312,7 +312,7 @@ export function GuideView({
             </p>
           </article>
         </div>
-        <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-3 text-xs leading-5 text-sky-100/90">
+        <div className="rounded-xl border border-sky-500/20 bg-sky-500/10 px-2.5 py-2.5 text-xs leading-5 text-sky-100/90">
           푸시 알림 배너를 클릭하면 앱 내 <strong className="text-white">알림 목록</strong>과 상세
           내용 확인 창이 바로 열리며, 상세 창 하단의 <strong className="text-white">삭제</strong> 버튼으로
           확인한 푸시 기록을 지울 수 있습니다. (같은 계정을 여러 기기에서 사용 시 기기마다 개별 on/off
@@ -419,7 +419,7 @@ export function GuideView({
             </ul>
           </article>
         </div>
-        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-xs leading-5 text-slate-300">
+        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-2.5 text-xs leading-5 text-slate-300">
           생체 인증은 기존 6자리 PIN 암호화 키를 대체하지 않으며, PIN 원문이나 복호화 키를 별도
           저장하지 않습니다. 앱을 완전히 종료한 뒤 처음 다시 실행하거나 다른 기기에서 로그인할
           때는 기존처럼 6자리 PIN으로 잠금을 해제해 주세요.
@@ -434,7 +434,7 @@ export function GuideView({
             return (
               <article
                 key={page.title}
-                className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5"
+                className="rounded-2xl border border-slate-800 bg-slate-900 px-2.5 py-3 sm:p-4"
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300">
                   <Icon className="h-4 w-4" />
@@ -463,7 +463,7 @@ export function GuideView({
             return (
               <article
                 key={feature.title}
-                className="flex items-start gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-4"
+                className="flex items-start gap-2.5 rounded-2xl border border-slate-800 bg-slate-900 px-2.5 py-3"
               >
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-slate-300">
                   <Icon className="h-4 w-4" />
@@ -478,8 +478,8 @@ export function GuideView({
         </div>
       </section>
 
-      <section className="grid gap-3 md:grid-cols-2">
-        <div className="rounded-2xl border border-sky-500/25 bg-sky-500/10 p-4 sm:p-5">
+      <section className="grid gap-2.5 md:grid-cols-2">
+        <div className="rounded-2xl border border-sky-500/25 bg-sky-500/10 px-2.5 py-3 sm:p-4">
           <div className="flex items-center gap-2 text-sm font-bold text-sky-300">
             <LockKeyhole className="h-4 w-4" />
             보안 사용 팁
@@ -491,7 +491,7 @@ export function GuideView({
             인증을 설정할 수 있습니다.
           </p>
         </div>
-        <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 sm:p-5">
+        <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-2.5 py-3 sm:p-4">
           <div className="flex items-center gap-2 text-sm font-bold text-amber-300">
             <Database className="h-4 w-4" />
             데이터 관리 팁

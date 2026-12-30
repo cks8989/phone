@@ -3555,8 +3555,8 @@ export function App() {
   ];
 
   const guestLoginCard = isGuestMode ? (
-    <div className="w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-7 text-center flex flex-col items-center justify-center shadow-sm">
-      <div className="w-full max-w-sm space-y-4">
+    <div className="w-full bg-slate-900 border border-slate-800 rounded-2xl px-3 py-4 sm:p-5 text-center flex flex-col items-center justify-center shadow-sm">
+      <div className="w-full max-w-sm space-y-3">
         <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto">
           <Phone className="w-6 h-6" />
         </div>
@@ -3609,7 +3609,7 @@ export function App() {
 
   if (!isLoaded || authLoading || !startupUpdateChecked) {
     return (
-      <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center px-2 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="text-sm text-slate-500">데이터를 불러오는 중입니다...</div>
         {toastOverlay}
       </div>
@@ -3618,8 +3618,8 @@ export function App() {
 
   if (user && storageLoadError) {
     return (
-      <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-7 space-y-5 shadow-xl text-center">
+      <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center px-2 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl px-3 py-4 sm:p-5 space-y-4 shadow-xl text-center">
           <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto">
             <Cloud className="w-7 h-7" />
           </div>
@@ -3658,7 +3658,7 @@ export function App() {
 
   if (user && pinGate !== 'none') {
     return (
-      <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center px-2 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <PinLockScreen
           mode={pinGate}
           userEmail={user.email || ''}
@@ -4039,7 +4039,7 @@ export function App() {
             : '-translate-y-full pointer-events-none'
         }`}
       >
-        <div className="px-4 py-3 flex items-center justify-between gap-2 min-w-0">
+        <div className="px-2 py-2.5 flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
               <Phone className="w-4 h-4" />
@@ -4115,7 +4115,7 @@ export function App() {
         </div>
 
         {isGuestMode ? (
-          <nav className="grid grid-cols-3 gap-1.5 px-3 pb-2.5">
+          <nav className="grid grid-cols-3 gap-1.5 px-1.5 pb-2">
             {guestNavItems.map((item) => {
               const Icon = item.icon;
               const active =
@@ -4144,7 +4144,7 @@ export function App() {
           </nav>
         ) : (
           <nav
-            className={`grid gap-1.5 px-3 pb-2.5 ${
+            className={`grid gap-1.5 px-1.5 pb-2 ${
               navItems.length >= 5
                 ? 'grid-cols-2 sm:grid-cols-5'
                 : navItems.length > 3
@@ -4199,7 +4199,7 @@ export function App() {
       {/* 메인 콘텐츠 영역 */}
       <main className="flex-1 min-w-0 w-full lg:pl-68">
         {updateAvailableVersion && (
-          <div className="bg-indigo-600/20 border-b border-indigo-500/40 px-4 py-2.5 flex items-center justify-between gap-3">
+          <div className="bg-indigo-600/20 border-b border-indigo-500/40 px-2.5 py-2 flex items-center justify-between gap-2.5">
             <span className="text-xs font-medium text-indigo-100">
               새 버전(v{updateAvailableVersion})이 배포되었습니다.
             </span>
@@ -4220,7 +4220,7 @@ export function App() {
             </button>
           </div>
         )}
-        <div className="w-full max-w-[1680px] px-4 sm:px-6 lg:px-6 xl:px-8 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="w-full max-w-[1680px] px-2 sm:px-3 lg:px-4 xl:px-5 pt-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {!isLoaded || authLoading ? (
             <div className="py-20 text-center text-sm text-slate-500">
               데이터를 불러오는 중입니다...
@@ -4298,7 +4298,7 @@ export function App() {
           ) : (
             <>
               {pushResetNotice && !pushEnabled && (
-                <div className="mb-4 rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-slate-900 p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="mb-3 rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-slate-900 px-2 py-2.5 sm:px-3 sm:py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-start gap-2.5 min-w-0">
                     <div className="p-2 rounded-xl bg-amber-500/20 text-amber-300 shrink-0">
                       <AlertTriangle className="w-4 h-4" />
@@ -4340,7 +4340,7 @@ export function App() {
 
               {unreadScheduleNotifications.length > 0 &&
                 latestUnreadScheduleKey !== bannerDismissedForKey && (
-                  <div className="mb-4 rounded-2xl border border-emerald-500/35 bg-gradient-to-r from-emerald-500/15 via-indigo-500/10 to-slate-900 p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="mb-3 rounded-2xl border border-emerald-500/35 bg-gradient-to-r from-emerald-500/15 via-indigo-500/10 to-slate-900 px-2 py-2.5 sm:px-3 sm:py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="flex items-start gap-2.5 min-w-0">
                       <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-300 shrink-0">
                         <CalendarClock className="w-4 h-4" />
@@ -4899,7 +4899,7 @@ export function App() {
                 </span>
               )}
             </div>
-            <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line">
+            <div className="px-2.5 py-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line">
               {selectedScheduleAlert.content}
             </div>
           </div>

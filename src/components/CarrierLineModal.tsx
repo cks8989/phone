@@ -451,7 +451,7 @@ export function CarrierLineModal({
         </div>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="space-y-5">
+      <form id={formId} onSubmit={handleSubmit} className="space-y-3.5">
         {error && (
           <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium">
             {error}
@@ -1199,7 +1199,7 @@ export function CarrierLineModal({
         <hr className="border-slate-800" />
 
         {/* 6. 예상 위약금 & 유지비 요약 */}
-        <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/25 space-y-3">
+        <div className="px-2.5 py-3 rounded-xl bg-indigo-500/10 border border-indigo-500/25 space-y-2.5">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-1.5 text-indigo-300 font-semibold text-sm">
               <Calculator className="w-4 h-4 text-indigo-400" />

@@ -156,7 +156,7 @@ export function NotificationPanel({
         role="dialog"
         aria-label="알림 목록"
       >
-        <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900/95 shrink-0">
+        <div className="px-2.5 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900/95 shrink-0">
           <div className="flex items-center gap-2">
             <Bell className="w-4 h-4 text-indigo-400" />
             <h3 className="text-sm font-bold text-slate-100">알림</h3>
@@ -188,7 +188,7 @@ export function NotificationPanel({
           </div>
         </div>
 
-        <div className="px-4 py-2 border-b border-slate-800/80 bg-slate-950/40 flex items-center justify-between gap-2 shrink-0">
+        <div className="px-2.5 py-1.5 border-b border-slate-800/80 bg-slate-950/40 flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={onToggleSound}
@@ -225,7 +225,7 @@ export function NotificationPanel({
                     <button
                       type="button"
                       onClick={() => onSelectNotification(item)}
-                      className={`w-full text-left px-4 py-3 transition-colors flex items-start gap-2.5 ${
+                      className={`w-full text-left px-2.5 py-2.5 transition-colors flex items-start gap-2.5 ${
                         item.isRead
                           ? 'bg-slate-900/40 hover:bg-slate-800/50 opacity-75'
                           : isPushReset

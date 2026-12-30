@@ -17,7 +17,7 @@ export function NoticesView({
 }: NoticesViewProps) {
   const notices = mergeInfoContent(contentItems, 'notice');
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
@@ -38,7 +38,7 @@ export function NoticesView({
           </button>
         )}
       </div>
-      <section className="rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/15 to-slate-900 p-5 sm:p-7">
+      <section className="rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/15 to-slate-900 px-2.5 py-3.5 sm:p-5">
         <div className="flex items-start gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/20 text-indigo-300">
             <Bell className="h-5 w-5" />
@@ -58,7 +58,7 @@ export function NoticesView({
           return (
             <article
               key={notice.id}
-              className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5"
+              className="rounded-2xl border border-slate-800 bg-slate-900 px-2.5 py-3 sm:p-4"
             >
               <div className="flex items-start gap-3">
                 <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-slate-300">
@@ -88,7 +88,7 @@ export function NoticesView({
         })}
       </section>
 
-      <div className="flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3 text-xs leading-5 text-slate-400">
+      <div className="flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-900/60 px-2.5 py-2.5 text-xs leading-5 text-slate-400">
         <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
         계산 결과는 입력한 조건을 기준으로 한 관리용 예상치입니다. 실제 요금, 위약금, 지급일은
         통신사·판매처의 계약 및 청구 내역을 우선해 확인하세요.

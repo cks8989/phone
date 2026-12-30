@@ -357,7 +357,7 @@ export function MyPageView({
   };
 
   return (
-    <div className="w-full space-y-5">
+    <div className="w-full space-y-3.5">
       {/* 상단 헤더 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -382,8 +382,8 @@ export function MyPageView({
       </div>
 
       {/* 계정 정보 요약 카드 */}
-      <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4 sm:p-5 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="bg-slate-900 rounded-2xl border border-slate-800 px-2.5 py-3 sm:p-4 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {user ? (
             <div className="flex items-center gap-3.5 min-w-0">
               {user.photoURL ? (
@@ -449,10 +449,10 @@ export function MyPageView({
       </section>
 
       {/* 보안 관리 + 데이터 관리 2열 그리드 */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5 items-stretch">
         {/* 보안 관리 섹션 */}
-        <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4 sm:p-5 shadow-sm flex flex-col justify-between space-y-4">
-          <div className="space-y-4">
+        <section className="bg-slate-900 rounded-2xl border border-slate-800 px-2.5 py-3 sm:p-4 shadow-sm flex flex-col justify-between space-y-3">
+          <div className="space-y-3">
             <div className="flex items-center gap-2">
               <div className="p-2 rounded-xl bg-indigo-500/15 text-indigo-400">
                 <ShieldCheck className="w-4 h-4" />
@@ -470,7 +470,7 @@ export function MyPageView({
                 <button
                   type="button"
                   onClick={onOpenChangePin}
-                  className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-indigo-500/40 hover:bg-slate-800/70 transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-indigo-500/40 hover:bg-slate-800/70 transition-colors text-left"
                 >
                   <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-400 shrink-0">
                     <KeyRound className="w-4 h-4" />
@@ -497,7 +497,7 @@ export function MyPageView({
                       void onToggleAutoPinLock();
                     }
                   }}
-                  className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 disabled:opacity-50 transition-colors text-left"
+                  className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 disabled:opacity-50 transition-colors text-left"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-400 shrink-0">
@@ -539,7 +539,7 @@ export function MyPageView({
                       void onToggleBiometric();
                     }
                   }}
-                  className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-left"
+                  className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-left"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="p-2 rounded-lg bg-emerald-500/15 text-emerald-400 shrink-0">
@@ -587,7 +587,7 @@ export function MyPageView({
                     }
                     void onTogglePushNotifications();
                   }}
-                  className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-left"
+                  className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-left"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="p-2 rounded-lg bg-sky-500/15 text-sky-400 shrink-0">
@@ -692,7 +692,7 @@ export function MyPageView({
                 )}
               </div>
             ) : (
-              <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400 leading-relaxed">
+              <div className="px-2.5 py-3 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400 leading-relaxed">
                 Google 로그인 및 Firebase 연동 상태에서 6자리 보안 PIN과 생체 인증 잠금 해제
                 기능을 사용할 수 있습니다.
               </div>
@@ -702,7 +702,7 @@ export function MyPageView({
 
         {/* 모바일 화면 설정 (모바일 기기에서 데이터 백업 관리 위쪽에 표시) */}
         {showMobileDisplaySection && (
-          <section className="xl:order-3 xl:col-span-2 bg-slate-900 rounded-2xl border border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+          <section className="xl:order-3 xl:col-span-2 bg-slate-900 rounded-2xl border border-slate-800 px-2.5 py-3 sm:p-4 shadow-sm space-y-3">
             <div className="flex items-center gap-2">
               <div className="p-2 rounded-xl bg-amber-500/15 text-amber-400">
                 <Smartphone className="w-4 h-4" />
@@ -717,7 +717,7 @@ export function MyPageView({
 
             <div className="space-y-3">
               {/* 폰트 크기 설정 */}
-              <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+              <div className="px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-400 shrink-0">
@@ -766,7 +766,7 @@ export function MyPageView({
                 role="switch"
                 aria-checked={mobileDisplaySettings.allowZoom}
                 onClick={onToggleMobileZoom}
-                className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 transition-colors text-left"
+                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 transition-colors text-left"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="p-2 rounded-lg bg-sky-500/15 text-sky-400 shrink-0">
@@ -800,8 +800,8 @@ export function MyPageView({
         )}
 
         {/* 데이터 관리 섹션 */}
-        <section className="xl:order-2 bg-slate-900 rounded-2xl border border-slate-800 p-4 sm:p-5 shadow-sm flex flex-col justify-between space-y-4">
-          <div className="space-y-4">
+        <section className="xl:order-2 bg-slate-900 rounded-2xl border border-slate-800 px-2.5 py-3 sm:p-4 shadow-sm flex flex-col justify-between space-y-3">
+          <div className="space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-sky-500/15 text-sky-400">
@@ -825,7 +825,7 @@ export function MyPageView({
               <button
                 type="button"
                 onClick={() => setIsExportModalOpen(true)}
-                className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 hover:bg-slate-800/70 transition-colors text-left"
+                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 hover:bg-slate-800/70 transition-colors text-left"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="p-2 rounded-lg bg-slate-800 text-slate-200 shrink-0">
@@ -845,7 +845,7 @@ export function MyPageView({
               <button
                 type="button"
                 onClick={onImportClick}
-                className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 hover:bg-slate-800/70 transition-colors text-left"
+                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 hover:bg-slate-800/70 transition-colors text-left"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="p-2 rounded-lg bg-slate-800 text-slate-200 shrink-0">
@@ -865,7 +865,7 @@ export function MyPageView({
               <button
                 type="button"
                 onClick={() => setIsClearAllModalOpen(true)}
-                className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 hover:bg-rose-500/20 transition-colors text-left"
+                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 hover:bg-rose-500/20 transition-colors text-left"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="p-2 rounded-lg bg-rose-500/20 text-rose-400 shrink-0">

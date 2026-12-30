@@ -421,7 +421,7 @@ export function MvnoLineModal({
         </div>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="space-y-5">
+      <form id={formId} onSubmit={handleSubmit} className="space-y-3.5">
         {error && (
           <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium">
             {error}
@@ -658,7 +658,7 @@ export function MvnoLineModal({
           </div>
 
           {paybacks.length === 0 ? (
-            <div className="p-4 rounded-xl bg-slate-950/60 border border-dashed border-slate-800 text-xs text-slate-500 text-center">
+            <div className="px-2.5 py-3 rounded-xl bg-slate-950/60 border border-dashed border-slate-800 text-xs text-slate-500 text-center">
               등록된 페이백 항목이 없습니다. 아래 버튼을 눌러 요금제 페이백이나 상품권/네이버페이를 추가하세요.
             </div>
           ) : (
@@ -673,7 +673,7 @@ export function MvnoLineModal({
                 return (
                   <div
                     key={item.id}
-                    className="p-4 rounded-xl bg-slate-950/75 border border-slate-800 space-y-3"
+                    className="px-2.5 py-3 rounded-xl bg-slate-950/75 border border-slate-800 space-y-2.5"
                   >
                     {/* Row 1: 종류, 타이틀, 금액, 삭제 */}
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
@@ -1268,7 +1268,7 @@ export function MvnoLineModal({
         </div>
 
         {/* 자동 계산 지표 미리보기 */}
-        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="px-2.5 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="flex items-start justify-between gap-3 sm:block">
             <span className="text-xs font-medium text-slate-300 flex items-center gap-1 whitespace-nowrap shrink-0">
               <Calculator className="w-3.5 h-3.5 text-emerald-400 shrink-0" />

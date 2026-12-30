@@ -120,7 +120,7 @@ export function InfoContentModal({
       subtitle="작성한 항목은 즉시 서비스에 반영됩니다."
       maxWidthClass="max-w-3xl"
     >
-      <div className="space-y-5">
+      <div className="space-y-3.5">
         <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-950/60 p-1">
           {(
             [
@@ -145,7 +145,7 @@ export function InfoContentModal({
 
         <section
           ref={formRef}
-          className="scroll-mt-4 space-y-3 rounded-2xl border border-slate-800 bg-slate-950/40 p-4"
+          className="scroll-mt-4 space-y-2.5 rounded-2xl border border-slate-800 bg-slate-950/40 px-2.5 py-3 sm:p-3.5"
         >
           <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
             {editing ? <Pencil className="h-4 w-4 text-indigo-400" /> : <Plus className="h-4 w-4 text-indigo-400" />}

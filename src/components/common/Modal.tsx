@@ -68,7 +68,7 @@ export function Modal({
       className={`fixed inset-0 z-50 h-dvh flex items-center justify-center bg-black/75 backdrop-blur-xs ${
         fullScreen
           ? 'p-0'
-          : 'px-3 sm:px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-4'
+          : 'px-1.5 sm:px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:py-3'
       }`}
     >
       <div
@@ -84,11 +84,11 @@ export function Modal({
         <div
           className={`shrink-0 flex items-start justify-between border-b border-slate-800 bg-slate-900/95 ${
             fullScreen
-              ? 'px-5 sm:px-8 py-4 pt-[max(1rem,env(safe-area-inset-top))]'
-              : 'px-5 py-4'
+              ? 'px-2.5 sm:px-5 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]'
+              : 'px-2.5 py-3 sm:px-3.5'
           }`}
         >
-          <div className={fullScreen ? 'max-w-7xl w-full mx-auto flex items-start justify-between gap-4' : 'w-full flex items-start justify-between gap-4'}>
+          <div className={fullScreen ? 'max-w-7xl w-full mx-auto flex items-start justify-between gap-3' : 'w-full flex items-start justify-between gap-3'}>
             <div>
               <h2 className="text-lg font-bold text-slate-100">{title}</h2>
               {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
@@ -107,8 +107,8 @@ export function Modal({
         <div
           className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
             fullScreen
-              ? `px-5 sm:px-8 py-6 ${footer ? '' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'}`
-              : 'px-5 py-4'
+              ? `px-2.5 sm:px-5 py-4 ${footer ? '' : 'pb-[max(1.25rem,env(safe-area-inset-bottom))]'}`
+              : 'px-2.5 py-3 sm:px-3.5'
           }`}
         >
           <div className={fullScreen ? 'max-w-7xl mx-auto' : ''}>{children}</div>
@@ -117,8 +117,8 @@ export function Modal({
           <div
             className={`shrink-0 border-t border-slate-800 bg-slate-900/95 ${
               fullScreen
-                ? 'px-5 sm:px-8 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]'
-                : 'px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:py-3.5'
+                ? 'px-2.5 sm:px-5 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+                : 'px-2.5 py-2.5 sm:px-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-3'
             }`}
           >
             <div className={fullScreen ? 'max-w-7xl mx-auto' : ''}>{footer}</div>

@@ -32,7 +32,7 @@ export function MonthlyPaybackRows({
       {entries.map((entry) => (
         <li
           key={`${entry.line.id}-${entry.item.id}-${yearMonth}`}
-          className={`px-4 sm:px-5 py-3.5 transition-colors flex items-center justify-between gap-3 ${
+          className={`px-2 py-2.5 sm:px-3 transition-colors flex items-center justify-between gap-2.5 ${
             entry.isReceived ? 'bg-slate-950/35' : 'hover:bg-slate-800/50'
           }`}
         >
@@ -129,7 +129,7 @@ export function MonthlyPaybackPanel({
 
   return (
     <div className="rounded-xl bg-slate-950/60 border border-slate-800 overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+      <div className="px-2 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
           <Gift className="w-4 h-4 text-emerald-400" />
           <h4 className="text-xs sm:text-sm font-semibold text-slate-100">

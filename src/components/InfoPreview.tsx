@@ -38,13 +38,13 @@ export function InfoPreview({
   ];
 
   return (
-    <section className="grid gap-4 lg:grid-cols-2" aria-label="공지사항 및 이용가이드">
+    <section className="grid gap-3 lg:grid-cols-2" aria-label="공지사항 및 이용가이드">
       {sections.map((section) => {
         const Icon = section.icon;
         return (
           <article
             key={section.id}
-            className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5"
+            className="rounded-2xl border border-slate-800 bg-slate-900 px-2.5 py-3 sm:p-4"
           >
             <div className="flex items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-100 sm:text-base">
@@ -69,7 +69,7 @@ export function InfoPreview({
             </div>
             <ul className="mt-3 divide-y divide-slate-800">
               {section.items.map((item) => (
-                <li key={item} className="flex items-center gap-2 py-2.5 text-xs sm:text-sm">
+                <li key={item} className="flex items-center gap-2 py-2 text-xs sm:text-sm">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                   <a
                     href={section.href}

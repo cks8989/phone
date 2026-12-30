@@ -160,11 +160,11 @@ export function DashboardView({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <InfoPreview onNavigate={onNavigate} contentItems={contentItems} />
 
       {/* 상단 요약 카드 - 일반 회선 */}
-      <section className="space-y-4 rounded-2xl border border-indigo-500/20 bg-slate-950/35 p-3 sm:p-4">
+      <section className="space-y-3 rounded-2xl border border-indigo-500/20 bg-slate-950/35 px-1.5 py-2.5 sm:p-3">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <Smartphone className="w-4 h-4 text-indigo-400" />
@@ -180,8 +180,8 @@ export function DashboardView({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="bg-slate-900 rounded-2xl px-2.5 py-3.5 sm:p-4 border border-slate-800 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-400">유지 중인 일반 회선</span>
               <div className="p-2 rounded-xl bg-indigo-500/15 text-indigo-400">
@@ -203,7 +203,7 @@ export function DashboardView({
             </p>
           </div>
 
-          <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm">
+          <div className="bg-slate-900 rounded-2xl px-2.5 py-3.5 sm:p-4 border border-slate-800 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-400">30일 내 만료·변경 임박</span>
               <div className="p-2 rounded-xl bg-amber-500/15 text-amber-400">
@@ -228,7 +228,7 @@ export function DashboardView({
         </div>
 
         <section className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+          <div className="px-2.5 py-3 sm:px-3.5 border-b border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-400" />
               <h3 className="font-semibold text-slate-100 text-sm sm:text-base">
@@ -249,7 +249,7 @@ export function DashboardView({
                 <li
                   key={item.id}
                   onClick={() => onNavigate('carrier')}
-                  className="px-5 py-3.5 hover:bg-slate-800/60 transition-colors cursor-pointer flex items-center justify-between gap-3"
+                  className="px-2.5 py-2.5 sm:px-3.5 hover:bg-slate-800/60 transition-colors cursor-pointer flex items-center justify-between gap-2.5"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -276,7 +276,7 @@ export function DashboardView({
       </section>
 
       {/* 상단 요약 카드 - 쌀먹 회선 */}
-      <div className="space-y-4 rounded-2xl border border-emerald-500/20 bg-slate-950/35 p-3 sm:p-4">
+      <div className="space-y-3 rounded-2xl border border-emerald-500/20 bg-slate-950/35 px-1.5 py-2.5 sm:p-3">
         <section>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -293,8 +293,8 @@ export function DashboardView({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="bg-slate-900 rounded-2xl px-2.5 py-3.5 sm:p-4 border border-slate-800 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-400">유지 중인 쌀먹 회선</span>
               <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400">
@@ -312,7 +312,7 @@ export function DashboardView({
             </p>
           </div>
 
-          <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm">
+          <div className="bg-slate-900 rounded-2xl px-2.5 py-3.5 sm:p-4 border border-slate-800 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-400">
                 이번 달({currentMonth}) 페이백 현황
@@ -339,7 +339,7 @@ export function DashboardView({
 
         {/* 7일 내 쌀먹 회선 페이백 지급 임박 일정 */}
         <section className="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm overflow-hidden">
-          <div className="px-4 sm:px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+          <div className="px-2.5 py-3 sm:px-3.5 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
               <Gift className="w-4 h-4 text-emerald-400 shrink-0" />
               <h3 className="font-semibold text-slate-100 text-[13.5px] sm:text-base whitespace-nowrap">
@@ -369,7 +369,7 @@ export function DashboardView({
                 <li
                   key={item.id}
                   onClick={() => onNavigate('mvno')}
-                  className="px-5 py-3.5 hover:bg-slate-800/60 transition-colors cursor-pointer flex items-center justify-between gap-3"
+                  className="px-2.5 py-2.5 sm:px-3.5 hover:bg-slate-800/60 transition-colors cursor-pointer flex items-center justify-between gap-2.5"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">

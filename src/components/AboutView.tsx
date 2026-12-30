@@ -83,7 +83,7 @@ export function AboutView({
   infoPreviewSlot,
 }: AboutViewProps) {
   const heroCard = (
-    <header className="w-full rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/15 via-slate-900 to-emerald-500/10 p-6 sm:p-7 flex flex-col justify-between gap-5">
+    <header className="w-full rounded-2xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/15 via-slate-900 to-emerald-500/10 px-3 py-4 sm:p-5 flex flex-col justify-between gap-3.5">
       <div className="space-y-3">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/15 px-3 py-1 text-[11px] font-semibold text-indigo-300">
           <Smartphone className="h-3.5 w-3.5" />
@@ -116,7 +116,7 @@ export function AboutView({
   );
 
   return (
-    <article className="w-full space-y-6">
+    <article className="w-full space-y-4">
       {showBackButton && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
@@ -157,7 +157,7 @@ export function AboutView({
       )}
 
       {loginSlot ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
           <div className="lg:col-span-7 flex">{heroCard}</div>
           <div className="lg:col-span-5 flex">{loginSlot}</div>
         </div>
@@ -165,13 +165,13 @@ export function AboutView({
         heroCard
       )}
 
-      <section className="grid gap-4 md:grid-cols-3" aria-label="주요 기능 소개">
+      <section className="grid gap-3 md:grid-cols-3" aria-label="주요 기능 소개">
         {CORE_FEATURES.map((feature) => {
           const Icon = feature.icon;
           return (
             <section
               key={feature.title}
-              className="rounded-2xl border border-slate-800 bg-slate-900 p-5 flex flex-col justify-between space-y-3.5"
+              className="rounded-2xl border border-slate-800 bg-slate-900 px-2.5 py-3.5 sm:p-4 flex flex-col justify-between space-y-2.5"
             >
               <div className="space-y-2.5">
                 <div className="flex items-center gap-2.5">
@@ -200,18 +200,18 @@ export function AboutView({
       {infoPreviewSlot}
 
       <section
-        className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 space-y-4"
+        className="rounded-2xl border border-slate-800 bg-slate-900 px-2.5 py-3.5 sm:p-4 space-y-3"
         aria-label="자주 묻는 질문"
       >
         <h2 className="flex items-center gap-2 text-sm font-bold text-slate-100 sm:text-base">
           <HelpCircle className="h-4 w-4 text-emerald-400" />
           자주 묻는 질문
         </h2>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-2.5 md:grid-cols-2">
           {FAQ_ITEMS.map((item) => (
             <div
               key={item.q}
-              className="rounded-xl border border-slate-800/90 bg-slate-950/60 p-4 space-y-1.5"
+              className="rounded-xl border border-slate-800/90 bg-slate-950/60 px-2.5 py-3 space-y-1.5"
             >
               <h3 className="text-xs font-semibold text-slate-100 sm:text-sm">Q. {item.q}</h3>
               <p className="text-xs leading-relaxed text-slate-400">{item.a}</p>
@@ -221,7 +221,7 @@ export function AboutView({
       </section>
 
       {!loginSlot && (
-        <footer className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <footer className="rounded-2xl border border-slate-800 bg-slate-900/70 px-2.5 py-3 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
           <p className="text-xs text-slate-400">
             대시보드로 돌아가 회선을 관리하거나 이용가이드에서 상세 사용법을 확인해 보세요.
           </p>

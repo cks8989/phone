@@ -395,7 +395,7 @@ export function CarrierLinesView({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       {/* 상단 헤더 & 액션 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -430,7 +430,7 @@ export function CarrierLinesView({
         </div>
       </div>
 
-      <div ref={listCaptureRef} className="space-y-5">
+      <div ref={listCaptureRef} className="space-y-3.5">
         <div
           data-share-only="true"
           data-share-display="flex"
@@ -443,7 +443,7 @@ export function CarrierLinesView({
         </div>
 
         {/* 필터 & 요약 바 */}
-        <div className="bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-3">
+        <div className="bg-slate-900 rounded-2xl px-2 py-2.5 sm:p-3 border border-slate-800 shadow-sm space-y-2.5">
           <div
             data-share-hide="true"
             className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3"
@@ -677,7 +677,7 @@ export function CarrierLinesView({
                   setDraggingId(null);
                   setDragOverId(null);
                 }}
-                className={`bg-slate-900 rounded-2xl border shadow-sm p-4 sm:p-5 transition-all ${
+                className={`bg-slate-900 rounded-2xl border shadow-sm px-2 py-3 sm:p-3.5 transition-all ${
                   isTerminated
                     ? 'border-slate-800/70 opacity-70'
                     : 'border-slate-800 hover:border-slate-700'
@@ -687,7 +687,7 @@ export function CarrierLinesView({
                   isCustomMode ? 'cursor-grab active:cursor-grabbing' : ''
                 }`}
               >
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="space-y-2 flex-1 min-w-0">
                     <div className="flex items-center flex-wrap gap-2">
                       <label
@@ -923,7 +923,7 @@ export function CarrierLinesView({
             }
             fullScreen
           >
-            <div className="space-y-5">
+            <div className="space-y-3.5">
               {/* 상단 상태 & 배지 */}
               <div className="flex items-center flex-wrap gap-2">
                 <CarrierBadge
@@ -990,14 +990,14 @@ export function CarrierLinesView({
               )}
 
               {/* 핵심 3대 기간 상세 카드 */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
                   <div className="text-xs font-medium text-slate-400 mb-1.5">
                     의무유지 ({detailLine.mandatoryPreset})
                   </div>
                   <DDayBadge date={detailLine.mandatoryEndDate} muted={isTerminated} />
                 </div>
-                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                <div className="px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
                   <div className="text-xs font-medium text-slate-400 mb-1.5">
                     요금제 하향 가능 ({detailLine.planChangePreset})
                   </div>
@@ -1008,7 +1008,7 @@ export function CarrierLinesView({
                     </div>
                   )}
                 </div>
-                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                <div className="px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
                   <div className="text-xs font-medium text-slate-400 mb-1.5">
                     전체약정 만료 ({detailLine.contractPreset})
                   </div>
@@ -1017,8 +1017,8 @@ export function CarrierLinesView({
               </div>
 
               {/* 유지비 상세 & 예상 위약금 상세 */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="px-2.5 py-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
                   <div className="flex items-center justify-between text-xs font-medium text-slate-300">
                     <span className="inline-flex items-center gap-1.5">
                       <Wallet className="w-4 h-4 text-sky-400" />
@@ -1088,7 +1088,7 @@ export function CarrierLinesView({
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 space-y-2">
+                <div className="px-2.5 py-3 rounded-xl bg-rose-500/10 border border-rose-500/25 space-y-2">
                   <div className="flex items-center justify-between text-xs font-medium text-rose-300">
                     <span className="inline-flex items-center gap-1.5">
                       <ShieldAlert className="w-4 h-4" />
@@ -1130,7 +1130,7 @@ export function CarrierLinesView({
 
               {/* 부가서비스 내역 (일할계산) */}
               {maintenance.addonBreakdowns.length > 0 && (
-                <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+                <div className="px-2.5 py-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-amber-300 inline-flex items-center gap-1.5">
                       <Layers className="w-4 h-4" />
@@ -1176,7 +1176,7 @@ export function CarrierLinesView({
 
               {/* 주의사항 및 메모 */}
               {detailLine.cautionMemo && (
-                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-2.5 text-xs">
+                <div className="px-2.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-2.5 text-xs">
                   <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-amber-300 mb-1">

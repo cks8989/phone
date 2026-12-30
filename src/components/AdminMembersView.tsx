@@ -310,7 +310,7 @@ export function AdminMembersView({
   const rangeEnd = Math.min(safePage * PAGE_SIZE, filteredAndSortedMembers.length);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-slate-100 flex items-center gap-2">
@@ -350,7 +350,7 @@ export function AdminMembersView({
       </div>
 
       {/* 개인정보 보호 안내 */}
-      <div className="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex items-start gap-2.5 text-xs text-indigo-200">
+      <div className="px-2.5 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex items-start gap-2.5 text-xs text-indigo-200">
         <Lock className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
         <p className="leading-relaxed">
           각 회원의 회선 상세 정보(전화번호·요금·메모 등)는 본인의 6자리 PIN으로 브라우저에서
@@ -360,12 +360,12 @@ export function AdminMembersView({
       </div>
 
       {/* 요약 KPI */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
         <button
           type="button"
           onClick={() => handleToggleMemberFilter('all')}
           aria-pressed={memberFilter === 'all'}
-          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+          className={`text-left bg-slate-900 rounded-2xl px-2.5 py-3 sm:p-3.5 border shadow-sm transition-all cursor-pointer ${
             memberFilter === 'all'
               ? 'border-indigo-500 ring-2 ring-indigo-500/25 bg-indigo-500/5'
               : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
@@ -389,7 +389,7 @@ export function AdminMembersView({
           type="button"
           onClick={() => handleToggleMemberFilter('withLines')}
           aria-pressed={memberFilter === 'withLines'}
-          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+          className={`text-left bg-slate-900 rounded-2xl px-2.5 py-3 sm:p-3.5 border shadow-sm transition-all cursor-pointer ${
             memberFilter === 'withLines'
               ? 'border-violet-500 ring-2 ring-violet-500/25 bg-violet-500/5'
               : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
@@ -413,7 +413,7 @@ export function AdminMembersView({
           type="button"
           onClick={() => handleToggleMemberFilter('withdrawn')}
           aria-pressed={memberFilter === 'withdrawn'}
-          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+          className={`text-left bg-slate-900 rounded-2xl px-2.5 py-3 sm:p-3.5 border shadow-sm transition-all cursor-pointer ${
             memberFilter === 'withdrawn'
               ? 'border-rose-500 ring-2 ring-rose-500/25 bg-rose-500/5'
               : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
@@ -437,7 +437,7 @@ export function AdminMembersView({
           type="button"
           onClick={() => handleToggleMemberFilter('totalLines')}
           aria-pressed={memberFilter === 'totalLines'}
-          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+          className={`text-left bg-slate-900 rounded-2xl px-2.5 py-3 sm:p-3.5 border shadow-sm transition-all cursor-pointer ${
             memberFilter === 'totalLines'
               ? 'border-sky-500 ring-2 ring-sky-500/25 bg-sky-500/5'
               : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
@@ -461,7 +461,7 @@ export function AdminMembersView({
           type="button"
           onClick={() => handleToggleMemberFilter('biometric')}
           aria-pressed={memberFilter === 'biometric'}
-          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+          className={`text-left bg-slate-900 rounded-2xl px-2.5 py-3 sm:p-3.5 border shadow-sm transition-all cursor-pointer ${
             memberFilter === 'biometric'
               ? 'border-teal-500 ring-2 ring-teal-500/25 bg-teal-500/5'
               : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
@@ -485,7 +485,7 @@ export function AdminMembersView({
           type="button"
           onClick={() => handleToggleMemberFilter('push')}
           aria-pressed={memberFilter === 'push'}
-          className={`text-left bg-slate-900 rounded-2xl p-4 sm:p-5 border shadow-sm transition-all cursor-pointer ${
+          className={`text-left bg-slate-900 rounded-2xl px-2.5 py-3 sm:p-3.5 border shadow-sm transition-all cursor-pointer ${
             memberFilter === 'push'
               ? 'border-cyan-500 ring-2 ring-cyan-500/25 bg-cyan-500/5'
               : 'border-slate-800 hover:border-slate-700 hover:bg-slate-800/40'
@@ -509,7 +509,7 @@ export function AdminMembersView({
       {/* 검색 & 정렬 */}
       <div
         ref={listTopRef}
-        className="scroll-mt-28 bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        className="scroll-mt-28 bg-slate-900 rounded-2xl px-2 py-2.5 sm:p-3 border border-slate-800 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-2.5"
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
           <div className="relative w-full sm:w-80">
@@ -567,7 +567,7 @@ export function AdminMembersView({
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs sm:text-sm">
+        <div className="px-2.5 py-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs sm:text-sm">
           {error}
         </div>
       )}
@@ -594,7 +594,7 @@ export function AdminMembersView({
               return (
                 <article
                   key={member.uid}
-                  className="bg-slate-900 rounded-2xl border border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="bg-slate-900 rounded-2xl border border-slate-800 px-2.5 py-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {member.photoURL ? (
@@ -724,7 +724,7 @@ export function AdminMembersView({
 
           {/* 20명 단위 페이징 바 */}
           {totalPages > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 rounded-2xl border border-slate-800 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-900 rounded-2xl border border-slate-800 px-2.5 py-2.5">
               <span className="text-xs text-slate-400">
                 페이지당 {PAGE_SIZE}명 · 총 <strong className="text-slate-100">{totalPages}</strong>페이지
               </span>

@@ -213,7 +213,7 @@ export function PinLockScreen({
 
   return (
     <div className="w-full flex items-center justify-center">
-      <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-7 space-y-5 shadow-xl">
+      <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl px-3 py-4 sm:p-5 space-y-4 shadow-xl">
         <div className="text-center space-y-2">
           <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto">
             {mode === 'setup' ? (
