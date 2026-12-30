@@ -9,7 +9,7 @@ import {
 } from './calculations';
 import { addDaysISO, formatDateISO } from './date';
 
-export const SCHEDULE_ALERT_HOUR = 8;
+export const SCHEDULE_ALERT_HOUR = 6;
 export const SCHEDULE_ALERT_MINUTE = 0;
 
 export const ADMIN_SAMPLE_CARRIER_ID = 'sample-alert-20261226-carrier';
@@ -204,7 +204,7 @@ function collectMvnoEvents(lines: MvnoLine[]): RawScheduledEvent[] {
 }
 
 /**
- * 등록된 일반·쌀먹 회선에서 당일 설정 시각(기본 오전 08:00) 이후 도래한 알림과
+ * 등록된 일반·쌀먹 회선에서 당일 설정 시각(기본 오전 06:00) 이후 도래한 알림과
  * 앞으로 예정된 알림 개수를 계산합니다.
  */
 export function buildLineScheduleAlerts(params: {

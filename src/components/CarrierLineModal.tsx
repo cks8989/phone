@@ -1301,7 +1301,7 @@ export function CarrierLineModal({
           </div>
         </div>
 
-        {/* 일정 당일 오전 8시 알림 설정 */}
+        {/* 일정 당일 알림 설정 */}
         <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-indigo-500/35 cursor-pointer select-none transition-colors">
           <div className="flex items-start gap-2.5 min-w-0">
             <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-400 shrink-0">
@@ -1309,11 +1309,11 @@ export function CarrierLineModal({
             </div>
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-semibold text-slate-100">
-                일정 당일 오전 8시 앱 알림 등록
+                일정 당일 앱·푸시 알림 등록
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                요금제 하향 가능일 · 의무유지 종료일 · 약정 만료일 · 부가서비스 종료일 당일
-                오전 8시에 앱 뱃지·배너 및 알림 목록으로 알려줍니다.
+                요금제 하향 가능일 · 의무유지 종료일 · 약정 만료일 · 부가서비스 종료일 당일에
+                앱 뱃지·배너 및 알림 목록으로 알려줍니다.
               </p>
             </div>
           </div>

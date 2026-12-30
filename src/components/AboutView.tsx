@@ -48,7 +48,7 @@ const CORE_FEATURES = [
     accent: 'bg-sky-500/15 text-sky-300',
     title: '알림 · PIN 보안 · PWA',
     description:
-      '일정 당일 오전 8시 알림과 6자리 PIN 암호화, 생체 인증, 개인정보 마스킹 이미지 공유를 지원합니다.',
+      '일정 당일 알림·푸시와 6자리 PIN 암호화, 생체 인증, 개인정보 마스킹 이미지 공유를 지원합니다.',
     points: [
       'iPhone PWA·Android Chrome·PC 백그라운드 푸시 지원',
       'Face ID/지문 잠금 해제 및 암호화 JSON 백업·복원',
@@ -105,7 +105,7 @@ export function AboutView({
         </span>
         <span className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-[11px] font-medium text-slate-300">
           <CheckCircle2 className="h-3 w-3 text-sky-400" />
-          오전 8시 일정·푸시 알림
+          일정·백그라운드 푸시 알림
         </span>
         <span className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-[11px] font-medium text-slate-300">
           <CheckCircle2 className="h-3 w-3 text-indigo-400" />

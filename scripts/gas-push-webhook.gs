@@ -377,14 +377,14 @@ function readIntField_(fields, key) {
 }
 
 /**
- * 매일 오전 8시(KST) 이후 첫 실행 시(08:00~08:05 KST) 당일 일정 요약 푸시를 발송합니다.
- * everyMinutes(5) 트리거와 함께 사용하며, 오전 8시 이전 및 당일 처리 완료 이후에는 즉시 종료됩니다.
+ * 매일 오전 6시(KST) 이후 첫 실행 시(06:00~06:05 KST) 당일 일정 요약 푸시를 발송합니다.
+ * everyMinutes(5) 트리거와 함께 사용하며, 오전 6시 이전 및 당일 처리 완료 이후에는 즉시 종료됩니다.
  */
 function runDailySchedulePush(forceRun) {
   var isForced = forceRun === true;
   var now = new Date();
   var kstHour = Number(Utilities.formatDate(now, 'Asia/Seoul', 'H'));
-  if (!isForced && kstHour < 8) {
+  if (!isForced && kstHour < 6) {
     return;
   }
 
@@ -535,8 +535,8 @@ function runDailySchedulePush(forceRun) {
 }
 
 /**
- * Apps Script 에디터에서 1회 실행하면 5분 주기 체크로 매일 오전 8시 00~05분(KST)에 자동 발송됩니다.
- * (기존 atHour(8)은 08:00~08:59 사이의 임의 시각에 실행되어 지연될 수 있으므로 5분 주기로 정시성을 확보합니다.)
+ * Apps Script 에디터에서 1회 실행하면 5분 주기 체크로 매일 오전 6시 00~05분(KST)에 자동 발송됩니다.
+ * (기존 atHour 방식은 해당 시간대 내 임의 시각에 실행되어 지연될 수 있으므로 5분 주기로 정시성을 확보합니다.)
  */
 function setupDailyPushTrigger() {
   var triggers = ScriptApp.getProjectTriggers();
@@ -549,7 +549,7 @@ function setupDailyPushTrigger() {
     .timeBased()
     .everyMinutes(5)
     .create();
-  Logger.log('매일 오전 8시 정시성(5분 간격 체크, 08:00~08:05 KST) 일일 푸시 트리거 등록 완료!');
+  Logger.log('매일 오전 6시(5분 간격 체크, 06:00~06:05 KST) 일일 푸시 트리거 등록 완료!');
 }
 
 /**

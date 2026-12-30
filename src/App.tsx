@@ -228,9 +228,9 @@ function readInitialOpenPushFromUrl(): PushInboxRecord | null {
 }
 
 function formatPushTimeHHMM(iso?: string): string {
-  if (!iso) return '08:00';
+  if (!iso) return '06:00';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '08:00';
+  if (Number.isNaN(d.getTime())) return '06:00';
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
@@ -4360,7 +4360,7 @@ export function App() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                            {unreadScheduleNotifications[0].alertTime || '08:00'} 일정 알림 ·{' '}
+                            오늘의 일정 알림 ·{' '}
                             {unreadScheduleNotifications.length}건
                           </span>
                           <span className="text-xs sm:text-sm font-bold text-slate-100 truncate">
@@ -4842,11 +4842,9 @@ export function App() {
         subtitle={
           selectedScheduleAlert?.scheduleDate
             ? `${selectedScheduleAlert.scheduleDate} ${
-                selectedScheduleAlert.alertTime || '08:00'
-              } ${
                 selectedScheduleAlert.category === 'push_alert'
                   ? '수신된 푸시 알림'
-                  : '예정 알림'
+                  : '당일 일정 알림'
               }`
             : undefined
         }
@@ -4906,8 +4904,10 @@ export function App() {
               </span>
               {selectedScheduleAlert.scheduleDate && (
                 <span className="text-xs font-mono text-slate-400">
-                  {selectedScheduleAlert.scheduleDate}{' '}
-                  {selectedScheduleAlert.alertTime || '08:00'}
+                  {selectedScheduleAlert.scheduleDate}
+                  {selectedScheduleAlert.category === 'push_alert' && selectedScheduleAlert.alertTime
+                    ? ` ${selectedScheduleAlert.alertTime}`
+                    : ''}
                 </span>
               )}
             </div>

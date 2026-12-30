@@ -1332,7 +1332,7 @@ export function MvnoLineModal({
           )}
         </div>
 
-        {/* 일정 당일 오전 8시 알림 설정 */}
+        {/* 일정 당일 알림 설정 */}
         <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-emerald-500/35 cursor-pointer select-none transition-colors">
           <div className="flex items-start gap-2.5 min-w-0">
             <div className="p-2 rounded-lg bg-emerald-500/15 text-emerald-400 shrink-0">
@@ -1340,10 +1340,10 @@ export function MvnoLineModal({
             </div>
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-semibold text-slate-100">
-                일정 당일 오전 8시 앱 알림 등록
+                일정 당일 앱·푸시 알림 등록
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                회선 유지일(해지 가능일)과 미수령 페이백 지급 당일 오전 8시에 앱 뱃지·배너 및
+                회선 유지일(해지 가능일)과 미수령 페이백 지급 당일에 앱 뱃지·배너 및
                 알림 목록으로 알려줍니다.
               </p>
             </div>
