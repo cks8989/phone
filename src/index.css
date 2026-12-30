@@ -12,7 +12,7 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    touch-action: manipulation;
+    touch-action: pan-x pan-y;
   }
 
   html,
@@ -27,7 +27,7 @@
 
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
-    touch-action: manipulation;
+    touch-action: pan-x pan-y;
   }
 
   button,
@@ -35,11 +35,12 @@
   input,
   select,
   textarea {
-    touch-action: manipulation;
+    touch-action: pan-x pan-y;
   }
 
   html.allow-pinch-zoom,
   html.allow-pinch-zoom body,
+  html.allow-pinch-zoom #root,
   html.allow-pinch-zoom button,
   html.allow-pinch-zoom a,
   html.allow-pinch-zoom input,

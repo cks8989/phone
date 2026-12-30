@@ -723,11 +723,11 @@ export function App() {
     const next: MobileDisplaySettings = { ...mobileDisplaySettings, allowZoom: nextAllow };
     setMobileDisplaySettings(next);
     saveMobileDisplaySettings(next);
-    applyMobileZoomSetting(nextAllow);
+    applyMobileZoomSetting(nextAllow, { resetScale: !nextAllow });
     showToast(
       nextAllow
         ? '두 손가락 화면 확대·축소가 허용되었습니다.'
-        : '화면 확대가 고정되었습니다.'
+        : '화면 배율을 100%로 되돌리고 확대가 고정되었습니다.'
     );
   };
 
@@ -956,7 +956,7 @@ export function App() {
     };
 
     const handleTouchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 1) {
+      if (e.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1.02) {
         tracker = null;
         setSwipeIndicator(null);
         return;
@@ -983,7 +983,12 @@ export function App() {
     };
 
     const handleTouchMove = (e: TouchEvent) => {
-      if (!tracker || e.touches.length !== 1 || tracker.locked === 'vertical') {
+      if (e.touches.length !== 1) {
+        tracker = null;
+        setSwipeIndicator(null);
+        return;
+      }
+      if (!tracker || tracker.locked === 'vertical') {
         return;
       }
       const touch = e.touches[0];
@@ -1124,7 +1129,7 @@ export function App() {
 
     const handlePullTouchStart = (e: TouchEvent) => {
       if (isPullRefreshingRef.current) return;
-      if (e.touches.length !== 1) {
+      if (e.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1.02) {
         tracker = null;
         return;
       }
@@ -1146,7 +1151,14 @@ export function App() {
     };
 
     const handlePullTouchMove = (e: TouchEvent) => {
-      if (!tracker || isPullRefreshingRef.current || e.touches.length !== 1) return;
+      if (e.touches.length !== 1) {
+        tracker = null;
+        if (!isPullRefreshingRef.current) {
+          setPullRefreshState(null);
+        }
+        return;
+      }
+      if (!tracker || isPullRefreshingRef.current) return;
       if (tracker.locked === 'ignore') return;
 
       const touch = e.touches[0];

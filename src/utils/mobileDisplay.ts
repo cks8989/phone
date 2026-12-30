@@ -75,25 +75,72 @@ export function applyMobileFontSize(preset: MobileFontSizePreset): void {
   document.documentElement.style.fontSize = match?.rootPx || '';
 }
 
-export function applyMobileZoomSetting(allowZoom: boolean): void {
+const UNLOCKED_VIEWPORT_CONTENT =
+  'width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0, user-scalable=yes, viewport-fit=cover';
+const RESET_ZOOM_VIEWPORT_CONTENT =
+  'width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover';
+
+let zoomResetTimerId: number | null = null;
+
+function clearPendingZoomReset() {
+  if (zoomResetTimerId !== null && typeof window !== 'undefined') {
+    window.clearTimeout(zoomResetTimerId);
+    zoomResetTimerId = null;
+  }
+}
+
+export function applyMobileZoomSetting(
+  allowZoom: boolean,
+  options?: { resetScale?: boolean }
+): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const viewportMeta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+
   if (!isMobileTouchDevice()) {
+    clearPendingZoomReset();
     root.classList.remove('allow-pinch-zoom');
+    if (viewportMeta) {
+      viewportMeta.content = UNLOCKED_VIEWPORT_CONTENT;
+    }
     return;
   }
+
   if (allowZoom) {
+    clearPendingZoomReset();
     root.classList.add('allow-pinch-zoom');
     if (viewportMeta) {
-      viewportMeta.content =
-        'width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0, user-scalable=yes, viewport-fit=cover';
+      viewportMeta.content = UNLOCKED_VIEWPORT_CONTENT;
     }
-  } else {
-    root.classList.remove('allow-pinch-zoom');
-    if (viewportMeta) {
-      viewportMeta.content =
-        'width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover';
+    return;
+  }
+
+  root.classList.remove('allow-pinch-zoom');
+  const isCurrentlyZoomed =
+    typeof window !== 'undefined' && (window.visualViewport?.scale ?? 1) > 1.01;
+  const shouldResetZoom = Boolean(options?.resetScale) || isCurrentlyZoomed;
+
+  if (!viewportMeta) return;
+
+  if (shouldResetZoom) {
+    clearPendingZoomReset();
+    viewportMeta.content = RESET_ZOOM_VIEWPORT_CONTENT;
+    if (typeof window !== 'undefined') {
+      zoomResetTimerId = window.setTimeout(() => {
+        zoomResetTimerId = null;
+        if (!document.documentElement.classList.contains('allow-pinch-zoom')) {
+          if (window.scrollX !== 0) {
+            window.scrollTo(0, window.scrollY);
+          }
+          const latestMeta =
+            document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+          if (latestMeta) {
+            latestMeta.content = UNLOCKED_VIEWPORT_CONTENT;
+          }
+        }
+      }, 350);
     }
+  } else if (zoomResetTimerId === null) {
+    viewportMeta.content = UNLOCKED_VIEWPORT_CONTENT;
   }
 }
