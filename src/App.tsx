@@ -228,9 +228,9 @@ function readInitialOpenPushFromUrl(): PushInboxRecord | null {
 }
 
 function formatPushTimeHHMM(iso?: string): string {
-  if (!iso) return '06:00';
+  if (!iso) return '08:00';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '06:00';
+  if (Number.isNaN(d.getTime())) return '08:00';
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 

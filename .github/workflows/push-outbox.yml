@@ -26,8 +26,8 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: node scripts/send-push-outbox.mjs
 
-      - name: Fallback check for daily schedule push notifications (after 06:00 KST)
+      - name: Fallback check for daily schedule push notifications (after 08:00 KST)
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          ONLY_AFTER_KST_HOUR: '6'
+          ONLY_AFTER_KST_HOUR: '8'
         run: node scripts/send-daily-push.mjs

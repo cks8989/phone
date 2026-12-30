@@ -2,9 +2,9 @@ name: Daily Schedule Push Notifications
 
 on:
   schedule:
-    # 21:03 UTC = 06:03 KST, 21:33 UTC = 06:33 KST (일일 알림 백업 스케줄)
-    - cron: '03 21 * * *'
-    - cron: '33 21 * * *'
+    # 23:03 UTC = 08:03 KST, 23:33 UTC = 08:33 KST (일일 알림 백업 스케줄)
+    - cron: '03 23 * * *'
+    - cron: '33 23 * * *'
   workflow_dispatch:
     inputs:
       target_date:
