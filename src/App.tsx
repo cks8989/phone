@@ -127,7 +127,6 @@ import {
   MobileDisplaySettings,
   MobileFontSizePreset,
   applyMobileFontSize,
-  applyMobileRotationSetting,
   applyMobileZoomSetting,
   loadMobileDisplaySettings,
   saveMobileDisplaySettings,
@@ -367,7 +366,6 @@ export function App() {
   const [mobileDisplaySettings, setMobileDisplaySettings] = useState<MobileDisplaySettings>(
     () => loadMobileDisplaySettings()
   );
-  const [rotationSupportNote, setRotationSupportNote] = useState<string | null>(null);
   const [displaySortPrefs, setDisplaySortPrefs] = useState<DisplaySortPreferences>(() =>
     loadLocalDisplaySortPreferences()
   );
@@ -709,18 +707,6 @@ export function App() {
   useEffect(() => {
     applyMobileFontSize(mobileDisplaySettings.fontSize);
     applyMobileZoomSetting(mobileDisplaySettings.allowZoom);
-    let cancelled = false;
-    void applyMobileRotationSetting(mobileDisplaySettings.allowRotation).then((res) => {
-      if (cancelled) return;
-      if (!mobileDisplaySettings.allowRotation && !res.supported && res.message) {
-        setRotationSupportNote(res.message);
-      } else {
-        setRotationSupportNote(null);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
   }, [mobileDisplaySettings]);
 
   const handleChangeMobileFontSize = (fontSize: MobileFontSizePreset) => {
@@ -730,23 +716,6 @@ export function App() {
     applyMobileFontSize(fontSize);
     const opt = MOBILE_FONT_SIZE_OPTIONS.find((item) => item.value === fontSize);
     showToast(`폰트 크기가 '${opt?.label || fontSize}'로 변경되었습니다.`);
-  };
-
-  const handleToggleMobileRotation = async () => {
-    const nextAllow = !mobileDisplaySettings.allowRotation;
-    const next: MobileDisplaySettings = { ...mobileDisplaySettings, allowRotation: nextAllow };
-    setMobileDisplaySettings(next);
-    saveMobileDisplaySettings(next);
-    const res = await applyMobileRotationSetting(nextAllow);
-    if (!nextAllow && !res.supported && res.message) {
-      setRotationSupportNote(res.message);
-      showToast('세로 고정 설정이 저장되었습니다. (브라우저 제한 안내 확인)');
-    } else {
-      setRotationSupportNote(null);
-      showToast(
-        nextAllow ? '화면 자동 회전이 허용되었습니다.' : '세로 화면으로 고정되었습니다.'
-      );
-    }
   };
 
   const handleToggleMobileZoom = () => {
@@ -4514,9 +4483,7 @@ export function App() {
                     void checkForAppUpdate({ force: true, manual: true })
                   }
                   mobileDisplaySettings={mobileDisplaySettings}
-                  rotationSupportNote={rotationSupportNote}
                   onChangeMobileFontSize={handleChangeMobileFontSize}
-                  onToggleMobileRotation={handleToggleMobileRotation}
                   onToggleMobileZoom={handleToggleMobileZoom}
                 />
               )}
