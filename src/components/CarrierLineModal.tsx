@@ -59,6 +59,7 @@ const PLAN_CHANGE_PRESETS: PlanChangePeriodPreset[] = [
 ];
 const CONTRACT_PRESETS: ContractPeriodPreset[] = ['12개월', '24개월', '36개월', '직접입력'];
 const ADDON_PERIOD_PRESETS: AddonPeriodPreset[] = [
+  '당월유지',
   'M+1',
   'M+2',
   'M+3',

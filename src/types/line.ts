@@ -15,6 +15,7 @@ export type PlanChangePeriodPreset = 'M+3' | '93일' | '120일' | '186일' | '�
 export type ContractPeriodPreset = '12개월' | '24개월' | '36개월' | '직접입력';
 
 export type AddonPeriodPreset =
+  | '당월유지'
   | 'M+1'
   | 'M+2'
   | 'M+3'

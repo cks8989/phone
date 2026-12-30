@@ -87,6 +87,8 @@ export function calculateContractEndDate(openDate: string, preset: ContractPerio
 export function calculateAddonEndDate(startDate: string, preset: AddonPeriodPreset): string {
   if (!startDate) return '';
   switch (preset) {
+    case '당월유지':
+      return calcMPlusMonthsEndISO(startDate, 0);
     case 'M+1':
       return calcMPlusMonthsEndISO(startDate, 1);
     case 'M+2':
