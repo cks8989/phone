@@ -377,13 +377,26 @@ function readIntField_(fields, key) {
 }
 
 /**
- * 매일 오전 8시(KST) 시간 기반 트리거로 실행되어 당일 일정 요약 푸시를 발송합니다.
+ * 매일 오전 8시(KST) 이후 첫 실행 시(08:00~08:05 KST) 당일 일정 요약 푸시를 발송합니다.
+ * everyMinutes(5) 트리거와 함께 사용하며, 오전 8시 이전 및 당일 처리 완료 이후에는 즉시 종료됩니다.
  */
-function runDailySchedulePush() {
+function runDailySchedulePush(forceRun) {
+  var isForced = forceRun === true;
+  var now = new Date();
+  var kstHour = Number(Utilities.formatDate(now, 'Asia/Seoul', 'H'));
+  if (!isForced && kstHour < 8) {
+    return;
+  }
+
+  var targetDate = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd');
+  var props = PropertiesService.getScriptProperties();
+  if (!isForced && props.getProperty('DAILY_PUSH_DONE_DATE') === targetDate) {
+    return;
+  }
+
   var sa = getServiceAccount_();
   var accessToken = getGoogleAccessToken_(sa);
   var baseUrl = firestoreBaseUrl_(sa.project_id);
-  var targetDate = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   var cleanupCutoffDate = Utilities.formatDate(
     new Date(Date.now() - 7 * 86400000),
     'Asia/Seoul',
@@ -503,6 +516,10 @@ function runDailySchedulePush() {
     }
   }
 
+  if (!isForced) {
+    props.setProperty('DAILY_PUSH_DONE_DATE', targetDate);
+  }
+
   Logger.log(
     '[daily-push] date=' +
       targetDate +
@@ -518,7 +535,8 @@ function runDailySchedulePush() {
 }
 
 /**
- * Apps Script 에디터에서 1회 실행하면 매일 오전 8시(KST) 자동 발송 트리거가 등록됩니다.
+ * Apps Script 에디터에서 1회 실행하면 5분 주기 체크로 매일 오전 8시 00~05분(KST)에 자동 발송됩니다.
+ * (기존 atHour(8)은 08:00~08:59 사이의 임의 시각에 실행되어 지연될 수 있으므로 5분 주기로 정시성을 확보합니다.)
  */
 function setupDailyPushTrigger() {
   var triggers = ScriptApp.getProjectTriggers();
@@ -529,11 +547,16 @@ function setupDailyPushTrigger() {
   }
   ScriptApp.newTrigger('runDailySchedulePush')
     .timeBased()
-    .everyDays(1)
-    .atHour(8)
-    .inTimezone('Asia/Seoul')
+    .everyMinutes(5)
     .create();
-  Logger.log('매일 오전 8시(Asia/Seoul) 일일 푸시 트리거 등록 완료!');
+  Logger.log('매일 오전 8시 정시성(5분 간격 체크, 08:00~08:05 KST) 일일 푸시 트리거 등록 완료!');
+}
+
+/**
+ * 수동으로 오늘 일정 푸시를 즉시 실행할 때 사용합니다.
+ */
+function runDailySchedulePushNow() {
+  runDailySchedulePush(true);
 }
 
 function doPost(e) {

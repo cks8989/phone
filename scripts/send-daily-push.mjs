@@ -17,12 +17,34 @@ function getKstDateString(offsetDays = 0) {
   return `${year}-${month}-${day}`;
 }
 
+function getKstHour() {
+  const hourStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Seoul',
+    hour: '2-digit',
+    hour12: false,
+  }).format(new Date());
+  return Number(hourStr) % 24;
+}
+
 const INVALID_TOKEN_CODES = new Set([
   'messaging/registration-token-not-registered',
   'messaging/invalid-registration-token',
 ]);
 
 async function main() {
+  const onlyAfterKstHourRaw = process.env.ONLY_AFTER_KST_HOUR?.trim();
+  const testAdmin = process.env.TEST_ADMIN === 'true';
+  if (!testAdmin && onlyAfterKstHourRaw) {
+    const minHour = Number(onlyAfterKstHourRaw);
+    const currentKstHour = getKstHour();
+    if (Number.isFinite(minHour) && currentKstHour < minHour) {
+      console.log(
+        `[daily-push] skipped: currentKstHour=${currentKstHour} < minHour=${minHour}`
+      );
+      return;
+    }
+  }
+
   const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
   if (!rawServiceAccount) {
     throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON 환경변수가 비어 있습니다.');
@@ -40,7 +62,6 @@ async function main() {
 
   const targetDate = process.env.TARGET_DATE?.trim() || getKstDateString(0);
   const dryRun = process.env.DRY_RUN === 'true';
-  const testAdmin = process.env.TEST_ADMIN === 'true';
   const cleanupCutoffDate = getKstDateString(-7);
 
   if (testAdmin) {
