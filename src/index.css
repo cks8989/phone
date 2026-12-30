@@ -38,6 +38,16 @@
     touch-action: manipulation;
   }
 
+  html.allow-pinch-zoom,
+  html.allow-pinch-zoom body,
+  html.allow-pinch-zoom button,
+  html.allow-pinch-zoom a,
+  html.allow-pinch-zoom input,
+  html.allow-pinch-zoom select,
+  html.allow-pinch-zoom textarea {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+
   input[type='date'],
   input[type='month'] {
     min-width: 0;
@@ -94,6 +104,6 @@ html.light {
   input:not([type='checkbox']):not([type='radio']),
   select,
   textarea {
-    font-size: 16px;
+    font-size: max(16px, 1em);
   }
 }

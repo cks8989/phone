@@ -123,6 +123,16 @@ import {
 } from './utils/versionCheck';
 import { AppTheme, applyTheme, getSavedTheme } from './utils/theme';
 import {
+  MOBILE_FONT_SIZE_OPTIONS,
+  MobileDisplaySettings,
+  MobileFontSizePreset,
+  applyMobileFontSize,
+  applyMobileRotationSetting,
+  applyMobileZoomSetting,
+  loadMobileDisplaySettings,
+  saveMobileDisplaySettings,
+} from './utils/mobileDisplay';
+import {
   CarrierSortMode,
   DisplaySortPreferences,
   MvnoSortMode,
@@ -354,6 +364,10 @@ export function App() {
   const isBiometricCeremonyRef = useRef(false);
   const [isMobileHeaderVisible, setIsMobileHeaderVisible] = useState(true);
   const [theme, setTheme] = useState<AppTheme>(() => getSavedTheme());
+  const [mobileDisplaySettings, setMobileDisplaySettings] = useState<MobileDisplaySettings>(
+    () => loadMobileDisplaySettings()
+  );
+  const [rotationSupportNote, setRotationSupportNote] = useState<string | null>(null);
   const [displaySortPrefs, setDisplaySortPrefs] = useState<DisplaySortPreferences>(() =>
     loadLocalDisplaySortPreferences()
   );
@@ -690,6 +704,62 @@ export function App() {
     };
 
     scrollTopAnimRef.current = window.requestAnimationFrame(stepFrame);
+  };
+
+  useEffect(() => {
+    applyMobileFontSize(mobileDisplaySettings.fontSize);
+    applyMobileZoomSetting(mobileDisplaySettings.allowZoom);
+    let cancelled = false;
+    void applyMobileRotationSetting(mobileDisplaySettings.allowRotation).then((res) => {
+      if (cancelled) return;
+      if (!mobileDisplaySettings.allowRotation && !res.supported && res.message) {
+        setRotationSupportNote(res.message);
+      } else {
+        setRotationSupportNote(null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mobileDisplaySettings]);
+
+  const handleChangeMobileFontSize = (fontSize: MobileFontSizePreset) => {
+    const next: MobileDisplaySettings = { ...mobileDisplaySettings, fontSize };
+    setMobileDisplaySettings(next);
+    saveMobileDisplaySettings(next);
+    applyMobileFontSize(fontSize);
+    const opt = MOBILE_FONT_SIZE_OPTIONS.find((item) => item.value === fontSize);
+    showToast(`폰트 크기가 '${opt?.label || fontSize}'로 변경되었습니다.`);
+  };
+
+  const handleToggleMobileRotation = async () => {
+    const nextAllow = !mobileDisplaySettings.allowRotation;
+    const next: MobileDisplaySettings = { ...mobileDisplaySettings, allowRotation: nextAllow };
+    setMobileDisplaySettings(next);
+    saveMobileDisplaySettings(next);
+    const res = await applyMobileRotationSetting(nextAllow);
+    if (!nextAllow && !res.supported && res.message) {
+      setRotationSupportNote(res.message);
+      showToast('세로 고정 설정이 저장되었습니다. (브라우저 제한 안내 확인)');
+    } else {
+      setRotationSupportNote(null);
+      showToast(
+        nextAllow ? '화면 자동 회전이 허용되었습니다.' : '세로 화면으로 고정되었습니다.'
+      );
+    }
+  };
+
+  const handleToggleMobileZoom = () => {
+    const nextAllow = !mobileDisplaySettings.allowZoom;
+    const next: MobileDisplaySettings = { ...mobileDisplaySettings, allowZoom: nextAllow };
+    setMobileDisplaySettings(next);
+    saveMobileDisplaySettings(next);
+    applyMobileZoomSetting(nextAllow);
+    showToast(
+      nextAllow
+        ? '두 손가락 화면 확대·축소가 허용되었습니다.'
+        : '화면 확대가 고정되었습니다.'
+    );
   };
 
   useEffect(() => {
@@ -4443,6 +4513,11 @@ export function App() {
                   onCheckUpdate={() =>
                     void checkForAppUpdate({ force: true, manual: true })
                   }
+                  mobileDisplaySettings={mobileDisplaySettings}
+                  rotationSupportNote={rotationSupportNote}
+                  onChangeMobileFontSize={handleChangeMobileFontSize}
+                  onToggleMobileRotation={handleToggleMobileRotation}
+                  onToggleMobileZoom={handleToggleMobileZoom}
                 />
               )}
               {activeTab === 'admin' &&

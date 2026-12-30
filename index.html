@@ -87,6 +87,31 @@
             if (meta) meta.setAttribute('content', '#0f172a');
             if (statusMeta) statusMeta.setAttribute('content', 'black-translucent');
           }
+          var isTouchMobile =
+            /iphone|ipad|ipod|android/i.test(navigator.userAgent || '') ||
+            (window.matchMedia &&
+              window.matchMedia('(hover: none) and (pointer: coarse)').matches &&
+              Math.min(window.screen.width || 0, window.screen.height || 0) <= 1024);
+          if (isTouchMobile) {
+            var rawDisplay = localStorage.getItem('phone_manage_mobile_display_v1');
+            if (rawDisplay) {
+              var parsedDisplay = JSON.parse(rawDisplay);
+              var fontMap = { small: '14px', normal: '', large: '17.5px', xlarge: '19px' };
+              if (parsedDisplay && parsedDisplay.fontSize && fontMap[parsedDisplay.fontSize] !== undefined) {
+                root.style.fontSize = fontMap[parsedDisplay.fontSize];
+              }
+              if (parsedDisplay && parsedDisplay.allowZoom === true) {
+                root.classList.add('allow-pinch-zoom');
+                var vp = document.querySelector('meta[name="viewport"]');
+                if (vp) {
+                  vp.setAttribute(
+                    'content',
+                    'width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0, user-scalable=yes, viewport-fit=cover'
+                  );
+                }
+              }
+            }
+          }
         } catch (e) {}
       })();
     </script>

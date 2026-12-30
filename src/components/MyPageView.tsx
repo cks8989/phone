@@ -11,15 +11,24 @@ import {
   LogOut,
   RotateCcw,
   ShieldCheck,
+  Smartphone,
   Trash2,
+  Type,
   Upload,
   User as UserIcon,
   UserX,
+  ZoomIn,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { BackupPayload } from '../types/line';
 import { EncryptedBackupPayload, isValidSixDigitPin } from '../utils/crypto';
 import { PushResetNotice, isAndroidDevice, isIosDevice } from '../services/push';
+import {
+  MOBILE_FONT_SIZE_OPTIONS,
+  MobileDisplaySettings,
+  MobileFontSizePreset,
+  isMobileTouchDevice,
+} from '../utils/mobileDisplay';
 import { Modal } from './common/Modal';
 
 export interface PendingBackupRestore {
@@ -61,6 +70,11 @@ interface MyPageViewProps {
   onSignOut: () => void;
   onWithdrawAccount: (pin: string) => Promise<void>;
   onCheckUpdate: () => void;
+  mobileDisplaySettings: MobileDisplaySettings;
+  rotationSupportNote?: string | null;
+  onChangeMobileFontSize: (fontSize: MobileFontSizePreset) => void;
+  onToggleMobileRotation: () => Promise<void>;
+  onToggleMobileZoom: () => void;
 }
 
 export function MyPageView({
@@ -96,7 +110,13 @@ export function MyPageView({
   onSignOut,
   onWithdrawAccount,
   onCheckUpdate,
+  mobileDisplaySettings,
+  rotationSupportNote = null,
+  onChangeMobileFontSize,
+  onToggleMobileRotation,
+  onToggleMobileZoom,
 }: MyPageViewProps) {
+  const showMobileDisplaySection = isMobileTouchDevice();
   const withdrawFormId = useId();
   const securityConfirmFormId = useId();
   const exportPinFormId = useId();
@@ -772,6 +792,148 @@ export function MyPageView({
           </div>
         </section>
       </div>
+
+      {/* 모바일 화면 설정 (모바일 기기에서만 표시) */}
+      {showMobileDisplaySection && (
+        <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-xl bg-amber-500/15 text-amber-400">
+              <Smartphone className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-bold text-slate-100">모바일 화면 설정</h3>
+              <p className="text-[11px] sm:text-xs text-slate-400">
+                현재 모바일 기기의 글자 크기, 화면 회전, 핀치 확대를 설정합니다.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {/* 폰트 크기 설정 */}
+            <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-400 shrink-0">
+                    <Type className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-semibold text-slate-100">
+                      폰트 크기
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">
+                      앱 전체 글자 크기를 선택합니다.
+                    </div>
+                  </div>
+                </div>
+                <span className="text-[11px] text-slate-400">
+                  미리보기: 010-1234-5678 · 33,000원
+                </span>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="폰트 크기">
+                {MOBILE_FONT_SIZE_OPTIONS.map((opt) => {
+                  const selected = mobileDisplaySettings.fontSize === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => onChangeMobileFontSize(opt.value)}
+                      className={`px-2 py-2 rounded-lg text-xs font-semibold border transition-colors ${
+                        selected
+                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
+                          : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 화면 회전 스위치 */}
+            <div className="space-y-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={mobileDisplaySettings.allowRotation}
+                onClick={() => void onToggleMobileRotation()}
+                className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 transition-colors text-left"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-lg bg-emerald-500/15 text-emerald-400 shrink-0">
+                    <RotateCcw className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-semibold text-slate-100">
+                      화면 회전 허용
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                      {mobileDisplaySettings.allowRotation
+                        ? '기기를 가로로 돌리면 화면이 함께 회전합니다 (켜짐)'
+                        : '세로 화면으로 고정합니다 (꺼짐)'}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                    mobileDisplaySettings.allowRotation ? 'bg-emerald-600' : 'bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                      mobileDisplaySettings.allowRotation ? 'translate-x-4.5' : 'translate-x-1'
+                    }`}
+                  />
+                </span>
+              </button>
+              {!mobileDisplaySettings.allowRotation && rotationSupportNote && (
+                <p className="px-1 text-[11px] text-amber-300/90 leading-relaxed">
+                  * {rotationSupportNote}
+                </p>
+              )}
+            </div>
+
+            {/* 화면 확대 허용 스위치 */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={mobileDisplaySettings.allowZoom}
+              onClick={onToggleMobileZoom}
+              className="w-full flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 transition-colors text-left"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 rounded-lg bg-sky-500/15 text-sky-400 shrink-0">
+                  <ZoomIn className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-semibold text-slate-100">
+                    화면 확대 허용
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                    {mobileDisplaySettings.allowZoom
+                      ? '두 손가락 핀치로 화면 확대·축소가 가능합니다 (켜짐)'
+                      : '화면 크기 고정 — 실수 확대 방지 (꺼짐)'}
+                  </div>
+                </div>
+              </div>
+              <span
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                  mobileDisplaySettings.allowZoom ? 'bg-sky-600' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                    mobileDisplaySettings.allowZoom ? 'translate-x-4.5' : 'translate-x-1'
+                  }`}
+                />
+              </span>
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* 회원탈퇴 확인 모달 (동의 체크 + 6자리 PIN 확인) */}
       <Modal
