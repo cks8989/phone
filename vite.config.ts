@@ -68,7 +68,7 @@ const STATIC_SEO_ROUTES: StaticSeoRouteSpec[] = [
         <ul>
           <li>일반 약정 회선 관리: 의무유지·요금제 하향 D-Day, 예상 위약금 시뮬레이션, 순 유지비 계산</li>
           <li>알뜰폰(쌀먹) 페이백 정산: 일할 계산, 현금/비현금성 페이백 구분, 월별 수익 집계</li>
-          <li>오전 8시 일정 알림 &amp; 백그라운드 푸시: iPhone PWA 배지, Android Chrome·PC 웹 푸시 지원</li>
+          <li>일정 당일 알림 &amp; 백그라운드 푸시: iPhone PWA 배지, Android Chrome·PC 웹 푸시 지원</li>
           <li>6자리 PIN 보안 · 생체 인증 · 전화번호 마스킹 이미지 공유 및 JSON 암호화 백업</li>
         </ul>
         <nav><a href="/">홈</a> | <a href="/guide">이용가이드</a> | <a href="/notice">공지사항</a></nav>
@@ -164,8 +164,8 @@ function renderSeoRouteHtml(baseHtml: string, route: StaticSeoRouteSpec): string
     })}</script>`
   );
   html = html.replace(
-    /<div id="root">[\s\S]*?<\/div>/,
-    `<div id="root">${route.bodyHtml}</div>`
+    /<noscript>[\s\S]*?<\/noscript>/,
+    `<noscript>${route.bodyHtml}\n    </noscript>`
   );
   return html;
 }
