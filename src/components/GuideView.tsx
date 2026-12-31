@@ -255,7 +255,7 @@ export function GuideView({
               <li className="flex gap-2">
                 <strong className="text-emerald-300">2</strong>
                 <span>
-                  앱 오른쪽 위 <strong className="text-slate-200">메뉴(≡) → 마이페이지 → 보안 관리</strong>에서{' '}
+                  <strong className="text-slate-200">마이페이지 → 보안 관리</strong>에서{' '}
                   <strong className="text-slate-200">백그라운드 푸시 알림</strong> 스위치를 켭니다.
                 </span>
               </li>

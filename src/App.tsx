@@ -3538,9 +3538,15 @@ export function App() {
       icon: LayoutDashboard,
     },
     {
+      id: 'mypage',
+      label: '마이페이지',
+      shortLabel: '마이페이지',
+      icon: UserIcon,
+    },
+    {
       id: 'carrier',
       label: '회선관리 (약정)',
-      shortLabel: '회선관리',
+      shortLabel: '일반회선',
       icon: Smartphone,
       badge: carrierLines.filter((l) => l.status === '유지중').length,
     },
@@ -3930,16 +3936,6 @@ export function App() {
               )}
 
               <div className="space-y-1.5">
-                {isPinUnlocked && (
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTab('mypage')}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
-                  >
-                    <UserIcon className="w-3 h-3" />
-                    마이페이지 (보안·데이터 관리)
-                  </button>
-                )}
                 <div className="grid grid-cols-2 gap-1.5">
                   {isPinUnlocked && storageService instanceof FirestoreStorageService && (
                     <button
@@ -4158,9 +4154,9 @@ export function App() {
           <nav
             className={`grid gap-1.5 px-1.5 pb-2 ${
               navItems.length >= 5
-                ? 'grid-cols-2 sm:grid-cols-5'
+                ? 'grid-cols-2 min-[520px]:grid-cols-5'
                 : navItems.length > 3
-                  ? 'grid-cols-2 sm:grid-cols-4'
+                  ? 'grid-cols-2 min-[520px]:grid-cols-4'
                   : 'grid-cols-3'
             }`}
           >
@@ -4172,7 +4168,7 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => handleSelectTab(item.id)}
-                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2 min-[520px]:px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-indigo-600 text-white shadow-sm'
                       : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -4614,29 +4610,6 @@ export function App() {
                   </button>
                 </div>
               )}
-
-              <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1 pb-0.5">
-                  <UserIcon className="w-3 h-3" />
-                  계정 및 관리
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    handleSelectTab('mypage');
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
-                >
-                  <UserIcon className="w-4 h-4 text-indigo-400 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold leading-tight">마이페이지</div>
-                    <div className="text-[11px] text-slate-500 leading-tight mt-0.5">
-                      보안 잠금 설정 · 데이터 백업 및 관리
-                    </div>
-                  </div>
-                </button>
-              </div>
 
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1 pb-0.5">
