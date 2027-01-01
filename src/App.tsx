@@ -3730,9 +3730,11 @@ export function App() {
             aria-label="첫 화면으로 이동"
             className="flex items-center gap-2.5 min-w-0 cursor-pointer hover:opacity-90 transition-opacity"
           >
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
-              <Phone className="w-5 h-5" />
-            </div>
+            <img
+              src={`/icon-192.png?v=${APP_VERSION}`}
+              alt="회선 매니저 로고"
+              className="w-9 h-9 rounded-xl shadow-sm shrink-0 object-cover"
+            />
             <div className="min-w-0">
               <h1 className="text-base font-bold text-slate-100 leading-tight">회선 매니저</h1>
               <p className="text-[11px] text-slate-400">약정 · 알뜰폰 쌀먹 통합관리</p>
@@ -4087,9 +4089,11 @@ export function App() {
             aria-label="첫 화면으로 이동"
             className="flex items-center gap-2.5 min-w-0 cursor-pointer hover:opacity-90 transition-opacity"
           >
-            <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-              <Phone className="w-4 h-4" />
-            </div>
+            <img
+              src={`/icon-192.png?v=${APP_VERSION}`}
+              alt="회선 매니저 로고"
+              className="w-8 h-8 rounded-xl shrink-0 object-cover"
+            />
             <div className="min-w-0">
               <h1 className="text-sm font-bold text-slate-100 truncate">회선 매니저</h1>
               <p className="text-[11px] text-slate-400 truncate">

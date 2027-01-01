@@ -1,13 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="16" fill="#4f46e5" />
-  <g transform="translate(14, 14) scale(1.5)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <style>
+    .bg { fill: #4F46E5; }
+    .fg { fill: #FFFFFF; }
+    .cut { stroke: #4F46E5; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0F172A; }
+      .cut { stroke: #0F172A; }
+    }
+  </style>
+  <rect class="bg" width="512" height="512" rx="112" />
+  <g transform="translate(0, -14)">
+    <g transform="translate(0, 6)">
+      <circle class="fg" cx="256" cy="148" r="26" />
+      <path class="cut" d="M244 148.5l8 8 16-17" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      <rect class="fg" x="298" y="130" width="128" height="36" rx="18" />
+      <circle class="fg" cx="256" cy="222" r="26" />
+      <path class="cut" d="M244 222.5l8 8 16-17" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      <rect class="fg" x="298" y="204" width="128" height="36" rx="18" />
+      <circle class="fg" cx="256" cy="296" r="26" />
+      <path class="cut" d="M244 296.5l8 8 16-17" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      <rect class="fg" x="298" y="278" width="128" height="36" rx="18" />
+    </g>
     <path
-      d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"
-      fill="none"
-      stroke="#ffffff"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
+      class="fg"
+      d="M159 132c-16 0-31 12-40 28-14 25-15 67 14 126 28 57 76 105 134 133 58 29 98 27 121 13 13-8 20-21 18-32-1-9-8-17-19-23l-38-21c-10-6-23-3-30 6l-12 14c-4 5-11 6-17 3-19-10-42-30-62-59-20-30-30-56-34-77-1-6 2-13 8-15l16-7c11-4 17-16 14-27l-11-42c-4-14-14-19-26-19Z"
+      transform="translate(-14, 0)"
     />
   </g>
 </svg>

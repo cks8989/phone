@@ -1,4 +1,4 @@
-const SHELL_CACHE_NAME = 'phone-manage-pwa-shell-v1';
+const SHELL_CACHE_NAME = 'phone-manage-pwa-shell-v4';
 const PUSH_INBOX_CACHE = 'phone-manage-push-inbox-v1';
 const PUSH_INBOX_URL = './__push_inbox.json';
 const PRECACHE_URLS = [
