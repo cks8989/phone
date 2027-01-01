@@ -47,7 +47,7 @@ import {
   getPaybackMonths,
   summarizeMvnoPaybacks,
 } from '../utils/calculations';
-import { hashPushToken, triggerGasPushWebhook } from './push';
+import { getCurrentPushDeviceInfo, hashPushToken, triggerGasPushWebhook } from './push';
 import { getCurrentYearMonth } from '../utils/date';
 import {
   DEFAULT_DISPLAY_SORT_PREFERENCES,
@@ -104,6 +104,16 @@ export interface InitializeStorageResult {
  * - 미로그인 상태: 브라우저 localStorage (`LocalStorageService`)
  * - Google 로그인 상태: Cloud Firestore `users/{uid}/carrierLines`, `users/{uid}/mvnoLines` (`FirestoreStorageService`)
  */
+export interface PushDeviceEntry {
+  id: string;
+  deviceLabel: string;
+  platform?: string;
+  browser?: string;
+  standalone?: boolean;
+  updatedAt: string;
+  isCurrentDevice: boolean;
+}
+
 export interface StorageService {
   // 초기 로드 (계정 상태 초기화 및 byongchanjeon@gmail.com 로컬 데이터 자동 연동)
   initializeIfNeeded(): Promise<InitializeStorageResult>;
@@ -1620,10 +1630,15 @@ export class FirestoreStorageService implements StorageService {
 
   async savePushToken(token: string): Promise<void> {
     const tokenId = await hashPushToken(token);
+    const deviceInfo = getCurrentPushDeviceInfo();
     await setDoc(
       doc(this.pushTokensCol(), tokenId),
       {
         token,
+        deviceLabel: deviceInfo.deviceLabel,
+        platform: deviceInfo.platform,
+        browser: deviceInfo.browser,
+        standalone: deviceInfo.standalone,
         updatedAt: new Date().toISOString(),
       },
       { merge: true }
@@ -1633,6 +1648,46 @@ export class FirestoreStorageService implements StorageService {
       pushEnabled: tokenCount > 0,
       pushTokenCount: tokenCount,
     });
+  }
+
+  async getPushDevices(currentToken?: string | null): Promise<PushDeviceEntry[]> {
+    const snap = await getDocsFromServer(this.pushTokensCol());
+    const currentTokenId = currentToken ? await hashPushToken(currentToken) : null;
+    const items: PushDeviceEntry[] = snap.docs.map((d) => {
+      const data = d.data() as {
+        deviceLabel?: unknown;
+        platform?: unknown;
+        browser?: unknown;
+        standalone?: unknown;
+        updatedAt?: unknown;
+      };
+      return {
+        id: d.id,
+        deviceLabel:
+          typeof data.deviceLabel === 'string' && data.deviceLabel.trim()
+            ? data.deviceLabel.trim()
+            : '기존 등록 기기',
+        platform: typeof data.platform === 'string' ? data.platform : undefined,
+        browser: typeof data.browser === 'string' ? data.browser : undefined,
+        standalone: typeof data.standalone === 'boolean' ? data.standalone : undefined,
+        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
+        isCurrentDevice: Boolean(currentTokenId && d.id === currentTokenId),
+      };
+    });
+    return items.sort((a, b) => {
+      if (a.isCurrentDevice !== b.isCurrentDevice) return a.isCurrentDevice ? -1 : 1;
+      return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+    });
+  }
+
+  async removePushTokenById(tokenId: string): Promise<number> {
+    await deleteDoc(doc(this.pushTokensCol(), tokenId));
+    const tokenCount = await this.getPushTokenCount();
+    await this.syncMemberFeatureStatus({
+      pushEnabled: tokenCount > 0,
+      pushTokenCount: tokenCount,
+    });
+    return tokenCount;
   }
 
   async removePushToken(token?: string): Promise<void> {

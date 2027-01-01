@@ -9,6 +9,8 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  Monitor,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Smartphone,
@@ -23,6 +25,7 @@ import type { User } from 'firebase/auth';
 import { BackupPayload } from '../types/line';
 import { EncryptedBackupPayload, isValidSixDigitPin } from '../utils/crypto';
 import { PushResetNotice, isAndroidDevice, isIosDevice } from '../services/push';
+import type { PushDeviceEntry } from '../services/storage';
 import {
   MOBILE_FONT_SIZE_OPTIONS,
   MobileDisplaySettings,
@@ -55,12 +58,17 @@ interface MyPageViewProps {
   pushToggling: boolean;
   pushStatusHint?: string | null;
   pushResetNotice?: PushResetNotice | null;
+  pushDevices: PushDeviceEntry[];
+  pushDevicesLoading: boolean;
+  deletingPushDeviceId: string | null;
   isSubmittingPinAction: boolean;
   pendingBackupRestore: PendingBackupRestore | null;
   onOpenChangePin: () => void;
   onToggleAutoPinLock: (pin?: string) => Promise<void>;
   onToggleBiometric: (pin?: string) => Promise<void>;
   onTogglePushNotifications: () => Promise<void>;
+  onRefreshPushDevices: () => Promise<void>;
+  onDeletePushDevice: (device: PushDeviceEntry) => Promise<void>;
   onDismissPushResetNotice?: () => void;
   onExportJSON: (pin: string) => Promise<void>;
   onImportClick: () => void;
@@ -93,12 +101,17 @@ export function MyPageView({
   pushToggling,
   pushStatusHint = null,
   pushResetNotice = null,
+  pushDevices,
+  pushDevicesLoading,
+  deletingPushDeviceId,
   isSubmittingPinAction,
   pendingBackupRestore,
   onOpenChangePin,
   onToggleAutoPinLock,
   onToggleBiometric,
   onTogglePushNotifications,
+  onRefreshPushDevices,
+  onDeletePushDevice,
   onDismissPushResetNotice,
   onExportJSON,
   onImportClick,
@@ -627,6 +640,99 @@ export function MyPageView({
                     Chrome 또는 회선 매니저 앱의 알림을 허용해야 합니다.
                   </p>
                 )}
+
+                {/* 푸시 알림 등록 기기 목록 */}
+                <div className="px-2.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-semibold text-slate-200 truncate">
+                        푸시 알림 등록 기기
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/25 shrink-0">
+                        {pushDevices.length}대
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={pushDevicesLoading}
+                      onClick={() => void onRefreshPushDevices()}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-50 transition-colors shrink-0"
+                    >
+                      <RefreshCw
+                        className={`w-3 h-3 ${pushDevicesLoading ? 'animate-spin' : ''}`}
+                      />
+                      새로고침
+                    </button>
+                  </div>
+
+                  {pushDevicesLoading && pushDevices.length === 0 ? (
+                    <p className="text-[11px] text-slate-500 py-1.5">
+                      등록된 기기 목록을 불러오는 중입니다...
+                    </p>
+                  ) : pushDevices.length === 0 ? (
+                    <p className="text-[11px] text-slate-500 py-1.5">
+                      현재 등록된 푸시 알림 기기가 없습니다.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-slate-800/80">
+                      {pushDevices.map((device) => {
+                        const isPc = device.platform === 'PC';
+                        const isDeleting = deletingPushDeviceId === device.id;
+                        const updatedLabel = (() => {
+                          if (!device.updatedAt) return '등록 시각 미확인';
+                          const d = new Date(device.updatedAt);
+                          if (Number.isNaN(d.getTime())) return '등록 시각 미확인';
+                          const yyyy = d.getFullYear();
+                          const mm = String(d.getMonth() + 1).padStart(2, '0');
+                          const dd = String(d.getDate()).padStart(2, '0');
+                          const hh = String(d.getHours()).padStart(2, '0');
+                          const min = String(d.getMinutes()).padStart(2, '0');
+                          return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+                        })();
+                        return (
+                          <li
+                            key={device.id}
+                            className="py-2 first:pt-1 last:pb-0.5 flex items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 shrink-0">
+                                {isPc ? (
+                                  <Monitor className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Smartphone className="w-3.5 h-3.5" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-xs font-medium text-slate-200 truncate">
+                                    {device.deviceLabel}
+                                  </span>
+                                  {device.isCurrentDevice && (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                                      현재 기기
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-slate-500 font-mono truncate">
+                                  최근 등록 {updatedLabel} · ID {device.id.slice(0, 8)}
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={Boolean(deletingPushDeviceId)}
+                              onClick={() => void onDeletePushDevice(device)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-rose-500/10 text-rose-300 border border-rose-500/25 hover:bg-rose-500/20 disabled:opacity-50 transition-colors shrink-0"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              {isDeleting ? '삭제 중' : '삭제'}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
 
                 {!pushEnabled && pushResetNotice && (
                   <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-2">

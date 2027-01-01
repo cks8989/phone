@@ -41,6 +41,7 @@ import {
   FirestoreStorageService,
   PRIMARY_ACCOUNT_EMAIL,
   PinSessionStaleError,
+  PushDeviceEntry,
   createStorageService,
   isAdminUser,
   subscribeInfoContents,
@@ -349,6 +350,9 @@ export function App() {
     getLocalPushEnabled(userUid)
   );
   const [pushToggling, setPushToggling] = useState(false);
+  const [pushDevices, setPushDevices] = useState<PushDeviceEntry[]>([]);
+  const [pushDevicesLoading, setPushDevicesLoading] = useState(false);
+  const [deletingPushDeviceId, setDeletingPushDeviceId] = useState<string | null>(null);
   const [pushStatusHint, setPushStatusHint] = useState<string | null>(null);
   const [pushResetNotice, setPushResetNotice] = useState<PushResetNotice | null>(() =>
     getStoredPushResetNotice(userUid)
@@ -2704,6 +2708,80 @@ export function App() {
     }
   };
 
+  const refreshPushDevices = async () => {
+    if (!user?.uid || !isPinUnlocked || !(storageService instanceof FirestoreStorageService)) {
+      setPushDevices([]);
+      return;
+    }
+    setPushDevicesLoading(true);
+    try {
+      const storedToken = getStoredPushToken(user.uid);
+      const list = await storageService.getPushDevices(storedToken);
+      setPushDevices(list);
+    } catch (err) {
+      console.warn('Failed to load push devices:', err);
+      showToast('푸시 등록 기기 목록을 불러오지 못했습니다.');
+    } finally {
+      setPushDevicesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (
+      activeTab !== 'mypage' ||
+      !isPinUnlocked ||
+      !userUid ||
+      !(storageService instanceof FirestoreStorageService)
+    ) {
+      return;
+    }
+    void refreshPushDevices();
+  }, [activeTab, isPinUnlocked, userUid, storageService, pushEnabled]);
+
+  const handleDeletePushDevice = async (device: PushDeviceEntry) => {
+    if (
+      !user?.uid ||
+      deletingPushDeviceId ||
+      !(storageService instanceof FirestoreStorageService)
+    ) {
+      return;
+    }
+    const confirmMsg = device.isCurrentDevice
+      ? '현재 기기의 푸시 알림 등록을 삭제하시겠습니까? 삭제하면 이 기기에서 푸시 알림이 꺼집니다.'
+      : `'${device.deviceLabel}' (ID: ${device.id.slice(0, 8)}) 기기를 푸시 알림 목록에서 삭제하시겠습니까?`;
+    if (!window.confirm(confirmMsg)) {
+      return;
+    }
+
+    setDeletingPushDeviceId(device.id);
+    try {
+      if (device.isCurrentDevice) {
+        await unregisterDeviceFcmToken().catch(() => {});
+        setStoredPushToken(user.uid, null);
+        setLocalPushEnabled(user.uid, false);
+        setPushEnabled(false);
+        setPushStatusHint(null);
+        updatePushResetNotice(user.uid, null);
+      }
+      const remaining = await storageService.removePushTokenById(device.id);
+      if (remaining === 0) {
+        await storageService.syncScheduledPushAlerts({}, false).catch(() => {});
+      }
+      setPushDevices((prev) => prev.filter((item) => item.id !== device.id));
+      showToast(
+        device.isCurrentDevice
+          ? '현재 기기 푸시 등록이 삭제되었습니다.'
+          : '선택한 기기가 푸시 알림 목록에서 삭제되었습니다.'
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : '푸시 기기 삭제 중 오류가 발생했습니다.'
+      );
+    } finally {
+      setDeletingPushDeviceId(null);
+    }
+  };
+
   const handleTogglePushNotifications = async () => {
     if (!user?.uid || pushToggling || !(storageService instanceof FirestoreStorageService)) {
       return;
@@ -4527,11 +4605,16 @@ export function App() {
                   pushToggling={pushToggling}
                   pushStatusHint={pushStatusHint}
                   pushResetNotice={pushResetNotice}
+                  pushDevices={pushDevices}
+                  pushDevicesLoading={pushDevicesLoading}
+                  deletingPushDeviceId={deletingPushDeviceId}
                   isSubmittingPinAction={pinSubmitting}
                   onOpenChangePin={() => setIsChangePinModalOpen(true)}
                   onToggleAutoPinLock={handleToggleAutoPinLock}
                   onToggleBiometric={handleToggleBiometric}
                   onTogglePushNotifications={handleTogglePushNotifications}
+                  onRefreshPushDevices={refreshPushDevices}
+                  onDeletePushDevice={handleDeletePushDevice}
                   onDismissPushResetNotice={() => updatePushResetNotice(userUid, null)}
                   onExportJSON={handleExportJSON}
                   onImportClick={handleImportClick}

@@ -142,6 +142,44 @@ export function getPushDiagnosticSummary(): string {
   return `${browser} · ${mode} · 권한 ${perm}`;
 }
 
+export interface PushDeviceInfo {
+  deviceLabel: string;
+  platform: 'iOS' | 'Android' | 'PC';
+  browser: string;
+  standalone: boolean;
+}
+
+export function getCurrentPushDeviceInfo(): PushDeviceInfo {
+  const standalone = isStandalonePwa();
+  if (isIosDevice()) {
+    const isIpad = typeof navigator !== 'undefined' && /ipad/i.test(navigator.userAgent);
+    const device = isIpad ? 'iPad' : 'iPhone';
+    const browser = 'Safari';
+    return {
+      deviceLabel: standalone ? `${device} · 홈 화면 앱` : `${device} · ${browser}`,
+      platform: 'iOS',
+      browser,
+      standalone,
+    };
+  }
+  if (isAndroidDevice()) {
+    const browser = getAndroidBrowserName();
+    return {
+      deviceLabel: standalone ? `Android · ${browser} 앱` : `Android · ${browser}`,
+      platform: 'Android',
+      browser,
+      standalone,
+    };
+  }
+  const browser = getAndroidBrowserName();
+  return {
+    deviceLabel: standalone ? `PC · ${browser} 앱` : `PC · ${browser}`,
+    platform: 'PC',
+    browser,
+    standalone,
+  };
+}
+
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(() => {
