@@ -398,6 +398,8 @@ export function App() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mobileHeaderRef = useRef<HTMLElement>(null);
+  const isMobileHeaderVisibleRef = useRef<boolean>(true);
+  isMobileHeaderVisibleRef.current = isMobileHeaderVisible;
   const initializedAuthKeyRef = useRef<string | null>(null);
   const isPinScreenVisibleRef = useRef<boolean>(false);
   isPinScreenVisibleRef.current = Boolean(user && pinGate !== 'none');
@@ -1245,6 +1247,7 @@ export function App() {
     if (!headerEl || !isMainLayoutActive) return;
 
     const updateHeight = () => {
+      if (!isMobileHeaderVisibleRef.current) return;
       const nextHeight = Math.ceil(headerEl.getBoundingClientRect().height);
       if (nextHeight > 0) {
         setMobileHeaderHeight((prev) => (prev === nextHeight ? prev : nextHeight));
@@ -4041,11 +4044,7 @@ export function App() {
       {/* 모바일/태블릿 상단 헤더 & 탭 (iOS sticky 이탈 방지를 위해 fixed + 스페이서 사용) */}
       <header
         ref={mobileHeaderRef}
-        className={`lg:hidden fixed top-0 inset-x-0 z-30 w-full pt-[env(safe-area-inset-top)] bg-slate-900/95 backdrop-blur-md border-b border-slate-800 transition-transform duration-200 ease-out ${
-          isMobileHeaderVisible || isMobileMenuOpen || isNotificationOpen
-            ? 'translate-y-0'
-            : '-translate-y-full pointer-events-none'
-        }`}
+        className="lg:hidden fixed top-0 inset-x-0 z-30 w-full pt-[env(safe-area-inset-top)] bg-slate-900/95 backdrop-blur-md border-b border-slate-800"
       >
         <div className="px-2 py-2.5 flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -4122,81 +4121,91 @@ export function App() {
           </div>
         </div>
 
-        {isGuestMode ? (
-          <nav className="grid grid-cols-3 gap-1.5 px-1.5 pb-2">
-            {guestNavItems.map((item) => {
-              const Icon = item.icon;
-              const active =
-                item.id === 'about'
-                  ? activeTab === 'about' || activeTab === 'dashboard'
-                  : activeTab === item.id;
-              return (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleSelectTab(item.id);
-                  }}
-                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                </a>
-              );
-            })}
-          </nav>
-        ) : (
-          <nav
-            className={`grid gap-1.5 px-1.5 pb-2 ${
-              navItems.length >= 5
-                ? 'grid-cols-2 min-[520px]:grid-cols-5'
-                : navItems.length > 3
-                  ? 'grid-cols-2 min-[520px]:grid-cols-4'
-                  : 'grid-cols-3'
-            }`}
-          >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelectTab(item.id)}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2 min-[520px]:px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{item.shortLabel}</span>
-                  {(() => {
-                    const mobileBadge = item.shortBadge ?? item.badge;
-                    if (typeof mobileBadge !== 'number' && typeof mobileBadge !== 'string') {
-                      return null;
-                    }
-                    return (
-                      <span
-                        title={item.badgeTitle}
-                        className={`px-1.5 py-0.5 rounded-full text-[10px] leading-none shrink-0 ${
-                          active ? 'bg-indigo-500 text-white' : 'bg-slate-900 text-slate-300'
-                        }`}
-                      >
-                        {mobileBadge}
-                      </span>
-                    );
-                  })()}
-                </button>
-              );
-            })}
-          </nav>
-        )}
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+            isMobileHeaderVisible || isMobileMenuOpen || isNotificationOpen
+              ? 'grid-rows-[1fr] opacity-100'
+              : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+          }`}
+        >
+          <div className="overflow-hidden">
+            {isGuestMode ? (
+              <nav className="grid grid-cols-3 gap-1.5 px-1.5 pb-2">
+                {guestNavItems.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.id === 'about'
+                      ? activeTab === 'about' || activeTab === 'dashboard'
+                      : activeTab === item.id;
+                  return (
+                    <a
+                      key={item.id}
+                      href={item.href}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleSelectTab(item.id);
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
+                        active
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </a>
+                  );
+                })}
+              </nav>
+            ) : (
+              <nav
+                className={`grid gap-1.5 px-1.5 pb-2 ${
+                  navItems.length >= 5
+                    ? 'grid-cols-2 min-[520px]:grid-cols-5'
+                    : navItems.length > 3
+                      ? 'grid-cols-2 min-[520px]:grid-cols-4'
+                      : 'grid-cols-3'
+                }`}
+              >
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelectTab(item.id)}
+                      className={`inline-flex items-center justify-center gap-1.5 px-2 min-[520px]:px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
+                        active
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.shortLabel}</span>
+                      {(() => {
+                        const mobileBadge = item.shortBadge ?? item.badge;
+                        if (typeof mobileBadge !== 'number' && typeof mobileBadge !== 'string') {
+                          return null;
+                        }
+                        return (
+                          <span
+                            title={item.badgeTitle}
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] leading-none shrink-0 ${
+                              active ? 'bg-indigo-500 text-white' : 'bg-slate-900 text-slate-300'
+                            }`}
+                          >
+                            {mobileBadge}
+                          </span>
+                        );
+                      })()}
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+          </div>
+        </div>
       </header>
       <div
         className="lg:hidden shrink-0"
