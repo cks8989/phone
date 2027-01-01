@@ -506,7 +506,17 @@ export function CarrierLineModal({
               <label className="block text-xs font-medium text-slate-300 mb-1">상태</label>
               <select
                 value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value as CarrierLineStatus })}
+                onChange={(e) => {
+                  const nextStatus = e.target.value as CarrierLineStatus;
+                  setForm({
+                    ...form,
+                    status: nextStatus,
+                    terminationDate:
+                      nextStatus === '해지완료'
+                        ? form.terminationDate || getTodayISO()
+                        : '',
+                  });
+                }}
                 className={inputClass}
               >
                 {STATUSES.map((s) => (
@@ -517,6 +527,43 @@ export function CarrierLineModal({
               </select>
             </div>
           </div>
+
+          {form.status === '해지완료' && (
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <div>
+                <label className="block text-xs font-semibold text-slate-200 mb-1">
+                  해지 일자
+                </label>
+                <input
+                  type="date"
+                  value={form.terminationDate || ''}
+                  onChange={(e) => setForm({ ...form, terminationDate: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div className="text-xs text-slate-300 space-y-0.5">
+                <div className="font-semibold text-slate-200">
+                  해지일 기준 총 유지비 요약
+                </div>
+                <div
+                  className={`text-sm font-bold ${
+                    previewMaintenance.netMaintenanceCost <= 0
+                      ? 'text-emerald-400'
+                      : 'text-sky-300'
+                  }`}
+                >
+                  {previewMaintenance.netMaintenanceCost < 0 ? '순수익 ' : ''}
+                  {formatCurrency(Math.abs(previewMaintenance.netMaintenanceCost))}
+                  {previewMaintenance.netMaintenanceCost < 0 ? ' (흑자)' : ''}
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  {form.openDate && form.terminationDate
+                    ? `${form.openDate} ~ ${form.terminationDate} 기준 일할 계산`
+                    : '해지 일자를 입력하면 해당 날짜까지의 총 유지비를 계산합니다.'}
+                </div>
+              </div>
+            </div>
+          )}
 
           {form.carrier === '알뜰폰' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
@@ -1246,7 +1293,10 @@ export function CarrierLineModal({
           <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-3 space-y-1.5">
             <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
               <span className="font-semibold text-slate-300">
-                현재까지 순 유지비 (구입비 + 유심비 + 발생요금 + 부가서비스 - 페이백 - 판매금액)
+                {form.status === '해지완료'
+                  ? `해지 회선 총 유지비${form.terminationDate ? ` (${form.terminationDate} 해지)` : ''}`
+                  : '현재까지 순 유지비'}{' '}
+                (구입비 + 유심비 + 발생요금 + 부가서비스 - 페이백 - 판매금액)
               </span>
               <span
                 className={`font-bold ${

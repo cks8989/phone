@@ -94,6 +94,9 @@ export interface CarrierLine {
   scheduleAlertEnabled?: boolean;
   scheduleAlertTime?: string; // HH:mm
 
+  // 해지완료 시 실제 해지 일자 (YYYY-MM-DD)
+  terminationDate?: string;
+
   createdAt: string;
   updatedAt: string;
 }
@@ -170,6 +173,9 @@ export interface MvnoLine {
   // 당일 일정 앱 내 알림 설정 (기본 true, 시간 기본 '08:00')
   scheduleAlertEnabled?: boolean;
   scheduleAlertTime?: string; // HH:mm
+
+  // 해지완료 시 실제 해지 일자 (YYYY-MM-DD)
+  terminationDate?: string;
 
   createdAt: string;
   updatedAt: string;

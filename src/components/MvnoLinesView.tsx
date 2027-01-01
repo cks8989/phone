@@ -38,7 +38,7 @@ import {
   isNonCashPaybackItem,
   summarizeMvnoPaybacks,
 } from '../utils/calculations';
-import { addYearMonths, getCurrentYearMonth } from '../utils/date';
+import { addYearMonths, diffDays, getCurrentYearMonth } from '../utils/date';
 import { captureMaskedElementToPng, maskPhoneLast4, maskPhoneNumber } from '../utils/share';
 import {
   MVNO_SORT_OPTIONS,
@@ -894,6 +894,11 @@ export function MvnoLinesView({
                         </span>
                       )}
                       <span className="text-xs text-slate-400">가입일 {line.joinDate}</span>
+                      {isTerminated && line.terminationDate && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700 text-xs font-mono">
+                          해지일 {line.terminationDate}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center flex-wrap gap-x-4 gap-y-1.5 text-xs sm:text-sm">
@@ -927,9 +932,10 @@ export function MvnoLinesView({
                     <div className="text-left lg:text-right">
                       <div className="text-[11px] text-slate-400 flex items-center lg:justify-end gap-1 flex-wrap">
                         <Coins className="w-3 h-3 text-emerald-400 shrink-0" />
-                        <span>예상 순수익</span>
+                        <span>{isTerminated ? '최종 순수익' : '예상 순수익'}</span>
                         <span className="text-slate-500">
-                          (페이백 {formatCurrency(metrics.totalPaybackAmount)} · 요금·유심 -
+                          (페이백 {formatCurrency(metrics.totalPaybackAmount)} ·{' '}
+                          {isTerminated ? '총 유지비' : '요금·유심'} -
                           {formatCurrency(metrics.totalExpectedCost)})
                         </span>
                         <button
@@ -1178,6 +1184,37 @@ export function MvnoLinesView({
                   )}
                 </div>
               </div>
+
+              {/* 해지 회선 총 유지비 요약 */}
+              {isTerminated && (
+                <div className="px-2.5 py-3 rounded-xl bg-slate-950/80 border border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-bold text-slate-100">
+                      해지 회선 총 유지비 요약
+                    </div>
+                    <div className="text-[11px] text-slate-400 font-mono">
+                      {detailLine.joinDate} ~ {detailLine.terminationDate || '해지일 미입력'}
+                      {detailLine.joinDate && detailLine.terminationDate
+                        ? ` (총 ${Math.max(1, diffDays(detailLine.joinDate, detailLine.terminationDate) + 1)}일 유지)`
+                        : ''}
+                    </div>
+                  </div>
+                  <div className="text-left sm:text-right">
+                    <div className="text-lg font-bold text-rose-400">
+                      총 유지비 {formatCurrency(metrics.totalExpectedCost)}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      요금 {formatCurrency(metrics.expectedPlanFee)}
+                      {detailLine.usimFee > 0 ? ` + 유심 ${formatCurrency(detailLine.usimFee)}` : ''}
+                      {' · '}페이백 {formatCurrency(metrics.totalPaybackAmount)}
+                      {' · '}
+                      <span className={isProfit ? 'text-emerald-400 font-semibold' : 'text-rose-300 font-semibold'}>
+                        최종 순수익 {isProfit ? '+' : ''}{formatCurrency(metrics.expectedNetProfit)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* 페이백 수령 현황 헤더 & 일괄수령 */}
               <div className="px-2.5 py-3 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">

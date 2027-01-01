@@ -545,10 +545,17 @@ export interface CarrierMaintenanceSummary {
  */
 export function calculateCarrierMaintenanceCost(
   line: CarrierLine,
-  baseDateISO: string = getTodayISO()
+  baseDateISO?: string
 ): CarrierMaintenanceSummary {
-  const accrued = calculateCarrierAccruedAmounts(line, baseDateISO);
-  const addonSummary = calculateAddonServicesAccrued(line, baseDateISO);
+  const effectiveDateISO =
+    baseDateISO ||
+    (line.status === '해지완료' &&
+    typeof line.terminationDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(line.terminationDate)
+      ? line.terminationDate
+      : getTodayISO());
+  const accrued = calculateCarrierAccruedAmounts(line, effectiveDateISO);
+  const addonSummary = calculateAddonServicesAccrued(line, effectiveDateISO);
   const devicePurchaseCost = Math.max(0, line.devicePurchaseCost ?? 0);
   const usimFee = Math.max(0, line.usimFee ?? 0);
   const deviceSaleAmount = Math.max(0, line.deviceSaleAmount ?? 0);
@@ -560,7 +567,7 @@ export function calculateCarrierMaintenanceCost(
     addonSummary.totalFee -
     paybackAmount -
     deviceSaleAmount;
-  const penalty = estimateCarrierPenalty(line, baseDateISO);
+  const penalty = estimateCarrierPenalty(line, effectiveDateISO);
 
   return {
     devicePurchaseCost,
@@ -631,7 +638,12 @@ export function getPaybackMonths(item: PaybackItem, line?: MvnoLine): string[] {
       const cancelEnd = line.cancellableDate ? toYearMonth(line.cancellableDate) : maintEnd;
 
       if (line.status === '해지완료') {
-        targetEnd = cancelEnd || maintEnd;
+        targetEnd =
+          (line.terminationDate && /^\d{4}-\d{2}-\d{2}$/.test(line.terminationDate)
+            ? toYearMonth(line.terminationDate)
+            : '') ||
+          cancelEnd ||
+          maintEnd;
       } else {
         targetEnd = maintEnd > currentMonth ? maintEnd : currentMonth;
       }
@@ -896,6 +908,24 @@ function resolveMvnoFeeHorizon(line: MvnoLine, items: PaybackItem[]) {
         lastPaybackDate = dateKey;
       }
     }
+  }
+
+  if (
+    line.status === '해지완료' &&
+    typeof line.terminationDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(line.terminationDate)
+  ) {
+    return {
+      lastPaybackDate,
+      lastOtherPaybackMonth,
+      earliestOtherPaybackMonth,
+      cancellableDate:
+        line.cancellableDate ||
+        calculateMvnoCancellableDate(line.joinDate, line.maintenanceMonths),
+      endExclusiveISO: addDaysISO(line.terminationDate, 1),
+      usedLastPaybackDate: false,
+      appliedFeeEndDate: line.terminationDate,
+    };
   }
 
   const cancellableDate =

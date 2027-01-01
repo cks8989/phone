@@ -494,7 +494,17 @@ export function MvnoLineModal({
               <label className="block text-xs font-medium text-slate-300 mb-1">상태</label>
               <select
                 value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value as MvnoLineStatus })}
+                onChange={(e) => {
+                  const nextStatus = e.target.value as MvnoLineStatus;
+                  setForm({
+                    ...form,
+                    status: nextStatus,
+                    terminationDate:
+                      nextStatus === '해지완료'
+                        ? form.terminationDate || getTodayISO()
+                        : '',
+                  });
+                }}
                 className={inputClass}
               >
                 {STATUSES.map((s) => (
@@ -505,6 +515,43 @@ export function MvnoLineModal({
               </select>
             </div>
           </div>
+
+          {form.status === '해지완료' && (
+            <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <div>
+                <label className="block text-xs font-semibold text-slate-200 mb-1">
+                  해지 일자
+                </label>
+                <input
+                  type="date"
+                  value={form.terminationDate || ''}
+                  onChange={(e) => setForm({ ...form, terminationDate: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div className="text-xs text-slate-300 space-y-0.5">
+                <div className="font-semibold text-slate-200">
+                  해지일 기준 총 유지비 요약
+                </div>
+                <div className="text-sm font-bold text-rose-400">
+                  총 유지비 {formatCurrency(metrics.totalExpectedCost)}
+                  <span
+                    className={`ml-2 text-xs font-semibold ${
+                      metrics.expectedNetProfit >= 0 ? 'text-emerald-400' : 'text-rose-300'
+                    }`}
+                  >
+                    (순수익 {metrics.expectedNetProfit >= 0 ? '+' : ''}
+                    {formatCurrency(metrics.expectedNetProfit)})
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  {form.joinDate && form.terminationDate
+                    ? `${form.joinDate} ~ ${form.terminationDate} 기준 (요금 ${formatCurrency(metrics.expectedPlanFee)}${form.usimFee > 0 ? ` + 유심 ${formatCurrency(form.usimFee)}` : ''})`
+                    : '해지 일자를 입력하면 해당 날짜까지의 총 유지비를 계산합니다.'}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -1272,7 +1319,7 @@ export function MvnoLineModal({
           <div className="flex items-start justify-between gap-3 sm:block">
             <span className="text-xs font-medium text-slate-300 flex items-center gap-1 whitespace-nowrap shrink-0">
               <Calculator className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              총 납부 예정액
+              {form.status === '해지완료' ? '총 유지비 (요금·유심)' : '총 납부 예정액'}
             </span>
             <div className="text-right sm:text-left min-w-0">
               <div className="text-base font-bold text-slate-100 sm:mt-1">

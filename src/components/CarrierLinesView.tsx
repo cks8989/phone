@@ -26,6 +26,7 @@ import {
   formatCurrency,
   getCurrentPlanInfo,
 } from '../utils/calculations';
+import { diffDays } from '../utils/date';
 import { captureMaskedElementToPng, maskPhoneNumber } from '../utils/share';
 import {
   CARRIER_SORT_OPTIONS,
@@ -750,6 +751,11 @@ export function CarrierLinesView({
                     </div>
 
                     <div className="flex items-center flex-wrap gap-x-4 gap-y-1.5">
+                      {isTerminated && line.terminationDate && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700 text-xs font-mono">
+                          해지일 {line.terminationDate}
+                        </span>
+                      )}
                       <DDayBadge label="의무유지" date={line.mandatoryEndDate} muted={isTerminated} />
                       <DDayBadge label="하향가능" date={line.planChangeDate} muted={isTerminated} />
                       <DDayBadge label="약정만료" date={line.contractEndDate} muted={isTerminated} />
@@ -762,7 +768,7 @@ export function CarrierLinesView({
                       <div className="text-left lg:text-right">
                         <div className="text-[11px] text-slate-400 flex items-center lg:justify-end gap-1">
                           <Wallet className="w-3 h-3 text-sky-400" />
-                          <span>순 유지비</span>
+                          <span>{isTerminated ? '총 유지비' : '순 유지비'}</span>
                         </div>
                         <div
                           className={`text-sm font-bold ${
@@ -1016,13 +1022,44 @@ export function CarrierLinesView({
                 </div>
               </div>
 
+              {/* 해지 회선 총 유지비 요약 */}
+              {isTerminated && (
+                <div className="px-2.5 py-3 rounded-xl bg-slate-950/80 border border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-bold text-slate-100">
+                      해지 회선 총 유지비 요약
+                    </div>
+                    <div className="text-[11px] text-slate-400 font-mono">
+                      {detailLine.openDate} ~ {detailLine.terminationDate || '해지일 미입력'}
+                      {detailLine.openDate && detailLine.terminationDate
+                        ? ` (총 ${Math.max(1, diffDays(detailLine.openDate, detailLine.terminationDate) + 1)}일 유지)`
+                        : ''}
+                    </div>
+                  </div>
+                  <div className="text-left sm:text-right">
+                    <div
+                      className={`text-lg font-bold ${
+                        maintenance.netMaintenanceCost <= 0 ? 'text-emerald-400' : 'text-sky-300'
+                      }`}
+                    >
+                      {maintenance.netMaintenanceCost < 0 ? '최종 흑자 ' : '총 유지비 '}
+                      {formatCurrency(Math.abs(maintenance.netMaintenanceCost))}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      지출 {formatCurrency(maintenance.devicePurchaseCost + maintenance.usimFee + maintenance.accruedBilledFee + maintenance.accruedAddonFee)}
+                      {' · '}차감 {formatCurrency(maintenance.paybackAmount + maintenance.deviceSaleAmount)}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* 유지비 상세 & 예상 위약금 상세 */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="px-2.5 py-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
                   <div className="flex items-center justify-between text-xs font-medium text-slate-300">
                     <span className="inline-flex items-center gap-1.5">
                       <Wallet className="w-4 h-4 text-sky-400" />
-                      현재까지 순 유지비
+                      {isTerminated ? '해지 회선 총 유지비' : '현재까지 순 유지비'}
                     </span>
                     <span
                       className={`text-lg font-bold ${
