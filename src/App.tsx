@@ -3719,7 +3719,17 @@ export function App() {
       {/* 데스크톱 좌측 사이드바 */}
       <aside className="hidden lg:flex lg:w-68 lg:flex-col lg:fixed lg:inset-y-0 bg-slate-900 border-r border-slate-800 z-30 overflow-y-auto">
         <div className="shrink-0 px-4 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              setIsMobileMenuOpen(false);
+              setIsNotificationOpen(false);
+              handleSelectTab(isGuestMode ? 'about' : 'dashboard');
+            }}
+            aria-label="첫 화면으로 이동"
+            className="flex items-center gap-2.5 min-w-0 cursor-pointer hover:opacity-90 transition-opacity"
+          >
             <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
               <Phone className="w-5 h-5" />
             </div>
@@ -3727,7 +3737,7 @@ export function App() {
               <h1 className="text-base font-bold text-slate-100 leading-tight">회선 매니저</h1>
               <p className="text-[11px] text-slate-400">약정 · 알뜰폰 쌀먹 통합관리</p>
             </div>
-          </div>
+          </a>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -4066,7 +4076,17 @@ export function App() {
         className="lg:hidden fixed top-0 inset-x-0 z-30 w-full pt-[env(safe-area-inset-top)] bg-slate-900/95 backdrop-blur-md border-b border-slate-800"
       >
         <div className="px-2 py-2.5 flex items-center justify-between gap-2 min-w-0">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              setIsMobileMenuOpen(false);
+              setIsNotificationOpen(false);
+              handleSelectTab(isGuestMode ? 'about' : 'dashboard');
+            }}
+            aria-label="첫 화면으로 이동"
+            className="flex items-center gap-2.5 min-w-0 cursor-pointer hover:opacity-90 transition-opacity"
+          >
             <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
               <Phone className="w-4 h-4" />
             </div>
@@ -4076,7 +4096,7 @@ export function App() {
                 {user ? user.email : '약정 · 쌀먹 통합관리'}
               </p>
             </div>
-          </div>
+          </a>
 
           <div className="flex items-center gap-1.5">
             {!user && (
