@@ -30,6 +30,7 @@ export type ActiveTab =
   | 'notices'
   | 'guide'
   | 'about'
+  | 'privacy'
   | 'feedback'
   | 'admin';
 

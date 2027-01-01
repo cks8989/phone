@@ -99,7 +99,21 @@ const STATIC_SEO_ROUTES: StaticSeoRouteSpec[] = [
       <main style="max-width:720px;margin:0 auto;padding:32px 20px;font-family:sans-serif;line-height:1.6;">
         <h1>공지사항 — 회선 매니저</h1>
         <p>회선 매니저 서비스 이용 안내, 6자리 PIN 데이터 보호 정책, 백업 권장 사항 및 계산 결과 확인 유의사항을 안내합니다.</p>
-        <nav><a href="/">홈</a> | <a href="/about">서비스 소개</a> | <a href="/guide">이용가이드</a></nav>
+        <nav><a href="/">홈</a> | <a href="/about">서비스 소개</a> | <a href="/guide">이용가이드</a> | <a href="/privacy">개인정보처리방침</a></nav>
+      </main>`,
+  },
+  {
+    fileName: 'privacy.html',
+    canonicalPath: '/privacy',
+    title: '개인정보처리방침 | 회선 매니저',
+    description:
+      '회선 매니저의 개인정보 수집 항목, 이용 목적, 6자리 PIN 암호화 저장, 보유·파기 및 문의처 안내입니다.',
+    schemaType: 'WebPage',
+    bodyHtml: `
+      <main style="max-width:720px;margin:0 auto;padding:32px 20px;font-family:sans-serif;line-height:1.6;">
+        <h1>개인정보처리방침 — 회선 매니저</h1>
+        <p>회선 매니저(https://phone.ckeis.com)는 Google 로그인 정보, 6자리 PIN으로 암호화된 회선 데이터, 선택적 백그라운드 푸시 토큰만 최소한으로 처리하며, 회원탈퇴 및 삭제 시 지체 없이 파기합니다. 문의: byongchanjeon@gmail.com</p>
+        <nav><a href="/">홈</a> | <a href="/about">서비스 소개</a> | <a href="/guide">이용가이드</a> | <a href="/notice">공지사항</a></nav>
       </main>`,
   },
 ];

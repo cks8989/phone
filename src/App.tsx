@@ -21,6 +21,7 @@ import {
   RefreshCw,
   RotateCcw,
   Share,
+  ShieldCheck,
   Smartphone,
   Sun,
   Trash2,
@@ -174,6 +175,7 @@ import { FirebaseConfigModal } from './components/FirebaseConfigModal';
 import { NoticesView } from './components/NoticesView';
 import { GuideView } from './components/GuideView';
 import { AboutView } from './components/AboutView';
+import { PrivacyView } from './components/PrivacyView';
 import { InfoPreview } from './components/InfoPreview';
 import { InfoContentModal } from './components/InfoContentModal';
 import { Modal } from './components/common/Modal';
@@ -1282,7 +1284,9 @@ export function App() {
       setMvnoLines([]);
       setPinGate('none');
       setActiveTab((prev) =>
-        prev === 'notices' || prev === 'guide' || prev === 'about' ? prev : 'dashboard'
+        prev === 'notices' || prev === 'guide' || prev === 'about' || prev === 'privacy'
+          ? prev
+          : 'dashboard'
       );
       setIsLoaded(true);
       return;
@@ -3864,6 +3868,21 @@ export function App() {
                   <BookOpen className="w-4 h-4" />
                   이용가이드
                 </a>
+                <a
+                  href="/privacy"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleSelectTab('privacy');
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-colors border ${
+                    activeTab === 'privacy'
+                      ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30 font-semibold'
+                      : 'text-slate-400 border-transparent hover:bg-slate-800/70 hover:text-slate-200'
+                  }`}
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  개인정보처리방침
+                </a>
               </div>
               {isAdmin && isPinUnlocked && (
                 <div className="pt-1.5 mt-1.5 border-t border-slate-800 space-y-0.5">
@@ -4263,6 +4282,8 @@ export function App() {
               isAdmin={isAdmin && isPinUnlocked}
               onManage={() => setInfoContentModal('guide')}
             />
+          ) : activeTab === 'privacy' ? (
+            <PrivacyView onBack={handleNavigateBack} />
           ) : activeTab === 'feedback' &&
             user &&
             isPinUnlocked &&
@@ -4673,6 +4694,23 @@ export function App() {
                     <div className="text-[13.5px] font-semibold leading-tight">이용가이드</div>
                     <div className="text-[11px] text-slate-500 leading-tight mt-0.5">
                       페이지별·기능별 사용법 보기
+                    </div>
+                  </div>
+                </a>
+                <a
+                  href="/privacy"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setIsMobileMenuOpen(false);
+                    handleSelectTab('privacy');
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                >
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-semibold leading-tight">개인정보처리방침</div>
+                    <div className="text-[11px] text-slate-500 leading-tight mt-0.5">
+                      수집 항목 · 암호화 · 파기 안내
                     </div>
                   </div>
                 </a>

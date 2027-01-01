@@ -252,6 +252,20 @@ export function AboutView({
           </div>
         </footer>
       )}
+
+      <div className="flex items-center justify-center pt-1 pb-2 text-[11px] text-slate-500">
+        <a
+          href="/privacy"
+          onClick={(e) => {
+            if (!onNavigate) return;
+            e.preventDefault();
+            onNavigate('privacy');
+          }}
+          className="hover:text-slate-300 underline underline-offset-2 transition-colors"
+        >
+          개인정보처리방침
+        </a>
+      </div>
     </article>
   );
 }

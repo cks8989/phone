@@ -8,6 +8,7 @@ export type PersistedTab =
   | 'notices'
   | 'guide'
   | 'about'
+  | 'privacy'
   | 'feedback'
   | 'admin';
 export type PersistedLifecycleFilter = 'active' | 'terminated' | 'all';
@@ -47,6 +48,7 @@ const VALID_TABS: ReadonlySet<PersistedTab> = new Set([
   'notices',
   'guide',
   'about',
+  'privacy',
   'feedback',
   'admin',
 ]);

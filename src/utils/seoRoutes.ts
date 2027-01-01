@@ -10,7 +10,10 @@ export interface SeoRouteMeta {
   description: string;
 }
 
-export const PUBLIC_SEO_ROUTES: Record<'dashboard' | 'notices' | 'guide' | 'about', SeoRouteMeta> = {
+export const PUBLIC_SEO_ROUTES: Record<
+  'dashboard' | 'notices' | 'guide' | 'about' | 'privacy',
+  SeoRouteMeta
+> = {
   dashboard: {
     tab: 'dashboard',
     path: '/',
@@ -39,6 +42,13 @@ export const PUBLIC_SEO_ROUTES: Record<'dashboard' | 'notices' | 'guide' | 'abou
     description:
       '핸드폰 약정 회선과 알뜰폰(쌀먹) 페이백 일정을 체계적으로 관리하는 회선 매니저의 주요 기능, 보안 구조, PWA 및 푸시 알림 지원 환경을 소개합니다.',
   },
+  privacy: {
+    tab: 'privacy',
+    path: '/privacy',
+    title: '개인정보처리방침 | 회선 매니저',
+    description:
+      '회선 매니저의 개인정보 수집 항목, 이용 목적, 6자리 PIN 암호화 저장, 보유·파기 및 문의처 안내입니다.',
+  },
 };
 
 export function resolvePublicTabFromPathname(pathname: string): ActiveTab | null {
@@ -52,6 +62,9 @@ export function resolvePublicTabFromPathname(pathname: string): ActiveTab | null
   if (normalized === '/about' || normalized === '/about.html') {
     return 'about';
   }
+  if (normalized === '/privacy' || normalized === '/privacy.html') {
+    return 'privacy';
+  }
   return null;
 }
 
@@ -59,6 +72,7 @@ export function getRoutePathForTab(tab: ActiveTab): string {
   if (tab === 'notices') return '/notice';
   if (tab === 'guide') return '/guide';
   if (tab === 'about') return '/about';
+  if (tab === 'privacy') return '/privacy';
   return '/';
 }
 
@@ -88,7 +102,9 @@ export function applySeoMetadataForTab(tab: ActiveTab): void {
         ? PUBLIC_SEO_ROUTES.guide
         : tab === 'about'
           ? PUBLIC_SEO_ROUTES.about
-          : PUBLIC_SEO_ROUTES.dashboard;
+          : tab === 'privacy'
+            ? PUBLIC_SEO_ROUTES.privacy
+            : PUBLIC_SEO_ROUTES.dashboard;
 
   const canonicalUrl = `${SITE_ORIGIN}${meta.path}`;
   document.title = meta.title;
