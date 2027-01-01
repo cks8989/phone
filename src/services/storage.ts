@@ -446,7 +446,7 @@ export class FirestoreStorageService implements StorageService {
   }
 
   async enqueuePushOutboxEvent(input: {
-    type: 'info_broadcast' | 'feedback_submitted' | 'feedback_reply' | 'member_joined';
+    type: 'info_broadcast' | 'feedback_submitted' | 'feedback_reply' | 'member_joined' | 'member_withdrawn';
     targetUid?: string;
     title: string;
     body: string;
@@ -1394,23 +1394,36 @@ export class FirestoreStorageService implements StorageService {
         deletionInProgress: false,
       });
       await batch.commit();
-      return;
+    } else {
+      for (let offset = 0; offset < documentRefs.length; offset += 450) {
+        const batch = writeBatch(this.db);
+        for (const ref of documentRefs.slice(offset, offset + 450)) {
+          batch.delete(ref);
+        }
+        if (offset + 450 >= documentRefs.length) {
+          batch.set(doc(this.db, 'memberDirectory', this.uid), memberRecord, { merge: true });
+          batch.update(doc(this.db, 'revokedAccounts', this.uid), {
+            revokedAt: serverTimestamp(),
+            revocationAt: serverTimestamp(),
+            deletionInProgress: false,
+          });
+        }
+        await batch.commit();
+      }
     }
 
-    for (let offset = 0; offset < documentRefs.length; offset += 450) {
-      const batch = writeBatch(this.db);
-      for (const ref of documentRefs.slice(offset, offset + 450)) {
-        batch.delete(ref);
-      }
-      if (offset + 450 >= documentRefs.length) {
-        batch.set(doc(this.db, 'memberDirectory', this.uid), memberRecord, { merge: true });
-        batch.update(doc(this.db, 'revokedAccounts', this.uid), {
-          revokedAt: serverTimestamp(),
-          revocationAt: serverTimestamp(),
-          deletionInProgress: false,
-        });
-      }
-      await batch.commit();
+    if ((this.email || '').toLowerCase() !== PRIMARY_ACCOUNT_EMAIL) {
+      const memberLabel = this.displayName
+        ? `${this.displayName} (${this.email || this.uid.slice(0, 8)})`
+        : this.email || this.uid.slice(0, 8);
+      await this.enqueuePushOutboxEvent({
+        type: 'member_withdrawn',
+        title: '회선 매니저 · 회원 탈퇴',
+        body: `${memberLabel} 님이 회원 탈퇴했습니다. (삭제된 회선: 일반 ${carrierSnap.size}건 · 쌀먹 ${mvnoSnap.size}건)`,
+        tag: `member-withdrawn-${this.uid.slice(0, 8)}-${Date.now()}`,
+      }).catch((err) => {
+        console.warn('Failed to enqueue member_withdrawn push:', err);
+      });
     }
   }
 

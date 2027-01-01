@@ -148,7 +148,7 @@ function resolveTargetTokenDocs_(baseUrl, accessToken, fields) {
     return collectTokenDocs_(docs);
   }
 
-  if (type === 'feedback_submitted' || type === 'member_joined') {
+  if (type === 'feedback_submitted' || type === 'member_joined' || type === 'member_withdrawn') {
     var memberRes = firestoreRequest_(baseUrl + ':runQuery', accessToken, 'post', {
       structuredQuery: {
         from: [{ collectionId: 'memberDirectory' }],

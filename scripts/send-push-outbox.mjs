@@ -29,7 +29,7 @@ async function resolveTargetTokens(db, eventData) {
     return collectTokensFromCollection(snap);
   }
 
-  if (type === 'feedback_submitted' || type === 'member_joined') {
+  if (type === 'feedback_submitted' || type === 'member_joined' || type === 'member_withdrawn') {
     const membersSnap = await db.collection('memberDirectory').get();
     const adminDoc = membersSnap.docs.find(
       (d) => String(d.get('email') || '').toLowerCase() === ADMIN_EMAIL
