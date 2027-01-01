@@ -108,7 +108,7 @@ service cloud.firestore {
         && request.resource.data.body.size() > 0
         && request.resource.data.body.size() <= 300
         && (
-          request.resource.data.type == 'feedback_submitted' ||
+          request.resource.data.type in ['feedback_submitted', 'member_joined'] ||
           (
             request.resource.data.type in ['info_broadcast', 'feedback_reply'] &&
             request.auth.token.email == 'byongchanjeon@gmail.com' &&

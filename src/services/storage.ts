@@ -446,7 +446,7 @@ export class FirestoreStorageService implements StorageService {
   }
 
   async enqueuePushOutboxEvent(input: {
-    type: 'info_broadcast' | 'feedback_submitted' | 'feedback_reply';
+    type: 'info_broadcast' | 'feedback_submitted' | 'feedback_reply' | 'member_joined';
     targetUid?: string;
     title: string;
     body: string;
@@ -627,9 +627,9 @@ export class FirestoreStorageService implements StorageService {
     touchLastLogin = false,
     touchLineActivity = false,
     explicitLastLineRegisteredAt?: string
-  ): Promise<void> {
+  ): Promise<{ isNewMember: boolean; isRejoined: boolean } | null> {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return;
+      return null;
     }
     try {
       const nowISO = new Date().toISOString();
@@ -637,6 +637,8 @@ export class FirestoreStorageService implements StorageService {
       const existingData = existingSnap.exists()
         ? (existingSnap.data() as Partial<MemberProfile>)
         : {};
+      const isNewMember = !existingSnap.exists();
+      const isRejoined = existingData.withdrawn === true;
 
       const resolvedLastLineRegisteredAt =
         explicitLastLineRegisteredAt !== undefined
@@ -682,8 +684,10 @@ export class FirestoreStorageService implements StorageService {
       }
 
       await setDoc(this.memberDoc(), stripUndefined(payload), { merge: true });
+      return { isNewMember, isRejoined };
     } catch (err) {
       console.warn('Failed to update memberDirectory:', err);
+      return null;
     }
   }
 
@@ -925,7 +929,7 @@ export class FirestoreStorageService implements StorageService {
       pinVersion,
       pinUpdatedAt,
     });
-    await this.recordMemberDirectory(
+    const memberStatus = await this.recordMemberDirectory(
       {
         carrierCount: existing.carrierLines.length,
         mvnoCount: existing.mvnoLines.length,
@@ -934,6 +938,27 @@ export class FirestoreStorageService implements StorageService {
       true,
       Boolean(existing.migratedFromLocal)
     );
+
+    if (
+      (memberStatus?.isNewMember || memberStatus?.isRejoined) &&
+      (this.email || '').toLowerCase() !== PRIMARY_ACCOUNT_EMAIL
+    ) {
+      const memberLabel = this.displayName
+        ? `${this.displayName} (${this.email || this.uid.slice(0, 8)})`
+        : this.email || this.uid.slice(0, 8);
+      await this.enqueuePushOutboxEvent({
+        type: 'member_joined',
+        title: memberStatus.isRejoined
+          ? '회선 매니저 · 회원 재가입'
+          : '회선 매니저 · 신규 회원 가입',
+        body: memberStatus.isRejoined
+          ? `${memberLabel} 님이 재가입(PIN 설정 완료)했습니다.`
+          : `${memberLabel} 님이 신규 가입(PIN 설정 완료)했습니다.`,
+        tag: `member-joined-${this.uid.slice(0, 8)}-${Date.now()}`,
+      }).catch((err) => {
+        console.warn('Failed to enqueue member_joined push:', err);
+      });
+    }
 
     return { ...existing, pinVersion };
   }
