@@ -921,6 +921,12 @@ export class FirestoreStorageService implements StorageService {
   }
 
   async setupPin(pin: string): Promise<InitializeStorageResult> {
+    const beforeMemberSnap = await getDocFromServer(this.memberDoc()).catch(() => null);
+    const wasNewMember = beforeMemberSnap ? !beforeMemberSnap.exists() : false;
+    const wasRejoined = beforeMemberSnap?.exists()
+      ? (beforeMemberSnap.data() as Partial<MemberProfile>).withdrawn === true
+      : false;
+
     const existing = await this.readPlaintextLinesWithLocalMigration();
     const pinSalt = generateSaltBase64();
     const key = await deriveKeyFromPin(pin, pinSalt);
@@ -949,8 +955,11 @@ export class FirestoreStorageService implements StorageService {
       Boolean(existing.migratedFromLocal)
     );
 
+    const isNewMember = beforeMemberSnap ? wasNewMember : Boolean(memberStatus?.isNewMember);
+    const isRejoined = beforeMemberSnap ? wasRejoined : Boolean(memberStatus?.isRejoined);
+
     if (
-      (memberStatus?.isNewMember || memberStatus?.isRejoined) &&
+      (isNewMember || isRejoined) &&
       (this.email || '').toLowerCase() !== PRIMARY_ACCOUNT_EMAIL
     ) {
       const memberLabel = this.displayName
@@ -958,10 +967,10 @@ export class FirestoreStorageService implements StorageService {
         : this.email || this.uid.slice(0, 8);
       await this.enqueuePushOutboxEvent({
         type: 'member_joined',
-        title: memberStatus.isRejoined
+        title: isRejoined
           ? '회선 매니저 · 회원 재가입'
           : '회선 매니저 · 신규 회원 가입',
-        body: memberStatus.isRejoined
+        body: isRejoined
           ? `${memberLabel} 님이 재가입(PIN 설정 완료)했습니다.`
           : `${memberLabel} 님이 신규 가입(PIN 설정 완료)했습니다.`,
         tag: `member-joined-${this.uid.slice(0, 8)}-${Date.now()}`,
