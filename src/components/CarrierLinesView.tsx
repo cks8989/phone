@@ -22,11 +22,14 @@ import {
 import { CarrierLine, CarrierLineStatus, CarrierType } from '../types/line';
 import {
   calculateCarrierMaintenanceCost,
+  calculateContractEndDate,
+  calculateMandatoryEndDate,
+  calculatePlanChangeDate,
   estimateCarrierPenalty,
   formatCurrency,
   getCurrentPlanInfo,
 } from '../utils/calculations';
-import { diffDays } from '../utils/date';
+import { diffDays, getTodayISO } from '../utils/date';
 import { captureMaskedElementToPng, maskPhoneNumber } from '../utils/share';
 import {
   CARRIER_SORT_OPTIONS,
@@ -41,6 +44,7 @@ import { Modal } from './common/Modal';
 import { CarrierLineModal } from './CarrierLineModal';
 import { ShareModal } from './ShareModal';
 import { CarrierPenaltySimulatorModal } from './CarrierPenaltySimulatorModal';
+import { NumberPortModal, PendingNumberPort } from './NumberPortModal';
 
 interface CarrierLinesViewProps {
   lines: CarrierLine[];
@@ -52,6 +56,9 @@ interface CarrierLinesViewProps {
   onCustomOrderChange?: (order: string[]) => void;
   focusDetailRequest?: { lineId: string; nonce: number } | null;
   onReopenDetail?: (lineId: string) => void;
+  onStartNumberPort?: (port: PendingNumberPort) => void;
+  pendingNumberPort?: PendingNumberPort | null;
+  onCancelNumberPort?: () => void;
 }
 
 type LifecycleFilter = 'active' | 'terminated' | 'all';
@@ -66,6 +73,9 @@ export function CarrierLinesView({
   onCustomOrderChange,
   focusDetailRequest = null,
   onReopenDetail,
+  onStartNumberPort,
+  pendingNumberPort = null,
+  onCancelNumberPort,
 }: CarrierLinesViewProps) {
   const [initialUiState] = useState(() => loadCarrierUiState());
   const [search, setSearch] = useState(initialUiState.search);
@@ -92,6 +102,9 @@ export function CarrierLinesView({
   const [editingLine, setEditingLine] = useState<CarrierLine | null>(null);
   const [isCopyMode, setIsCopyMode] = useState(false);
   const [lastTerminatedNotice, setLastTerminatedNotice] = useState<string | null>(null);
+  const [portSourceLine, setPortSourceLine] = useState<CarrierLine | null>(null);
+  const [activeNumberPortNotice, setActiveNumberPortNotice] = useState<string | null>(null);
+  const lastHandledPortNonceRef = useRef<number | null>(null);
   const [shareState, setShareState] = useState<{
     title: string;
     fileName: string;
@@ -242,6 +255,61 @@ export function CarrierLinesView({
     }
   }, [focusDetailRequest, lines]);
 
+  useEffect(() => {
+    if (!pendingNumberPort || pendingNumberPort.targetType !== 'carrier') return;
+    if (lastHandledPortNonceRef.current === pendingNumberPort.nonce) return;
+    lastHandledPortNonceRef.current = pendingNumberPort.nonce;
+    const baseDate = pendingNumberPort.transferDate || getTodayISO();
+    const nowISO = new Date().toISOString();
+    const seedLine: CarrierLine = {
+      id: crypto.randomUUID(),
+      carrier: 'SKT',
+      mvnoCarrierName: '',
+      mvnoNetwork: 'SKT',
+      phoneNumber: pendingNumberPort.phoneNumber,
+      deviceModel: '',
+      holderMemo: '',
+      openDate: baseDate,
+      joinType: '번호이동',
+      planName: '',
+      monthlyFee: 0,
+      previousCarrierFee: pendingNumberPort.previousCarrierFee,
+      previousCarrierPenalty: pendingNumberPort.previousCarrierPenalty,
+      status: '유지중',
+      planChanges: [],
+      addonServices: [],
+      supportType: '선택약정',
+      publicSubsidyAmount: 0,
+      contractDiscountRate: 25,
+      extraSupportAmount: 0,
+      devicePurchaseCost: 0,
+      usimFee: 0,
+      deviceSaleAmount: 0,
+      paybackAmount: 0,
+      extraSupportMemo: '',
+      mandatoryPreset: 'M+3',
+      mandatoryEndDate: calculateMandatoryEndDate(baseDate, 'M+3'),
+      planChangePreset: '186일',
+      planChangeDate: calculatePlanChangeDate(baseDate, '186일'),
+      planChangeMinFee: null,
+      contractPreset: '24개월',
+      contractEndDate: calculateContractEndDate(baseDate, '24개월'),
+      manualPenalty: null,
+      cautionMemo: '',
+      scheduleAlertEnabled: true,
+      scheduleAlertTime: '08:00',
+      createdAt: nowISO,
+      updatedAt: nowISO,
+    };
+    setDetailLineId(null);
+    setIsCopyMode(false);
+    setEditingLine(seedLine);
+    setActiveNumberPortNotice(
+      `번호이동 연계 등록 중: 기존 회선([${pendingNumberPort.sourceLabel}] ${pendingNumberPort.phoneNumber})은 저장 완료 시 자동으로 해지완료(${baseDate}) 처리됩니다.`
+    );
+    setIsModalOpen(true);
+  }, [pendingNumberPort]);
+
   const handleSortModeSelect = (nextMode: CarrierSortMode) => {
     if (nextMode === 'custom' && customOrder.length === 0 && lines.length > 0) {
       const seeded = sortCarrierLines(lines, sortMode, customOrder).map((l) => l.id);
@@ -300,6 +368,7 @@ export function CarrierLinesView({
 
   const handleModalSave = (savedLine: CarrierLine) => {
     onSave(savedLine);
+    setActiveNumberPortNotice(null);
     if (savedLine.status === '해지완료' && lifecycleFilter === 'active') {
       setLastTerminatedNotice(savedLine.phoneNumber);
     } else if (savedLine.status !== '해지완료') {
@@ -310,6 +379,7 @@ export function CarrierLinesView({
   const handleOpenEdit = (line: CarrierLine) => {
     setDetailLineId(null);
     setIsCopyMode(false);
+    setActiveNumberPortNotice(null);
     setEditingLine(line);
     setIsModalOpen(true);
   };
@@ -317,6 +387,7 @@ export function CarrierLinesView({
   const handleOpenCopy = (line: CarrierLine) => {
     setDetailLineId(null);
     setIsCopyMode(true);
+    setActiveNumberPortNotice(null);
     setEditingLine(line);
     setIsModalOpen(true);
   };
@@ -944,6 +1015,17 @@ export function CarrierLinesView({
                       >
                         <Share2 className="w-3.5 h-3.5" />
                       </button>
+                      {!isTerminated && onStartNumberPort && (
+                        <button
+                          type="button"
+                          onClick={() => setPortSourceLine(line)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 transition-colors"
+                          title="이 회선을 해지완료 처리하고 번호이동으로 새 회선 등록"
+                        >
+                          <ArrowRightLeft className="w-3.5 h-3.5" />
+                          번호이동
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleOpenCopy(line)}
@@ -1379,6 +1461,19 @@ export function CarrierLinesView({
                     <Share2 className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                     공유하기
                   </button>
+                  {detailLine.status !== '해지완료' && onStartNumberPort && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDetailLineId(null);
+                        setPortSourceLine(detailLine);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 transition-colors shrink-0 whitespace-nowrap"
+                    >
+                      <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+                      번호이동
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleOpenCopy(detailLine)}
@@ -1411,10 +1506,28 @@ export function CarrierLinesView({
 
       <CarrierLineModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setIsModalOpen(false);
+          if (activeNumberPortNotice) {
+            setActiveNumberPortNotice(null);
+            onCancelNumberPort?.();
+          }
+        }}
         onSave={handleModalSave}
         initialLine={editingLine}
         isCopyMode={isCopyMode}
+        numberPortNotice={activeNumberPortNotice}
+      />
+
+      <NumberPortModal
+        isOpen={Boolean(portSourceLine)}
+        onClose={() => setPortSourceLine(null)}
+        sourceType="carrier"
+        sourceLine={portSourceLine}
+        onConfirm={(port) => {
+          setPortSourceLine(null);
+          onStartNumberPort?.(port);
+        }}
       />
 
       <CarrierPenaltySimulatorModal

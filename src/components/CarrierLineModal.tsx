@@ -35,6 +35,7 @@ interface CarrierLineModalProps {
   onSave: (line: CarrierLine) => void;
   initialLine: CarrierLine | null;
   isCopyMode?: boolean;
+  numberPortNotice?: string | null;
 }
 
 const CARRIERS: CarrierType[] = ['SKT', 'KT', 'LGU+', '알뜰폰'];
@@ -124,6 +125,7 @@ export function CarrierLineModal({
   onSave,
   initialLine,
   isCopyMode = false,
+  numberPortNotice = null,
 }: CarrierLineModalProps) {
   const formId = useId();
   const [form, setForm] = useState<CarrierLine>(createDefaultForm);
@@ -145,6 +147,7 @@ export function CarrierLineModal({
         mvnoNetwork: initialLine.mvnoNetwork ?? 'SKT',
         deviceModel: initialLine.deviceModel ?? '',
         previousCarrierFee: initialLine.previousCarrierFee ?? 0,
+        previousCarrierPenalty: initialLine.previousCarrierPenalty ?? 0,
         extraSupportAmount: initialLine.extraSupportAmount ?? 0,
         devicePurchaseCost: initialLine.devicePurchaseCost ?? 0,
         usimFee: initialLine.usimFee ?? 0,
@@ -452,6 +455,11 @@ export function CarrierLineModal({
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-3.5">
+        {numberPortNotice && (
+          <div className="px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 leading-relaxed">
+            {numberPortNotice}
+          </div>
+        )}
         {error && (
           <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium">
             {error}
@@ -654,19 +662,32 @@ export function CarrierLineModal({
           </div>
 
           {form.joinType === '번호이동' && (
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                이전 통신사 요금 (원)
-              </label>
-              <CurrencyInput
-                value={form.previousCarrierFee ?? 0}
-                onChange={(val) => setForm({ ...form, previousCarrierFee: val ?? 0 })}
-                placeholder="예: 45,000"
-                className={inputClass}
-              />
-              <p className="text-[11px] text-slate-500 mt-1">
-                번호이동 첫달 요금 확인용 참고 금액입니다. 유지비 및 다른 비용 합계에는 포함하지
-                않습니다.
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  이전 통신사 요금 (원)
+                </label>
+                <CurrencyInput
+                  value={form.previousCarrierFee ?? 0}
+                  onChange={(val) => setForm({ ...form, previousCarrierFee: val ?? 0 })}
+                  placeholder="예: 45,000"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  이전 회선 위약금 (원)
+                </label>
+                <CurrencyInput
+                  value={form.previousCarrierPenalty ?? 0}
+                  onChange={(val) => setForm({ ...form, previousCarrierPenalty: val ?? 0 })}
+                  placeholder="예: 0"
+                  className={inputClass}
+                />
+              </div>
+              <p className="sm:col-span-2 text-[11px] text-slate-500">
+                번호이동 첫달 요금·위약금 확인용 참고 금액입니다. 유지비 및 다른 비용 합계에는
+                포함하지 않습니다.
               </p>
             </div>
           )}

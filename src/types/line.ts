@@ -56,6 +56,7 @@ export interface CarrierLine {
   planName: string; // 개통 시 요금제명
   monthlyFee: number; // 원 (개통 시 정상 월 요금)
   previousCarrierFee?: number; // 번호이동 시 이전 통신사 잔여 요금
+  previousCarrierPenalty?: number; // 번호이동 시 이전 회선 위약금 (이월)
   status: CarrierLineStatus;
 
   // 요금제 변경(하향) 이력
@@ -156,6 +157,7 @@ export interface MvnoLine {
   // 비용·혜택 정보
   monthlyFee: number; // 프로모션 실청구액 (원)
   previousCarrierFee?: number; // 번호이동 시 이전 통신사 잔여 요금
+  previousCarrierPenalty?: number; // 번호이동 시 이전 회선 위약금 (이월)
   usimFee: number; // 유심비/가입비 (원, 기본 0)
   maintenanceMonths: number; // 필수 유지 개월 수 (예: 3, 6)
   cancellableDate: string; // YYYY-MM-DD (해지 가능일, 자동 계산 + 수정 가능)

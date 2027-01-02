@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
+  ArrowRightLeft,
   ArrowUp,
   BarChart3,
   Calendar,
@@ -28,6 +29,7 @@ import { MvnoLine, MvnoLineStatus } from '../types/line';
 import {
   calculateCohortProfit,
   calculateMonthlyCashflow,
+  calculateMvnoCancellableDate,
   calculateMvnoLineMonthlyStats,
   calculateMvnoMetrics,
   formatCurrency,
@@ -38,7 +40,7 @@ import {
   isNonCashPaybackItem,
   summarizeMvnoPaybacks,
 } from '../utils/calculations';
-import { addYearMonths, diffDays, getCurrentYearMonth } from '../utils/date';
+import { addYearMonths, diffDays, getCurrentYearMonth, getTodayISO } from '../utils/date';
 import { captureMaskedElementToPng, maskPhoneLast4, maskPhoneNumber } from '../utils/share';
 import {
   MVNO_SORT_OPTIONS,
@@ -52,6 +54,7 @@ import { DDayBadge, StatusBadge } from './common/Badges';
 import { Modal } from './common/Modal';
 import { MonthlyPaybackPanel } from './MonthlyPaybackList';
 import { MvnoLineModal } from './MvnoLineModal';
+import { NumberPortModal, PendingNumberPort } from './NumberPortModal';
 import { ShareModal } from './ShareModal';
 
 interface MvnoLinesViewProps {
@@ -65,6 +68,9 @@ interface MvnoLinesViewProps {
   onCustomOrderChange?: (order: string[]) => void;
   focusDetailRequest?: { lineId: string; nonce: number } | null;
   onReopenDetail?: (lineId: string) => void;
+  onStartNumberPort?: (port: PendingNumberPort) => void;
+  pendingNumberPort?: PendingNumberPort | null;
+  onCancelNumberPort?: () => void;
 }
 
 type ProfitViewMode = 'cashflow' | 'cohort';
@@ -81,6 +87,9 @@ export function MvnoLinesView({
   onCustomOrderChange,
   focusDetailRequest = null,
   onReopenDetail,
+  onStartNumberPort,
+  pendingNumberPort = null,
+  onCancelNumberPort,
 }: MvnoLinesViewProps) {
   const [initialUiState] = useState(() => loadMvnoUiState());
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentYearMonth);
@@ -112,6 +121,9 @@ export function MvnoLinesView({
   const [editingLine, setEditingLine] = useState<MvnoLine | null>(null);
   const [isCopyMode, setIsCopyMode] = useState(false);
   const [lastTerminatedNotice, setLastTerminatedNotice] = useState<string | null>(null);
+  const [portSourceLine, setPortSourceLine] = useState<MvnoLine | null>(null);
+  const [activeNumberPortNotice, setActiveNumberPortNotice] = useState<string | null>(null);
+  const lastHandledPortNonceRef = useRef<number | null>(null);
   const [shareState, setShareState] = useState<{
     title: string;
     fileName: string;
@@ -236,6 +248,48 @@ export function MvnoLinesView({
     }
   }, [focusDetailRequest, lines]);
 
+  useEffect(() => {
+    if (!pendingNumberPort || pendingNumberPort.targetType !== 'mvno') return;
+    if (lastHandledPortNonceRef.current === pendingNumberPort.nonce) return;
+    lastHandledPortNonceRef.current = pendingNumberPort.nonce;
+    const baseDate = pendingNumberPort.transferDate || getTodayISO();
+    const joinMonth = baseDate.slice(0, 7);
+    const nowISO = new Date().toISOString();
+    const seedLine: MvnoLine = {
+      id: crypto.randomUUID(),
+      mvnoName: '유모바일',
+      phoneNumber: pendingNumberPort.phoneNumber,
+      joinDate: baseDate,
+      joinType: '번호이동',
+      planName: '',
+      eventCode: '',
+      status: '유지중',
+      monthlyFee: 0,
+      previousCarrierFee: pendingNumberPort.previousCarrierFee,
+      previousCarrierPenalty: pendingNumberPort.previousCarrierPenalty,
+      usimFee: 0,
+      maintenanceMonths: 6,
+      cancellableDate: calculateMvnoCancellableDate(baseDate, 6),
+      paybacks: [],
+      paybackType: '요금제페이백',
+      paybackAmount: 0,
+      paybackExpectedMonth: addYearMonths(joinMonth, 1),
+      isPaybackReceived: false,
+      memo: '',
+      scheduleAlertEnabled: true,
+      scheduleAlertTime: '08:00',
+      createdAt: nowISO,
+      updatedAt: nowISO,
+    };
+    setDetailLineId(null);
+    setIsCopyMode(false);
+    setEditingLine(seedLine);
+    setActiveNumberPortNotice(
+      `번호이동 연계 등록 중: 기존 회선([${pendingNumberPort.sourceLabel}] ${pendingNumberPort.phoneNumber})은 저장 완료 시 자동으로 해지완료(${baseDate}) 처리됩니다.`
+    );
+    setIsModalOpen(true);
+  }, [pendingNumberPort]);
+
   const handleSortModeSelect = (nextMode: MvnoSortMode) => {
     if (nextMode === 'custom' && customOrder.length === 0 && lines.length > 0) {
       const seeded = sortMvnoLines(lines, sortMode, customOrder).map((l) => l.id);
@@ -294,6 +348,7 @@ export function MvnoLinesView({
 
   const handleModalSave = (savedLine: MvnoLine) => {
     onSave(savedLine);
+    setActiveNumberPortNotice(null);
     if (savedLine.status === '해지완료' && lifecycleFilter === 'active') {
       setLastTerminatedNotice(savedLine.phoneNumber);
     } else if (savedLine.status !== '해지완료') {
@@ -304,6 +359,7 @@ export function MvnoLinesView({
   const handleOpenEdit = (line: MvnoLine) => {
     setDetailLineId(null);
     setIsCopyMode(false);
+    setActiveNumberPortNotice(null);
     setEditingLine(line);
     setIsModalOpen(true);
   };
@@ -311,6 +367,7 @@ export function MvnoLinesView({
   const handleOpenCopy = (line: MvnoLine) => {
     setDetailLineId(null);
     setIsCopyMode(true);
+    setActiveNumberPortNotice(null);
     setEditingLine(line);
     setIsModalOpen(true);
   };
@@ -1112,6 +1169,17 @@ export function MvnoLinesView({
                       >
                         <Share2 className="w-3.5 h-3.5" />
                       </button>
+                      {!isTerminated && onStartNumberPort && (
+                        <button
+                          type="button"
+                          onClick={() => setPortSourceLine(line)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 transition-colors"
+                          title="이 회선을 해지완료 처리하고 번호이동으로 새 회선 등록"
+                        >
+                          <ArrowRightLeft className="w-3.5 h-3.5" />
+                          번호이동
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleOpenCopy(line)}
@@ -1647,6 +1715,19 @@ export function MvnoLinesView({
                     <Share2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                     공유하기
                   </button>
+                  {detailLine.status !== '해지완료' && onStartNumberPort && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDetailLineId(null);
+                        setPortSourceLine(detailLine);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 transition-colors shrink-0 whitespace-nowrap"
+                    >
+                      <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+                      번호이동
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleOpenCopy(detailLine)}
@@ -1679,10 +1760,28 @@ export function MvnoLinesView({
 
       <MvnoLineModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setIsModalOpen(false);
+          if (activeNumberPortNotice) {
+            setActiveNumberPortNotice(null);
+            onCancelNumberPort?.();
+          }
+        }}
         onSave={handleModalSave}
         initialLine={editingLine}
         isCopyMode={isCopyMode}
+        numberPortNotice={activeNumberPortNotice}
+      />
+
+      <NumberPortModal
+        isOpen={Boolean(portSourceLine)}
+        onClose={() => setPortSourceLine(null)}
+        sourceType="mvno"
+        sourceLine={portSourceLine}
+        onConfirm={(port) => {
+          setPortSourceLine(null);
+          onStartNumberPort?.(port);
+        }}
       />
 
       <ShareModal

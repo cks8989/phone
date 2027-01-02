@@ -45,6 +45,7 @@ interface MvnoLineModalProps {
   onSave: (line: MvnoLine) => void;
   initialLine: MvnoLine | null;
   isCopyMode?: boolean;
+  numberPortNotice?: string | null;
 }
 
 const MVNO_PRESETS = ['유모바일', '헬로모바일', 'KTM모바일'] as const;
@@ -132,6 +133,7 @@ export function MvnoLineModal({
   onSave,
   initialLine,
   isCopyMode = false,
+  numberPortNotice = null,
 }: MvnoLineModalProps) {
   const formId = useId();
   const [form, setForm] = useState<MvnoLine>(createDefaultForm);
@@ -164,6 +166,7 @@ export function MvnoLineModal({
         updatedAt: nowISO,
         eventCode: initialLine.eventCode ?? '',
         previousCarrierFee: initialLine.previousCarrierFee ?? 0,
+        previousCarrierPenalty: initialLine.previousCarrierPenalty ?? 0,
         scheduleAlertEnabled: initialLine.scheduleAlertEnabled ?? true,
         paybacks: copiedPaybacks,
       });
@@ -422,6 +425,11 @@ export function MvnoLineModal({
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-3.5">
+        {numberPortNotice && (
+          <div className="px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 leading-relaxed">
+            {numberPortNotice}
+          </div>
+        )}
         {error && (
           <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium">
             {error}
@@ -643,18 +651,31 @@ export function MvnoLineModal({
             </div>
 
             {form.joinType === '번호이동' && (
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  이전 통신사 요금 (원)
-                </label>
-                <CurrencyInput
-                  value={form.previousCarrierFee ?? 0}
-                  onChange={(val) => setForm({ ...form, previousCarrierFee: val ?? 0 })}
-                  placeholder="예: 35,000"
-                  className={inputClass}
-                />
-                <p className="text-[11px] text-slate-500 mt-1">
-                  첫 달 요금에만 포함. 유지비·전체 페이백 금액에는 포함되지 않음
+              <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">
+                    이전 통신사 요금 (원)
+                  </label>
+                  <CurrencyInput
+                    value={form.previousCarrierFee ?? 0}
+                    onChange={(val) => setForm({ ...form, previousCarrierFee: val ?? 0 })}
+                    placeholder="예: 35,000"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">
+                    이전 회선 위약금 (원)
+                  </label>
+                  <CurrencyInput
+                    value={form.previousCarrierPenalty ?? 0}
+                    onChange={(val) => setForm({ ...form, previousCarrierPenalty: val ?? 0 })}
+                    placeholder="예: 0"
+                    className={inputClass}
+                  />
+                </div>
+                <p className="sm:col-span-2 text-[11px] text-slate-500">
+                  첫 달 요금·참고용. 유지비·전체 페이백 금액에는 포함되지 않음
                 </p>
               </div>
             )}

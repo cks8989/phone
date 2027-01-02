@@ -161,6 +161,7 @@ import {
 } from './utils/navigationHistory';
 import { ActiveTab, DashboardView } from './components/DashboardView';
 import { CarrierLinesView } from './components/CarrierLinesView';
+import { PendingNumberPort } from './components/NumberPortModal';
 import { MvnoLinesView } from './components/MvnoLinesView';
 import { AdminMembersView } from './components/AdminMembersView';
 import { MyPageView, PendingBackupRestore } from './components/MyPageView';
@@ -322,6 +323,7 @@ export function App() {
     lineId: string;
     nonce: number;
   } | null>(null);
+  const [pendingNumberPort, setPendingNumberPort] = useState<PendingNumberPort | null>(null);
   const [focusMvnoDetail, setFocusMvnoDetail] = useState<{
     lineId: string;
     nonce: number;
@@ -3316,11 +3318,56 @@ export function App() {
     return false;
   };
 
+  const handleStartNumberPort = (port: PendingNumberPort) => {
+    setPendingNumberPort(port);
+    if (activeTabRef.current !== port.targetType) {
+      handleSelectTab(port.targetType);
+    }
+  };
+
+  const handleCancelNumberPort = () => {
+    setPendingNumberPort(null);
+  };
+
+  const handleTerminateNumberPortSource = async (port: PendingNumberPort) => {
+    const nowISO = new Date().toISOString();
+    if (port.sourceType === 'carrier') {
+      const source = carrierLines.find((l) => l.id === port.sourceLineId);
+      if (source) {
+        const updatedSource = await storageService.saveCarrierLine({
+          ...source,
+          status: '해지완료',
+          terminationDate: port.transferDate,
+          updatedAt: nowISO,
+        });
+        setCarrierLines(updatedSource);
+      }
+    } else {
+      const source = mvnoLines.find((l) => l.id === port.sourceLineId);
+      if (source) {
+        const updatedSource = await storageService.saveMvnoLine({
+          ...source,
+          status: '해지완료',
+          terminationDate: port.transferDate,
+          updatedAt: nowISO,
+        });
+        setMvnoLines(updatedSource);
+      }
+    }
+  };
+
   const handleSaveCarrierLine = async (line: CarrierLine) => {
     try {
+      const port = pendingNumberPort?.targetType === 'carrier' ? pendingNumberPort : null;
       const updated = await storageService.saveCarrierLine(line);
       setCarrierLines(updated);
-      showToast('일반 약정 회선이 저장되었습니다.');
+      if (port) {
+        setPendingNumberPort(null);
+        await handleTerminateNumberPortSource(port);
+        showToast('기존 회선을 해지완료 처리하고 새 번호이동 회선을 등록했습니다.');
+      } else {
+        showToast('일반 약정 회선이 저장되었습니다.');
+      }
     } catch (err) {
       if (!handleStorageError(err)) {
         showToast(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
@@ -3342,9 +3389,16 @@ export function App() {
 
   const handleSaveMvnoLine = async (line: MvnoLine) => {
     try {
+      const port = pendingNumberPort?.targetType === 'mvno' ? pendingNumberPort : null;
       const updated = await storageService.saveMvnoLine(line);
       setMvnoLines(updated);
-      showToast('쌀먹 회선이 저장되었습니다.');
+      if (port) {
+        setPendingNumberPort(null);
+        await handleTerminateNumberPortSource(port);
+        showToast('기존 회선을 해지완료 처리하고 새 번호이동 회선을 등록했습니다.');
+      } else {
+        showToast('쌀먹 회선이 저장되었습니다.');
+      }
     } catch (err) {
       if (!handleStorageError(err)) {
         showToast(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
@@ -4549,6 +4603,9 @@ export function App() {
                   sortMode={displaySortPrefs.carrierSortMode}
                   customOrder={displaySortPrefs.carrierCustomOrder}
                   focusDetailRequest={focusCarrierDetail}
+                  onStartNumberPort={handleStartNumberPort}
+                  pendingNumberPort={pendingNumberPort}
+                  onCancelNumberPort={handleCancelNumberPort}
                   onReopenDetail={(lineId) => {
                     if (activeTabRef.current !== 'carrier') {
                       handleSelectTab('carrier');
@@ -4572,6 +4629,9 @@ export function App() {
                   sortMode={displaySortPrefs.mvnoSortMode}
                   customOrder={displaySortPrefs.mvnoCustomOrder}
                   focusDetailRequest={focusMvnoDetail}
+                  onStartNumberPort={handleStartNumberPort}
+                  pendingNumberPort={pendingNumberPort}
+                  onCancelNumberPort={handleCancelNumberPort}
                   onReopenDetail={(lineId) => {
                     if (activeTabRef.current !== 'mvno') {
                       handleSelectTab('mvno');
