@@ -91,6 +91,7 @@ export function CarrierLinesView({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingLine, setEditingLine] = useState<CarrierLine | null>(null);
   const [isCopyMode, setIsCopyMode] = useState(false);
+  const [lastTerminatedNotice, setLastTerminatedNotice] = useState<string | null>(null);
   const [shareState, setShareState] = useState<{
     title: string;
     fileName: string;
@@ -297,6 +298,15 @@ export function CarrierLinesView({
     setIsModalOpen(true);
   };
 
+  const handleModalSave = (savedLine: CarrierLine) => {
+    onSave(savedLine);
+    if (savedLine.status === '해지완료' && lifecycleFilter === 'active') {
+      setLastTerminatedNotice(savedLine.phoneNumber);
+    } else if (savedLine.status !== '해지완료') {
+      setLastTerminatedNotice(null);
+    }
+  };
+
   const handleOpenEdit = (line: CarrierLine) => {
     setDetailLineId(null);
     setIsCopyMode(false);
@@ -461,11 +471,11 @@ export function CarrierLinesView({
           </div>
 
           <div className="flex flex-wrap items-center xl:justify-end gap-2">
-            <div className="inline-flex rounded-xl bg-slate-950 border border-slate-800 p-1">
+            <div className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto rounded-xl bg-slate-950 border border-slate-700/80 p-1">
               {(
                 [
-                  { id: 'active', label: `유지중인 회선 (${activeLineCount})` },
-                  { id: 'terminated', label: `해지한 회선 (${terminatedLineCount})` },
+                  { id: 'active', label: `유지중 (${activeLineCount})` },
+                  { id: 'terminated', label: `해지완료 (${terminatedLineCount})` },
                   { id: 'all', label: `전체 (${lines.length})` },
                 ] as { id: LifecycleFilter; label: string }[]
               ).map((tab) => (
@@ -475,11 +485,14 @@ export function CarrierLinesView({
                   onClick={() => {
                     setLifecycleFilter(tab.id);
                     setStatusFilter('전체');
+                    if (tab.id !== 'active') setLastTerminatedNotice(null);
                   }}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                     lifecycleFilter === tab.id
-                      ? 'bg-indigo-500/20 text-indigo-300 shadow-xs'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? tab.id === 'terminated'
+                        ? 'bg-rose-500/20 text-rose-200 border border-rose-500/30 shadow-xs'
+                        : 'bg-indigo-500/25 text-indigo-200 border border-indigo-500/30 shadow-xs'
+                      : 'text-slate-400 border border-transparent hover:text-slate-200'
                   }`}
                 >
                   {tab.label}
@@ -489,14 +502,25 @@ export function CarrierLinesView({
 
             <select
               value={lifecycleFilter === 'terminated' ? '해지완료' : statusFilter}
-              disabled={lifecycleFilter === 'terminated'}
-              onChange={(e) => setStatusFilter(e.target.value as '전체' | CarrierLineStatus)}
-              className="rounded-xl border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              onChange={(e) => {
+                const next = e.target.value as '전체' | CarrierLineStatus;
+                if (next === '해지완료') {
+                  setLifecycleFilter('terminated');
+                  setStatusFilter('전체');
+                  setLastTerminatedNotice(null);
+                } else {
+                  if (lifecycleFilter === 'terminated') {
+                    setLifecycleFilter('active');
+                  }
+                  setStatusFilter(next);
+                }
+              }}
+              className="rounded-xl border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="전체">세부상태: 전체</option>
               <option value="유지중">유지중</option>
               <option value="정지">정지</option>
-              {lifecycleFilter !== 'active' && <option value="해지완료">해지완료</option>}
+              <option value="해지완료">해지완료</option>
             </select>
 
             <select
@@ -576,6 +600,20 @@ export function CarrierLinesView({
             <span data-share-hide={isPartialSelection ? 'true' : undefined}>
               조회 결과 <strong className="text-slate-100">{filteredLines.length}건</strong>
             </span>
+            {lifecycleFilter === 'active' && terminatedLineCount > 0 && (
+              <button
+                type="button"
+                data-share-hide="true"
+                onClick={() => {
+                  setLifecycleFilter('terminated');
+                  setStatusFilter('전체');
+                  setLastTerminatedNotice(null);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/25 text-rose-300 hover:bg-rose-500/20 text-[11px] font-semibold transition-colors"
+              >
+                해지완료 {terminatedLineCount}건 보기
+              </button>
+            )}
             {isPartialSelection && (
               <span data-share-only="true" data-share-display="inline" className="hidden">
                 선택 회선 <strong className="text-slate-100">{selectedFilteredCount}건</strong>
@@ -630,17 +668,65 @@ export function CarrierLinesView({
         </div>
       </div>
 
+      {/* 해지완료 이동 안내 */}
+      {lastTerminatedNotice && lifecycleFilter === 'active' && (
+        <div
+          data-share-hide="true"
+          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200"
+        >
+          <span>
+            <strong className="font-mono">{lastTerminatedNotice}</strong> 회선이 해지완료 처리되어{' '}
+            <strong>해지완료</strong> 탭으로 이동했습니다.
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setLifecycleFilter('terminated');
+                setStatusFilter('전체');
+                setLastTerminatedNotice(null);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-rose-500/25 border border-rose-400/40 text-rose-100 font-semibold hover:bg-rose-500/35 transition-colors"
+            >
+              해지완료 보기
+            </button>
+            <button
+              type="button"
+              onClick={() => setLastTerminatedNotice(null)}
+              className="px-2 py-1 rounded-lg text-slate-400 hover:text-slate-200 transition-colors"
+            >
+              닫기
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 회선 요약 리스트 */}
       {filteredLines.length === 0 ? (
         <div className="bg-slate-900 rounded-2xl border border-dashed border-slate-700 p-10 text-center">
           <p className="text-sm text-slate-400">조건에 맞는 일반 약정 회선이 없습니다.</p>
-          <button
-            type="button"
-            onClick={handleOpenAdd}
-            className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-semibold hover:bg-indigo-500/25"
-          >
-            <Plus className="w-3.5 h-3.5" />새 회선 추가하기
-          </button>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            {lifecycleFilter === 'active' && terminatedLineCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLifecycleFilter('terminated');
+                  setStatusFilter('전체');
+                  setLastTerminatedNotice(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/15 text-rose-200 border border-rose-500/30 text-xs font-semibold hover:bg-rose-500/25"
+              >
+                해지완료 회선 {terminatedLineCount}건 보기
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleOpenAdd}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-semibold hover:bg-indigo-500/25"
+            >
+              <Plus className="w-3.5 h-3.5" />새 회선 추가하기
+            </button>
+          </div>
         </div>
       ) : (
         <div className="space-y-3">
@@ -1292,7 +1378,7 @@ export function CarrierLinesView({
       <CarrierLineModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSave={onSave}
+        onSave={handleModalSave}
         initialLine={editingLine}
         isCopyMode={isCopyMode}
       />
