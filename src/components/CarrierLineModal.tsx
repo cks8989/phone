@@ -1250,7 +1250,11 @@ export function CarrierLineModal({
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-1.5 text-indigo-300 font-semibold text-sm">
               <Calculator className="w-4 h-4 text-indigo-400" />
-              오늘 해지 시 예상 위약금 (참고용)
+              {form.status === '해지완료'
+                ? form.terminationDate
+                  ? `해지일(${form.terminationDate}) 기준 위약금 (참고용)`
+                  : '해지완료 위약금 (해지일 미입력)'
+                : '오늘 해지 시 예상 위약금 (참고용)'}
             </div>
             <span className="text-base font-bold text-rose-400">
               {formatCurrency(previewPenalty.effectivePenalty)}

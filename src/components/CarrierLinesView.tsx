@@ -155,9 +155,9 @@ export function CarrierLinesView({
   const totalPenalty = useMemo(
     () =>
       filteredLines
-        .filter((l) => l.status !== '해지완료')
+        .filter((l) => (lifecycleFilter === 'terminated' ? true : l.status !== '해지완료'))
         .reduce((sum, l) => sum + estimateCarrierPenalty(l).effectivePenalty, 0),
-    [filteredLines]
+    [filteredLines, lifecycleFilter]
   );
 
   const totalNetMaintenance = useMemo(
@@ -190,9 +190,9 @@ export function CarrierLinesView({
   const selectedPenalty = useMemo(
     () =>
       selectedFilteredLines
-        .filter((l) => l.status !== '해지완료')
+        .filter((l) => (lifecycleFilter === 'terminated' ? true : l.status !== '해지완료'))
         .reduce((sum, l) => sum + estimateCarrierPenalty(l).effectivePenalty, 0),
-    [selectedFilteredLines]
+    [selectedFilteredLines, lifecycleFilter]
   );
 
   const selectedNetMaintenance = useMemo(
@@ -637,7 +637,9 @@ export function CarrierLinesView({
               </strong>
             </span>
             <span>
-              오늘 해지 시 예상 위약금 합계:{' '}
+              {lifecycleFilter === 'terminated'
+                ? '해지일 기준 위약금 합계:'
+                : '오늘 해지 시 예상 위약금 합계:'}{' '}
               <strong className="text-rose-400">{formatCurrency(totalPenalty)}</strong>
             </span>
           </div>
@@ -660,7 +662,9 @@ export function CarrierLinesView({
                 </strong>
               </span>
               <span>
-                오늘 해지 시 예상 위약금 합계:{' '}
+                {lifecycleFilter === 'terminated'
+                  ? '해지일 기준 위약금 합계:'
+                  : '오늘 해지 시 예상 위약금 합계:'}{' '}
                 <strong className="text-rose-400">{formatCurrency(selectedPenalty)}</strong>
               </span>
             </div>
@@ -871,7 +875,7 @@ export function CarrierLinesView({
                       <div className="text-left lg:text-right">
                         <div className="text-[11px] text-slate-400 flex items-center lg:justify-end gap-1">
                           <ShieldAlert className="w-3 h-3 text-rose-400" />
-                          <span>예상 위약금</span>
+                          <span>{isTerminated ? '해지일 기준 위약금' : '예상 위약금'}</span>
                         </div>
                         <div className="text-base font-bold text-rose-400">
                           {formatCurrency(penalty.effectivePenalty)}
@@ -1215,7 +1219,11 @@ export function CarrierLinesView({
                   <div className="flex items-center justify-between text-xs font-medium text-rose-300">
                     <span className="inline-flex items-center gap-1.5">
                       <ShieldAlert className="w-4 h-4" />
-                      오늘 해지 시 예상 위약금
+                      {detailLine.status === '해지완료'
+                        ? detailLine.terminationDate
+                          ? `해지일(${detailLine.terminationDate}) 기준 위약금`
+                          : '해지완료 위약금 (해지일 미입력)'
+                        : '오늘 해지 시 예상 위약금'}
                     </span>
                     <span className="px-2 py-0.5 rounded bg-slate-950/70 text-[11px] font-semibold text-rose-300 border border-rose-500/30">
                       {penalty.isManual ? '수동입력' : '자동추정'}

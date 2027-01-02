@@ -409,8 +409,9 @@ function floorTo10Won(amount: number): number {
 }
 
 /**
- * 오늘 해지 시 예상 위약금 자동 계산 (통신 3사 표준 산식 기반 참고용 추정치)
- * - 해지완료 상태면 0원
+ * 기준일(기본값: 오늘, 해지완료 회선은 해지일자) 해지 시 예상 위약금 자동 계산 (통신 3사 표준 산식 기반 참고용 추정치)
+ * - 해지완료 상태라도 해지일자(terminationDate) 또는 명시된 기준일(baseDateISO)이 있으면 해당 날짜 기준으로 계산
+ * - 해지완료 상태에서 해지일자가 미입력된 경우 0원 (수동 입력값 우선 적용)
  * - 기준일수(graceDays): 12개월 약정 90일, 24개월 약정 180일 (36개월 등 장기 약정은 총 일수의 25%)
  * - 반환율(penaltyRatio):
  *   - 기준일수 이내: 100%
@@ -421,24 +422,36 @@ function floorTo10Won(amount: number): number {
  */
 export function estimateCarrierPenalty(
   line: CarrierLine,
-  baseDateISO: string = getTodayISO()
+  baseDateISO?: string
 ): PenaltyEstimateResult {
-  if (line.status === '해지완료') {
+  const hasValidTerminationDate =
+    typeof line.terminationDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(line.terminationDate);
+
+  if (line.status === '해지완료' && !baseDateISO && !hasValidTerminationDate) {
+    const isManual = line.manualPenalty !== null && line.manualPenalty >= 0;
     return {
       basePenalty: 0,
       extraSupportPenalty: 0,
       estimatedPenalty: 0,
-      effectivePenalty: line.manualPenalty !== null ? line.manualPenalty : 0,
-      isManual: line.manualPenalty !== null,
-      formulaDescription: '해지완료 회선 (위약금 0원)',
+      effectivePenalty: isManual ? (line.manualPenalty as number) : 0,
+      isManual,
+      formulaDescription: isManual
+        ? '수동 입력값 적용 (해지일 미입력)'
+        : '해지완료 회선 (해지일 미입력 · 위약금 계산 불가)',
     };
   }
 
+  const effectiveBaseDateISO =
+    baseDateISO ||
+    (line.status === '해지완료' && hasValidTerminationDate
+      ? (line.terminationDate as string)
+      : getTodayISO());
+
   const totalContractDays = Math.max(1, diffDays(line.openDate, line.contractEndDate));
-  const elapsedDays = Math.max(0, diffDays(line.openDate, baseDateISO));
-  const remainingDays = Math.max(0, diffDays(baseDateISO, line.contractEndDate));
+  const elapsedDays = Math.max(0, diffDays(line.openDate, effectiveBaseDateISO));
+  const remainingDays = Math.max(0, diffDays(effectiveBaseDateISO, line.contractEndDate));
   const graceDays = getContractGraceDays(line, totalContractDays);
-  const currentPlan = getCurrentPlanInfo(line, baseDateISO);
+  const currentPlan = getCurrentPlanInfo(line, effectiveBaseDateISO);
 
   let basePenalty = 0;
   let extraSupportPenalty = 0;
@@ -449,7 +462,7 @@ export function estimateCarrierPenalty(
     basePenalty = 0;
     extraSupportPenalty = 0;
     formulaDescription = '약정 만료 완료 (예상 위약금 0원)';
-  } else if (baseDateISO < line.openDate) {
+  } else if (effectiveBaseDateISO < line.openDate) {
     basePenalty = 0;
     extraSupportPenalty = 0;
     formulaDescription = '개통 전 일자 (예상 위약금 0원)';
@@ -492,9 +505,9 @@ export function estimateCarrierPenalty(
       }
     } else {
       const effectiveEndISO =
-        line.contractEndDate && line.contractEndDate < baseDateISO
+        line.contractEndDate && line.contractEndDate < effectiveBaseDateISO
           ? line.contractEndDate
-          : baseDateISO;
+          : effectiveBaseDateISO;
       const accrued = calculateCarrierAccruedAmounts(line, effectiveEndISO);
       segments = accrued.segments;
       basePenalty = floorTo10Won(accrued.totalDiscount * penaltyRatio);
@@ -509,6 +522,10 @@ export function estimateCarrierPenalty(
         formulaDescription += ` + 추가지원 위약금 ${formatCurrency(extraSupportPenalty)}`;
       }
     }
+  }
+
+  if (line.status === '해지완료' && !baseDateISO && hasValidTerminationDate) {
+    formulaDescription = `해지일 ${effectiveBaseDateISO} 기준 · ${formulaDescription}`;
   }
 
   const estimatedPenalty = basePenalty + extraSupportPenalty;
