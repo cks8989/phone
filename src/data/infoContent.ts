@@ -81,6 +81,17 @@ export const DEFAULT_GUIDES: InfoContentItem[] = [
     updatedAt: '2025-01-01T00:00:00.000Z',
   },
   {
+    id: 'default-guide-port',
+    type: 'guide',
+    category: '이용가이드',
+    title: '기존 회선에서 번호이동 연계 등록하기',
+    content:
+      '유지중인 회선의 번호이동 버튼을 눌러 일반회선·쌀먹회선을 선택하면 번호와 당월 이월 요금, 해지일 기준 위약금이 새 회선으로 전달됩니다. 새 회선 저장을 완료해야 기존 회선이 자동으로 해지완료 처리되며, 취소 시에는 기존 회선이 변경되지 않습니다.',
+    notifyUsers: false,
+    createdAt: '2025-01-01T00:00:00.000Z',
+    updatedAt: '2025-01-01T00:00:00.000Z',
+  },
+  {
     id: 'default-guide-data',
     type: 'guide',
     category: '이용가이드',

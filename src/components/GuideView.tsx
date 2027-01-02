@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  ArrowRightLeft,
   ArrowLeft,
   Bell,
   BookOpen,
@@ -70,6 +71,11 @@ const features = [
     icon: Sparkles,
     title: '회선 등록 · 복사',
     text: '페이지 오른쪽 상단의 회선 추가 버튼으로 입력합니다. 비슷한 조건이 많다면 기존 회선을 복사해 일부 내용만 수정하면 빠릅니다.',
+  },
+  {
+    icon: ArrowRightLeft,
+    title: '번호이동 연계 등록',
+    text: '유지중인 회선 카드나 상세 화면의 번호이동 버튼을 누르면 일반회선·쌀먹회선 중 이동할 유형을 고를 수 있습니다. 번호이동(해지) 날짜 기준의 이월 요금과 위약금(일반회선 기준)을 확인·수정한 뒤 새 회선 저장을 완료하면 기존 회선은 자동으로 해지완료 처리됩니다. (등록 취소 시 기존 회선은 유지됩니다.)',
   },
   {
     icon: CalendarClock,
