@@ -183,11 +183,13 @@ export function sortCarrierLines(
     );
   }
   if (mode === 'netCostAsc') {
-    return [...defaultSorted].sort(
-      (a, b) =>
-        calculateCarrierMaintenanceCost(a).netMaintenanceCost -
-        calculateCarrierMaintenanceCost(b).netMaintenanceCost
-    );
+    return [...defaultSorted].sort((a, b) => {
+      const ma = calculateCarrierMaintenanceCost(a);
+      const mb = calculateCarrierMaintenanceCost(b);
+      const costA = a.status === '해지완료' ? ma.totalCostWithPenalty : ma.netMaintenanceCost;
+      const costB = b.status === '해지완료' ? mb.totalCostWithPenalty : mb.netMaintenanceCost;
+      return costA - costB;
+    });
   }
   if (mode === 'carrierPhoneAsc') {
     return [...defaultSorted].sort(

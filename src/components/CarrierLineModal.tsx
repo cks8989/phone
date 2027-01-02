@@ -543,23 +543,23 @@ export function CarrierLineModal({
               </div>
               <div className="text-xs text-slate-300 space-y-0.5">
                 <div className="font-semibold text-slate-200">
-                  해지일 기준 총 유지비 요약
+                  해지일 기준 총 유지비 요약 (위약금 포함)
                 </div>
                 <div
                   className={`text-sm font-bold ${
-                    previewMaintenance.netMaintenanceCost <= 0
+                    previewMaintenance.totalCostWithPenalty <= 0
                       ? 'text-emerald-400'
                       : 'text-sky-300'
                   }`}
                 >
-                  {previewMaintenance.netMaintenanceCost < 0 ? '순수익 ' : ''}
-                  {formatCurrency(Math.abs(previewMaintenance.netMaintenanceCost))}
-                  {previewMaintenance.netMaintenanceCost < 0 ? ' (흑자)' : ''}
+                  {previewMaintenance.totalCostWithPenalty < 0 ? '순수익 ' : ''}
+                  {formatCurrency(Math.abs(previewMaintenance.totalCostWithPenalty))}
+                  {previewMaintenance.totalCostWithPenalty < 0 ? ' (흑자)' : ''}
                 </div>
                 <div className="text-[11px] text-slate-400">
                   {form.openDate && form.terminationDate
-                    ? `${form.openDate} ~ ${form.terminationDate} 기준 일할 계산`
-                    : '해지 일자를 입력하면 해당 날짜까지의 총 유지비를 계산합니다.'}
+                    ? `${form.openDate} ~ ${form.terminationDate} 일할 계산 + 위약금 ${formatCurrency(previewPenalty.effectivePenalty)}`
+                    : '해지 일자를 입력하면 해당 날짜까지의 총 유지비(위약금 포함)를 계산합니다.'}
                 </div>
               </div>
             </div>
@@ -1298,18 +1298,35 @@ export function CarrierLineModal({
             <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
               <span className="font-semibold text-slate-300">
                 {form.status === '해지완료'
-                  ? `해지 회선 총 유지비${form.terminationDate ? ` (${form.terminationDate} 해지)` : ''}`
-                  : '현재까지 순 유지비'}{' '}
-                (구입비 + 유심비 + 발생요금 + 부가서비스 - 페이백 - 판매금액)
+                  ? `해지 회선 총 유지비${form.terminationDate ? ` (${form.terminationDate} 해지)` : ''} (구입비 + 유심비 + 발생요금 + 부가서비스 + 위약금 - 페이백 - 판매금액)`
+                  : '현재까지 순 유지비 (구입비 + 유심비 + 발생요금 + 부가서비스 - 페이백 - 판매금액)'}
               </span>
               <span
                 className={`font-bold ${
-                  previewMaintenance.netMaintenanceCost <= 0 ? 'text-emerald-400' : 'text-sky-300'
+                  (form.status === '해지완료'
+                    ? previewMaintenance.totalCostWithPenalty
+                    : previewMaintenance.netMaintenanceCost) <= 0
+                    ? 'text-emerald-400'
+                    : 'text-sky-300'
                 }`}
               >
-                {previewMaintenance.netMaintenanceCost < 0 ? '순수익 ' : ''}
-                {formatCurrency(Math.abs(previewMaintenance.netMaintenanceCost))}
-                {previewMaintenance.netMaintenanceCost < 0 ? ' (흑자)' : ''}
+                {(form.status === '해지완료'
+                  ? previewMaintenance.totalCostWithPenalty
+                  : previewMaintenance.netMaintenanceCost) < 0
+                  ? '순수익 '
+                  : ''}
+                {formatCurrency(
+                  Math.abs(
+                    form.status === '해지완료'
+                      ? previewMaintenance.totalCostWithPenalty
+                      : previewMaintenance.netMaintenanceCost
+                  )
+                )}
+                {(form.status === '해지완료'
+                  ? previewMaintenance.totalCostWithPenalty
+                  : previewMaintenance.netMaintenanceCost) < 0
+                  ? ' (흑자)'
+                  : ''}
               </span>
             </div>
             <div className="flex items-center justify-between text-[11px] text-slate-400 flex-wrap gap-2">
@@ -1317,12 +1334,15 @@ export function CarrierLineModal({
                 구입비 {formatCurrency(previewMaintenance.devicePurchaseCost)} + 유심비{' '}
                 {formatCurrency(previewMaintenance.usimFee)} + 기본요금{' '}
                 {formatCurrency(previewMaintenance.accruedBilledFee)} + 부가서비스{' '}
-                {formatCurrency(previewMaintenance.accruedAddonFee)} - 페이백{' '}
-                {formatCurrency(previewMaintenance.paybackAmount)} - 판매{' '}
+                {formatCurrency(previewMaintenance.accruedAddonFee)}
+                {form.status === '해지완료'
+                  ? ` + 위약금 ${formatCurrency(previewPenalty.effectivePenalty)}`
+                  : ''}{' '}
+                - 페이백 {formatCurrency(previewMaintenance.paybackAmount)} - 판매{' '}
                 {formatCurrency(previewMaintenance.deviceSaleAmount)}
               </span>
               <span>
-                위약금 포함 해지 시:{' '}
+                {form.status === '해지완료' ? '위약금 포함 총 유지비:' : '위약금 포함 해지 시:'}{' '}
                 <strong className="text-slate-200">
                   {formatCurrency(previewMaintenance.totalCostWithPenalty)}
                 </strong>

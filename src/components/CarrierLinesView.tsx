@@ -162,10 +162,10 @@ export function CarrierLinesView({
 
   const totalNetMaintenance = useMemo(
     () =>
-      filteredLines.reduce(
-        (sum, l) => sum + calculateCarrierMaintenanceCost(l).netMaintenanceCost,
-        0
-      ),
+      filteredLines.reduce((sum, l) => {
+        const m = calculateCarrierMaintenanceCost(l);
+        return sum + (l.status === '해지완료' ? m.totalCostWithPenalty : m.netMaintenanceCost);
+      }, 0),
     [filteredLines]
   );
 
@@ -197,10 +197,10 @@ export function CarrierLinesView({
 
   const selectedNetMaintenance = useMemo(
     () =>
-      selectedFilteredLines.reduce(
-        (sum, l) => sum + calculateCarrierMaintenanceCost(l).netMaintenanceCost,
-        0
-      ),
+      selectedFilteredLines.reduce((sum, l) => {
+        const m = calculateCarrierMaintenanceCost(l);
+        return sum + (l.status === '해지완료' ? m.totalCostWithPenalty : m.netMaintenanceCost);
+      }, 0),
     [selectedFilteredLines]
   );
 
@@ -855,22 +855,27 @@ export function CarrierLinesView({
                   {/* 우측 요약 지표 + 상세보기/수정/삭제 버튼 */}
                   <div className="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-3 shrink-0 lg:pl-4 lg:border-l lg:border-slate-800">
                     <div className="flex items-center gap-4">
-                      <div className="text-left lg:text-right">
-                        <div className="text-[11px] text-slate-400 flex items-center lg:justify-end gap-1">
-                          <Wallet className="w-3 h-3 text-sky-400" />
-                          <span>{isTerminated ? '총 유지비' : '순 유지비'}</span>
-                        </div>
-                        <div
-                          className={`text-sm font-bold ${
-                            maintenance.netMaintenanceCost <= 0
-                              ? 'text-emerald-400'
-                              : 'text-sky-300'
-                          }`}
-                        >
-                          {maintenance.netMaintenanceCost < 0 ? '흑자 ' : ''}
-                          {formatCurrency(Math.abs(maintenance.netMaintenanceCost))}
-                        </div>
-                      </div>
+                      {(() => {
+                        const displayCost = isTerminated
+                          ? maintenance.totalCostWithPenalty
+                          : maintenance.netMaintenanceCost;
+                        return (
+                          <div className="text-left lg:text-right">
+                            <div className="text-[11px] text-slate-400 flex items-center lg:justify-end gap-1">
+                              <Wallet className="w-3 h-3 text-sky-400" />
+                              <span>{isTerminated ? '총 유지비' : '순 유지비'}</span>
+                            </div>
+                            <div
+                              className={`text-sm font-bold ${
+                                displayCost <= 0 ? 'text-emerald-400' : 'text-sky-300'
+                              }`}
+                            >
+                              {displayCost < 0 ? '흑자 ' : ''}
+                              {formatCurrency(Math.abs(displayCost))}
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       <div className="text-left lg:text-right">
                         <div className="text-[11px] text-slate-400 flex items-center lg:justify-end gap-1">
@@ -1129,14 +1134,15 @@ export function CarrierLinesView({
                   <div className="text-left sm:text-right">
                     <div
                       className={`text-lg font-bold ${
-                        maintenance.netMaintenanceCost <= 0 ? 'text-emerald-400' : 'text-sky-300'
+                        maintenance.totalCostWithPenalty <= 0 ? 'text-emerald-400' : 'text-sky-300'
                       }`}
                     >
-                      {maintenance.netMaintenanceCost < 0 ? '최종 흑자 ' : '총 유지비 '}
-                      {formatCurrency(Math.abs(maintenance.netMaintenanceCost))}
+                      {maintenance.totalCostWithPenalty < 0 ? '최종 흑자 ' : '총 유지비 '}
+                      {formatCurrency(Math.abs(maintenance.totalCostWithPenalty))}
                     </div>
                     <div className="text-[11px] text-slate-400">
                       지출 {formatCurrency(maintenance.devicePurchaseCost + maintenance.usimFee + maintenance.accruedBilledFee + maintenance.accruedAddonFee)}
+                      {' + '}위약금 {formatCurrency(penalty.effectivePenalty)}
                       {' · '}차감 {formatCurrency(maintenance.paybackAmount + maintenance.deviceSaleAmount)}
                     </div>
                   </div>
@@ -1149,17 +1155,29 @@ export function CarrierLinesView({
                   <div className="flex items-center justify-between text-xs font-medium text-slate-300">
                     <span className="inline-flex items-center gap-1.5">
                       <Wallet className="w-4 h-4 text-sky-400" />
-                      {isTerminated ? '해지 회선 총 유지비' : '현재까지 순 유지비'}
+                      {isTerminated ? '해지 회선 총 유지비 (위약금 포함)' : '현재까지 순 유지비'}
                     </span>
                     <span
                       className={`text-lg font-bold ${
-                        maintenance.netMaintenanceCost <= 0
+                        (isTerminated
+                          ? maintenance.totalCostWithPenalty
+                          : maintenance.netMaintenanceCost) <= 0
                           ? 'text-emerald-400'
                           : 'text-sky-300'
                       }`}
                     >
-                      {maintenance.netMaintenanceCost < 0 ? '흑자 ' : ''}
-                      {formatCurrency(Math.abs(maintenance.netMaintenanceCost))}
+                      {(isTerminated
+                        ? maintenance.totalCostWithPenalty
+                        : maintenance.netMaintenanceCost) < 0
+                        ? '흑자 '
+                        : ''}
+                      {formatCurrency(
+                        Math.abs(
+                          isTerminated
+                            ? maintenance.totalCostWithPenalty
+                            : maintenance.netMaintenanceCost
+                        )
+                      )}
                     </span>
                   </div>
                   <div className="text-xs text-slate-400 space-y-1">
@@ -1206,8 +1224,16 @@ export function CarrierLinesView({
                         </span>
                       </div>
                     )}
+                    {isTerminated && (
+                      <div className="flex justify-between">
+                        <span>위약금 (해지일 기준)</span>
+                        <span className="text-rose-400">
+                          +{formatCurrency(penalty.effectivePenalty)}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between pt-2 border-t border-slate-800 text-slate-200">
-                      <span>해지 시 위약금 포함 총 비용</span>
+                      <span>{isTerminated ? '위약금 포함 총 유지비' : '해지 시 위약금 포함 총 비용'}</span>
                       <span className="font-bold">
                         {formatCurrency(maintenance.totalCostWithPenalty)}
                       </span>
