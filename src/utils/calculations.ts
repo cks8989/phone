@@ -992,16 +992,19 @@ export function calculateMvnoMetrics(line: MvnoLine): MvnoFinancialMetrics {
           Math.max(0, line.monthlyFee || 0) * Math.max(0, line.maintenanceMonths || 0)
         );
 
+  const signupCashPayback = Math.max(0, line.signupCashPaybackAmount || 0);
+  const totalPaybackAmount = summary.totalPaybackAmount + signupCashPayback;
+  const receivedPaybackAmount = summary.receivedPaybackAmount + signupCashPayback;
   const totalExpectedCost = expectedPlanFee + Math.max(0, line.usimFee || 0);
-  const expectedNetProfit = summary.totalPaybackAmount - totalExpectedCost;
+  const expectedNetProfit = totalPaybackAmount - totalExpectedCost;
 
   return {
     totalExpectedCost,
     expectedPlanFee,
     appliedFeeEndDate,
     usedLastPaybackDate,
-    totalPaybackAmount: summary.totalPaybackAmount,
-    receivedPaybackAmount: summary.receivedPaybackAmount,
+    totalPaybackAmount,
+    receivedPaybackAmount,
     pendingPaybackAmount: summary.pendingPaybackAmount,
     expectedNetProfit,
   };
@@ -1342,7 +1345,10 @@ export interface CohortProfitSummary {
 export function calculateCohortProfit(lines: MvnoLine[], yearMonth: string): CohortProfitSummary {
   const cohortLines = lines.filter((line) => toYearMonth(line.joinDate) === yearMonth);
   const totalPayback = cohortLines.reduce(
-    (acc, line) => acc + summarizeMvnoPaybacks(line).totalPaybackAmount,
+    (acc, line) =>
+      acc +
+      summarizeMvnoPaybacks(line).totalPaybackAmount +
+      Math.max(0, line.signupCashPaybackAmount || 0),
     0
   );
   const totalExpectedCost = cohortLines.reduce(

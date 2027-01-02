@@ -1031,6 +1031,12 @@ export function MvnoLinesView({
                       <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-xs font-medium">
                         {line.joinType}
                       </span>
+                      {(line.signupCashPaybackAmount ?? 0) > 0 && (
+                        <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/25 text-xs font-semibold">
+                          {line.signupCashPaybackTitle?.trim() || '가입 현금'}{' '}
+                          +{formatCurrency(line.signupCashPaybackAmount ?? 0)}
+                        </span>
+                      )}
                       {line.eventCode && (
                         <span className="px-2 py-0.5 rounded-md bg-violet-500/15 text-violet-300 border border-violet-500/25 text-xs font-mono font-medium">
                           #{line.eventCode}
@@ -1417,6 +1423,22 @@ export function MvnoLinesView({
               {/* 복수 페이백 상세 목록 */}
               {paybackSummary.items.length > 0 && (
                 <div className="space-y-2.5">
+                  {(detailLine.signupCashPaybackAmount ?? 0) > 0 && (
+                    <div className="px-2.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-semibold bg-amber-500/15 text-amber-300 border-amber-500/30">
+                          <Coins className="w-3.5 h-3.5" />
+                          가입 1회 현금
+                        </span>
+                        <span className="text-sm font-semibold text-slate-100">
+                          {detailLine.signupCashPaybackTitle?.trim() || '가입 시 현금 페이백'}
+                        </span>
+                      </div>
+                      <div className="text-sm font-bold text-amber-300">
+                        +{formatCurrency(detailLine.signupCashPaybackAmount ?? 0)}
+                      </div>
+                    </div>
+                  )}
                   {paybackSummary.items.map((item) => {
                     const months = getPaybackMonths(item, detailLine);
                     const receivedSet = new Set(item.receivedMonths || []);

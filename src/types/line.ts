@@ -165,6 +165,10 @@ export interface MvnoLine {
   // 복수 페이백 목록 (요금제 페이백, 상품권, 네이버페이 등)
   paybacks?: PaybackItem[];
 
+  // 가입 시 1회 지급되는 현금 페이백
+  signupCashPaybackTitle?: string;
+  signupCashPaybackAmount?: number;
+
   // 하위 호환 및 요약용 필드
   paybackType: PaybackType;
   paybackAmount: number; // 원

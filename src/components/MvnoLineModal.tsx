@@ -167,6 +167,8 @@ export function MvnoLineModal({
         eventCode: initialLine.eventCode ?? '',
         previousCarrierFee: initialLine.previousCarrierFee ?? 0,
         previousCarrierPenalty: initialLine.previousCarrierPenalty ?? 0,
+        signupCashPaybackTitle: initialLine.signupCashPaybackTitle ?? '',
+        signupCashPaybackAmount: initialLine.signupCashPaybackAmount ?? 0,
         scheduleAlertEnabled: initialLine.scheduleAlertEnabled ?? true,
         paybacks: copiedPaybacks,
       });
@@ -721,7 +723,46 @@ export function MvnoLineModal({
               페이백 혜택 목록 (복수 등록 가능)
             </h3>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              요금제 자체 페이백(개통 다음달~)과 상품권/네이버페이를 각각 타이틀·금액·지급기간·지급일로 설정할 수 있습니다.
+              가입 시 1회 현금 페이백, 요금제 자체 페이백(개통 다음달~), 상품권/네이버페이를 각각 설정할 수 있습니다.
+            </p>
+          </div>
+
+          {/* 가입 시 1회 지급 현금 페이백 */}
+          <div className="px-2.5 py-3 rounded-xl bg-amber-500/5 border border-amber-500/25 space-y-2">
+            <div className="text-[11px] font-bold text-amber-300">
+              가입 시 1회 현금 페이백
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+              <div className="sm:col-span-7">
+                <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  타이틀
+                </label>
+                <input
+                  type="text"
+                  placeholder="예: 가입 축하 현금 페이백, 매장 지원금"
+                  value={form.signupCashPaybackTitle || ''}
+                  onChange={(e) =>
+                    setForm({ ...form, signupCashPaybackTitle: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 placeholder:text-slate-500 px-2.5 py-1.5 text-sm"
+                />
+              </div>
+              <div className="sm:col-span-5">
+                <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  금액 (원)
+                </label>
+                <CurrencyInput
+                  value={form.signupCashPaybackAmount ?? 0}
+                  onChange={(val) =>
+                    setForm({ ...form, signupCashPaybackAmount: val ?? 0 })
+                  }
+                  placeholder="예: 50,000"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 placeholder:text-slate-500 px-2.5 py-1.5 text-sm"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              가입 시 1회 지급되는 현금 페이백으로 총 페이백·수령 완료 금액·예상 순수익에 자동 반영됩니다.
             </p>
           </div>
 
